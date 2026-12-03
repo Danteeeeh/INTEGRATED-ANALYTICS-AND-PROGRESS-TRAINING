@@ -7,12 +7,13 @@ addresses point back to the app container, where MySQL is not running.
 ## HostForge
 
 1. Configure the web process to bind to the platform-provided port. This
-   repository includes a `Procfile` with the command below; if HostForge has a
-   separate **Start Command** setting that overrides the `Procfile`, set it to
-   this exact command instead:
+   repository includes a `Procfile` that runs `bash start.sh`; if HostForge has
+   a separate **Start Command** setting that overrides the `Procfile`, set it
+   to `bash start.sh` as well. The script binds to `0.0.0.0` and uses the
+   injected `PORT` (falling back to `8080`):
 
    ```sh
-   php artisan serve --host=0.0.0.0 --port="${PORT:-8080}"
+   bash start.sh
    ```
 
    `0.0.0.0` makes the server reachable outside the container, and `PORT`
@@ -63,16 +64,22 @@ addresses point back to the app container, where MySQL is not running.
    connection details as well: login OTP is enabled, and `MAIL_MAILER=log`
    (the local-development default) does not deliver email. Never commit
    database, app-key, or mail credentials.
-5. Confirm the database accepts connections from the app and the database user
-   can create and alter tables. Keep the HostForge release command set to:
+5. Attach a persistent volume outside the replaceable release directory and
+   set `LMS_STORAGE_PATH` to its absolute mount path (for example
+   `/data/lms`). This is required: the release preflight intentionally stops
+   deployment if uploads and backups would be stored only in the container.
+6. Confirm the database accepts connections from the app and the database user
+   can create and alter tables. Set HostForge's **Release Command** to the
+   repository script:
 
    ```sh
-   php artisan migrate --force --seed && php artisan route:clear && php artisan config:clear && php artisan cache:clear
+   bash release.sh
    ```
-6. Redeploy. The `/up` health check should pass when the web process is
-   listening on the assigned port. The release command should complete
-   migrations and the storage preflight once the database and volume are
-   correct.
+   It generates a missing key, discovers packages, creates the storage link,
+   migrates and seeds, caches Laravel configuration/routes/views, and verifies
+   persistent storage before the release is allowed to serve traffic.
+7. Set the health check path to `/up`, then redeploy. `/up` should return
+   `204 No Content` when the web process is listening on the assigned port.
 
 If the deployment still times out at `/up`, check the runtime logs for the
 web-process startup command and confirm it uses the HostForge-assigned `PORT`.
