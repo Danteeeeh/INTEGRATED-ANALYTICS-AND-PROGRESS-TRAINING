@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -71,11 +72,8 @@ class AdminModuleLessonRoutesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider adminRoutes
-     *
-     * @param  array<int, string>  $keys
-     */
+    /** @param  array<int, string>  $keys */
+    #[DataProvider('adminRoutes')]
     public function test_admin_module_and_lesson_pages_render(string $name, array $keys): void
     {
         $map = ['course' => $this->course, 'module' => $this->module, 'lesson' => $this->lesson];

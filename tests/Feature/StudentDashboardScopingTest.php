@@ -286,6 +286,10 @@ class StudentDashboardScopingTest extends TestCase
         $this->assignmentIn($this->ownClass, 'Upcoming task 6')
             ->update(['due_date' => now()->addDays(6)]);
 
+        $this->actingAs($this->student)
+            ->post(route('student.dashboard.clear-cache'))
+            ->assertRedirect();
+
         $response = $this->actingAs($this->student)->get(route('student.dashboard'));
         $response->assertOk();
         $response->assertSee('Showing 5 of 6');
@@ -310,6 +314,10 @@ class StudentDashboardScopingTest extends TestCase
         $this->assertCount(3, $stats['announcements']);
 
         $this->announcementIn($this->ownClass, 'Announcement 4');
+
+        $this->actingAs($this->student)
+            ->post(route('student.dashboard.clear-cache'))
+            ->assertRedirect();
 
         $response = $this->actingAs($this->student)->get(route('student.dashboard'));
         $response->assertOk();

@@ -43,7 +43,7 @@ class LessonMaterialUploadEndpointTest extends TestCase
 
         $this->seed([RoleSeeder::class, PermissionSeeder::class]);
 
-        Storage::fake('public');
+        Storage::fake('local');
 
         $this->instructor = User::factory()->create([
             'role_id' => Role::where('slug', 'instructor')->firstOrFail()->id,
@@ -95,7 +95,7 @@ class LessonMaterialUploadEndpointTest extends TestCase
         $this->assertSame(1, LessonMaterial::where('lesson_id', $this->lesson->id)->count());
 
         $media = MediaFile::latest('id')->firstOrFail();
-        Storage::disk('public')->assertExists($media->path);
+        Storage::disk('local')->assertExists($media->path);
     }
 
     public function test_upload_endpoint_succeeds_for_a_docx(): void

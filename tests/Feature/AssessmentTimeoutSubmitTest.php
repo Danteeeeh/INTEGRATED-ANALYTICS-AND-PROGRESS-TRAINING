@@ -25,7 +25,7 @@ use Tests\TestCase;
  * server used to grade from the database, where nothing had been saved yet, so
  * a timed-out attempt scored 0 even though the form carried the answers.
  */
-class TempTimeoutGraceTest extends TestCase
+class AssessmentTimeoutSubmitTest extends TestCase
 {
     use RefreshDatabase;
 

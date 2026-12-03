@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Services\FileUploadService;
 use Illuminate\Http\UploadedFile;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -159,9 +160,7 @@ class FileUploadSuspiciousPatternTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider allowedFiles
-     */
+    #[DataProvider('allowedFiles')]
     public function test_ordinary_documents_are_accepted(string $name, int $kilobytes, string $mime): void
     {
         $media = $this->service()->uploadFile(
@@ -190,9 +189,8 @@ class FileUploadSuspiciousPatternTest extends TestCase
     /**
      * Each payload must match only the named scanner rule. Keeping the payloads
      * isolated prevents one rule from masking a broken or removed pattern.
-     *
-     * @dataProvider suspiciousPayloads
      */
+    #[DataProvider('suspiciousPayloads')]
     public function test_each_suspicious_pattern_rejects_its_payload(int $patternIndex, string $payload): void
     {
         $patterns = (new \ReflectionProperty(FileUploadService::class, 'suspiciousPatterns'))
@@ -220,9 +218,8 @@ class FileUploadSuspiciousPatternTest extends TestCase
     /**
      * The ordinary upload validator rejects unknown extensions before the
      * executable check, so this exercises the shared scanner directly.
-     *
-     * @dataProvider dangerousFiles
      */
+    #[DataProvider('dangerousFiles')]
     public function test_dangerous_extensions_and_double_extensions_are_rejected(string $filename): void
     {
         $file = UploadedFile::fake()->createWithContent($filename, 'harmless content');

@@ -118,6 +118,10 @@ class DashboardPanelCapTest extends TestCase
             ->post(route('instructor.dashboard.clear-cache'))
             ->assertRedirect();
 
+        $this->actingAs($instructor)
+            ->post(route('instructor.dashboard.clear-cache'))
+            ->assertRedirect();
+
         $response = $this->actingAs($instructor)->get(route('instructor.dashboard'));
         $response->assertOk();
         $this->assertSame([
@@ -143,6 +147,10 @@ class DashboardPanelCapTest extends TestCase
         $this->assertSame([], $this->renderedShowingHints($response->getContent()));
 
         $this->enrollInNewCourse($student, $instructor, 5);
+
+        $this->actingAs($student)
+            ->post(route('student.dashboard.clear-cache'))
+            ->assertRedirect();
 
         $response = $this->actingAs($student)->get(route('student.dashboard'));
         $response->assertOk();

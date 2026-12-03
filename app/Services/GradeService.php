@@ -435,7 +435,7 @@ class GradeService
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Grade>  $grades
+     * @param  iterable<int, Grade>  $grades
      */
     /**
      * Summary of whatever work this student has been graded on.
@@ -447,8 +447,13 @@ class GradeService
      * decided by GradeBreakdownService, which is the single place that rule
      * lives.
      */
-protected function summariseGrades($grades): array
+    protected function summariseGrades(iterable $grades): array
     {
+        // Callers may pass an Eloquent collection or the grouped arrays built
+        // by computeSummariesForClasses(). Normalize both shapes before using
+        // collection helpers below.
+        $grades = collect($grades);
+
         $earned = 0.0;
         $possible = 0.0;
 

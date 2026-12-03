@@ -771,12 +771,18 @@ class SystemAuditTest extends TestCase
             "Required pages missing from the GET-route sweep:\n"
         );
 
-        // "/" is a forwarding stub to the login screen; everything else must
-        // now land on a page or a download. A new redirect here means a route
-        // the audit silently stopped checking.
+        // "/" forwards guests to login. Assessment attempt endpoints also
+        // intentionally redirect to the newly created or existing attempt.
+        // Any other redirect means a route stopped rendering in the audit.
+        $expectedRedirects = [
+            '/',
+            'student/courses/1/exams/1/attempt',
+            'student/courses/1/quizzes/1/attempt',
+        ];
+        sort($expectedRedirects);
         sort($redirected);
         $this->assertSame(
-            ['/'],
+            $expectedRedirects,
             $redirected,
             "Routes that still redirect instead of rendering:\n".implode("\n", $redirected)
         );

@@ -13,6 +13,7 @@ use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
 use App\Services\ContentProgressService;
+use App\Services\QuizService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Tests\Concerns\CreatesLmsUsers;
@@ -160,7 +161,7 @@ class QuizAttemptNumberingTest extends TestCase
             'question_id' => $s['quiz']->questions()->firstOrFail()->id,
         ]);
 
-        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class));
+        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class), app(QuizService::class));
         $questions = $s['quiz']->questions()->with('choices')->get();
 
         $returned = $controller->openForTest($s['quiz'], $s['student']->id, $questions);
@@ -175,7 +176,7 @@ class QuizAttemptNumberingTest extends TestCase
     {
         $s = $this->scenario();
 
-        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class));
+        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class), app(QuizService::class));
         $questions = $s['quiz']->questions()->with('choices')->get();
 
         $attempt = $controller->openForTest($s['quiz'], $s['student']->id, $questions);
