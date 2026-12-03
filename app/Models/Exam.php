@@ -204,12 +204,6 @@ class Exam extends Model
         return $this->hasMany(ExamExtension::class);
     }
 
-    public function learningMaterials(): HasMany
-    {
-        return $this->hasMany(LearningMaterial::class, 'related_id')
-            ->where('related_type', Exam::class);
-    }
-
     public function scopePublished($query)
     {
         return $query->where('status', self::STATUS_PUBLISHED);
@@ -385,11 +379,20 @@ class Exam extends Model
 
     public function getEffectiveDeadlineForStudent(int $studentId): ?\Illuminate\Support\Carbon
     {
-        // Check if the exam has an extension for this student
-        $extension = ExamExtension::where('exam_id', $this->id)
-            ->where('student_id', $studentId)
-            ->where('extended_until', '>=', now())
-            ->first();
+        // When the caller eager-loaded extensions (dashboard batches them for
+        // the whole list), resolve in memory instead of one query per item.
+        if ($this->relationLoaded('extensions')) {
+            $extension = $this->extensions->first(
+                fn ($ext) => $ext->student_id == $studentId
+                    && $ext->extended_until !== null
+                    && \Illuminate\Support\Carbon::parse($ext->extended_until)->gte(now())
+            );
+        } else {
+            $extension = ExamExtension::where('exam_id', $this->id)
+                ->where('student_id', $studentId)
+                ->where('extended_until', '>=', now())
+                ->first();
+        }
 
         if ($extension) {
             return \Illuminate\Support\Carbon::parse($extension->extended_until);

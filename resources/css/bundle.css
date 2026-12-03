@@ -1,0 +1,23 @@
+/* Single stylesheet entry for layouts/app.blade.php.
+   Import order MUST match the original @vite list exactly — the cascade
+   (palette → layout → polish → fixes) depends on it. */
+@import './sms-template.css';
+@import './app.css';
+@import './admin-ui.css';
+@import './compact-ui.css';
+@import './dashboard-palette.css';
+@import './dashboard-layout.css';
+@import './sidebar-polish.css';
+@import './user-list-ui.css';
+@import './admin-consistency.css';
+@import './filter-toolbar-ui.css';
+@import './topbar-global-ui.css';
+@import './profile-enhancements.css';
+@import './course-form-ui.css';
+@import './gradebook-ui.css';
+@import './role-admin-parity.css';
+@import './user-ui-system.css';
+@import './student-progress-ui.css';
+@import './lms-polish.css';
+@import './charts.css';
+@import './sidebar-layout-fix.css';

@@ -94,8 +94,8 @@ class QuestionSnapshotTest extends TestCase
      */
     private function startAttempt(array $s): QuizAttempt
     {
-        $response = $this->actingAs($s['student'])->get(
-            route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']])
+        $response = $this->actingAs($s['student'])->followingRedirects()->post(
+            route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']])
         );
 
         $response->assertOk();
@@ -223,8 +223,8 @@ class QuestionSnapshotTest extends TestCase
         $other = $this->makeUser('student');
         Enrollment::create(['student_id' => $other->id, 'class_id' => $s['class']->id, 'status' => 'active']);
 
-        $this->actingAs($other)->get(
-            route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']])
+        $this->actingAs($other)->followingRedirects()->post(
+            route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']])
         )->assertOk();
 
         $second = QuizAttempt::where('quiz_id', $s['quiz']->id)

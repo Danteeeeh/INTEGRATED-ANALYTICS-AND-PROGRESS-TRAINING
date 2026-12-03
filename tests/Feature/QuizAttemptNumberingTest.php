@@ -106,7 +106,8 @@ class QuizAttemptNumberingTest extends TestCase
         $trashed->delete();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $attempt = QuizAttempt::where('quiz_id', $s['quiz']->id)
@@ -122,7 +123,8 @@ class QuizAttemptNumberingTest extends TestCase
         $s = $this->scenario();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk()
             ->assertSee('Attempt 1');
 
@@ -200,7 +202,8 @@ class QuizAttemptNumberingTest extends TestCase
         ]);
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $this->assertSame(1, QuizAttempt::where('quiz_id', $s['quiz']->id)

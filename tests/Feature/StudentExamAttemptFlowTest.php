@@ -145,7 +145,9 @@ class StudentExamAttemptFlowTest extends TestCase
         );
 
         $this->get(route('student.courses.exams.show', [$this->course, $this->exam]))->assertOk();
-        $this->get(route('student.courses.exams.attempt.start', [$this->course, $this->exam]))->assertOk();
+        $this->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $this->exam]))
+            ->assertOk();
     }
 
     public function test_the_confirm_page_opens(): void
@@ -156,8 +158,8 @@ class StudentExamAttemptFlowTest extends TestCase
 
     public function test_starting_an_attempt_opens_the_exam_rather_than_404(): void
     {
-        $response = $this->get(
-            route('student.courses.exams.attempt.start', [$this->course, $this->exam])
+        $response = $this->followingRedirects()->post(
+            route('student.courses.exams.attempt.begin', [$this->course, $this->exam])
         );
 
         $this->assertNotSame(
@@ -179,7 +181,9 @@ class StudentExamAttemptFlowTest extends TestCase
 
     public function test_reopening_an_attempt_resumes_the_same_clock(): void
     {
-        $this->get(route('student.courses.exams.attempt.start', [$this->course, $this->exam]))->assertOk();
+        $this->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $this->exam]))
+            ->assertOk();
 
         $attempt = ExamAttempt::where('exam_id', $this->exam->id)->firstOrFail();
         $attempt->forceFill(['started_at' => now()->subMinutes(10)])->save();
@@ -195,7 +199,9 @@ class StudentExamAttemptFlowTest extends TestCase
 
     public function test_re_entering_while_in_progress_does_not_404(): void
     {
-        $this->get(route('student.courses.exams.attempt.start', [$this->course, $this->exam]))->assertOk();
+        $this->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $this->exam]))
+            ->assertOk();
 
         $this->get(route('student.courses.exams.attempt.start', [$this->course, $this->exam]))->assertOk();
 
@@ -204,7 +210,9 @@ class StudentExamAttemptFlowTest extends TestCase
 
     public function test_viewing_a_started_attempt_works(): void
     {
-        $this->get(route('student.courses.exams.attempt.start', [$this->course, $this->exam]))->assertOk();
+        $this->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $this->exam]))
+            ->assertOk();
 
         $attempt = ExamAttempt::where('exam_id', $this->exam->id)->firstOrFail();
 

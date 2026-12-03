@@ -147,11 +147,12 @@ class QuestionSnapshotService
      */
     public function textFor(?array $snapshot, ?Question $question): string
     {
-        if (isset($snapshot['question_text'])) {
-            return (string) $snapshot['question_text'];
-        }
+        $text = isset($snapshot['question_text'])
+            ? (string) $snapshot['question_text']
+            : (string) ($question?->question_text ?? 'Question');
 
-        return (string) ($question?->question_text ?? 'Question');
+        // Rendered with {!! !!} — clean legacy rows too, not just new saves.
+        return app(HtmlSanitizer::class)->clean($text);
     }
 
     /**
@@ -162,11 +163,13 @@ class QuestionSnapshotService
      */
     public function choicesFor(?array $snapshot, ?Question $question): Collection
     {
+        $sanitizer = app(HtmlSanitizer::class);
+
         if (! empty($snapshot['choices']) && is_array($snapshot['choices'])) {
             return collect($snapshot['choices'])->map(fn ($choice) => [
                 'id' => (int) ($choice['id'] ?? 0),
                 'key' => (string) ($choice['key'] ?? ''),
-                'text' => (string) ($choice['text'] ?? ''),
+                'text' => $sanitizer->clean((string) ($choice['text'] ?? '')),
                 'is_correct' => (bool) ($choice['is_correct'] ?? false),
             ]);
         }
@@ -174,7 +177,7 @@ class QuestionSnapshotService
         return collect($question?->choices ?? [])->map(fn ($choice, $index) => [
             'id' => (int) $choice->id,
             'key' => $this->keyFor($index),
-            'text' => (string) $choice->choice_text,
+            'text' => $sanitizer->clean((string) $choice->choice_text),
             'is_correct' => (bool) $choice->is_correct,
         ]);
     }
@@ -254,7 +257,9 @@ class QuestionSnapshotService
         }
 
         foreach ($accepted as $answer) {
-            $candidate = trim((string) $answer);
+            // Sanitized choice text can carry HTML entities ("a &lt; b");
+            // the student types literal characters, so compare decoded.
+            $candidate = trim(html_entity_decode((string) $answer, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
             if ($candidate === '') {
                 continue;

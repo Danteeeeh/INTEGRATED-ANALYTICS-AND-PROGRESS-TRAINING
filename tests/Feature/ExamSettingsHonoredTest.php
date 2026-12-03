@@ -191,7 +191,8 @@ class ExamSettingsHonoredTest extends TestCase
     private function startExam(Exam $exam): ExamAttempt
     {
         $this->actingAs($this->student)
-            ->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))
+            ->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
             ->assertOk();
 
         return ExamAttempt::where('exam_id', $exam->id)
@@ -271,7 +272,8 @@ class ExamSettingsHonoredTest extends TestCase
         $exam = $this->makeExam(['allow_navigation' => false]);
 
         $response = $this->actingAs($this->student)
-            ->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))
+            ->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
             ->assertOk()
             ->assertSee('const allowNavigation = false;', false)
             ->assertDontSee('Question Navigation')
@@ -285,7 +287,8 @@ class ExamSettingsHonoredTest extends TestCase
         $exam = $this->makeExam(['allow_navigation' => true]);
 
         $this->actingAs($this->student)
-            ->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))
+            ->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
             ->assertOk()
             ->assertSee('const allowNavigation = true;', false)
             ->assertSee('Question Navigation')

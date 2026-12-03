@@ -12,6 +12,8 @@ use App\Models\VirtualClass;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -873,5 +875,165 @@ class VirtualClassRoomAccessTest extends TestCase
             'user_id' => $this->enrolledStudent->id,
             'left_at' => null,
         ]);
+    }
+
+    public function test_token_generation_normalizes_whitespace_quotes_and_trailing_rtc_path(): void
+    {
+        config([
+            'services.livekit.url' => "  'WSS://test-project.livekit.cloud/rtc/'  \n",
+            'services.livekit.api_key' => '  "APItestkey123"  ',
+            'services.livekit.api_secret' => "\t'supersecretvalue-xyz'\r\n",
+        ]);
+
+        $room = $this->makeRoom();
+
+        $response = $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]));
+
+        $response->assertOk();
+        $data = $response->json();
+
+        $this->assertSame('wss://test-project.livekit.cloud', $data['url']);
+
+        [$head, $body, $signature] = explode('.', $data['token']);
+        $expectedSig = rtrim(strtr(base64_encode(hash_hmac('sha256', $head.'.'.$body, 'supersecretvalue-xyz', true)), '+/', '-_'), '=');
+        $this->assertTrue(hash_equals($expectedSig, $signature));
+
+        $payload = json_decode(base64_decode(strtr($body, '-_', '+/')), true);
+        $this->assertSame('APItestkey123', $payload['iss']);
+        $this->assertSame($payload['nbf'], $payload['iat']);
+        $this->assertSame(1800, $payload['exp'] - $payload['iat']);
+    }
+
+    public function test_diagnose_catches_internal_whitespace_swapped_url_and_identical_credentials(): void
+    {
+        $service = app(\App\Services\LiveKitTokenService::class);
+
+        config([
+            'services.livekit.url' => 'wss://test-project.livekit.cloud',
+            'services.livekit.api_key' => 'wss://test-project.livekit.cloud',
+            'services.livekit.api_secret' => 'supersecretvalue-xyz',
+        ]);
+        $this->assertStringContainsString('contains a URL', (string) $service->diagnose());
+
+        config([
+            'services.livekit.api_key' => 'API key with space',
+            'services.livekit.api_secret' => 'supersecretvalue-xyz',
+        ]);
+        $this->assertStringContainsString('LIVEKIT_API_KEY contains whitespace', (string) $service->diagnose());
+
+        config([
+            'services.livekit.api_key' => 'samecredentialvalue123',
+            'services.livekit.api_secret' => 'samecredentialvalue123',
+        ]);
+        $this->assertStringContainsString('same value', (string) $service->diagnose());
+    }
+
+    public function test_token_endpoint_auto_calibrates_server_clock_skew_from_livekit_date_header(): void
+    {
+        Cache::flush();
+        $this->configureLiveKit();
+        config([
+            'services.livekit.url' => 'wss://clock-skew.livekit.cloud',
+            'services.livekit.verify_in_tests' => true,
+        ]);
+
+        $skewedServerTime = time() + 3600;
+        Http::fake([
+            'https://clock-skew.livekit.cloud/rtc/validate*' => Http::sequence()
+                ->push('invalid token: token is not valid yet', 401, [
+                    'Date' => gmdate('D, d M Y H:i:s', $skewedServerTime).' GMT',
+                ])
+                ->push('ok', 200),
+        ]);
+
+        $room = $this->makeRoom();
+
+        $response = $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]));
+
+        $response->assertOk();
+        $segments = explode('.', $response->json('token'));
+        $payload = json_decode(base64_decode(strtr($segments[1], '-_', '+/')), true);
+
+        $this->assertEqualsWithDelta($skewedServerTime - 60, $payload['iat'], 5);
+        $this->assertEqualsWithDelta($skewedServerTime - 60, $payload['nbf'], 5);
+        $this->assertSame(1800, $payload['exp'] - $payload['iat']);
+        Http::assertSentCount(2);
+    }
+
+    public function test_instructor_token_includes_room_create_while_student_token_does_not(): void
+    {
+        $this->configureLiveKit();
+        $room = $this->makeRoom();
+
+        $instructorResponse = $this->actingAs($this->instructor)
+            ->postJson(route('instructor.classes.virtual_classes.token', [$this->class, $room]))
+            ->assertOk();
+        $instructorPayload = json_decode(base64_decode(strtr(explode('.', $instructorResponse->json('token'))[1], '-_', '+/')), true);
+        $this->assertTrue($instructorPayload['video']['roomCreate'] ?? false);
+
+        $studentResponse = $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]))
+            ->assertOk();
+        $studentPayload = json_decode(base64_decode(strtr(explode('.', $studentResponse->json('token'))[1], '-_', '+/')), true);
+        $this->assertArrayNotHasKey('roomCreate', $studentPayload['video']);
+    }
+
+    public function test_token_endpoint_returns_safe_diagnostic_and_skips_attendance_when_livekit_rejects_token(): void
+    {
+        Cache::flush();
+        $this->configureLiveKit();
+        config(['services.livekit.verify_in_tests' => true]);
+
+        Http::fake([
+            'https://test-project.livekit.cloud/rtc/validate*' => Http::response(
+                'invalid token: eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ0ZXN0In0.sig123, error: signature is invalid with supersecretvalue-xyz',
+                401
+            ),
+        ]);
+
+        $room = $this->makeRoom();
+
+        $response = $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]));
+
+        $response->assertStatus(503);
+        $message = (string) $response->json('message');
+        $this->assertStringContainsString('signature', $message);
+        $this->assertStringNotContainsString('supersecretvalue-xyz', $message);
+        $this->assertStringNotContainsString('eyJhbGciOiJIUzI1NiJ9', $message);
+
+        $this->assertDatabaseMissing('virtual_class_attendees', [
+            'virtual_class_id' => $room->id,
+            'user_id' => $this->enrolledStudent->id,
+        ]);
+    }
+
+    public function test_token_endpoint_falls_back_cleanly_when_livekit_validation_is_unreachable(): void
+    {
+        Cache::flush();
+        $this->configureLiveKit();
+        config(['services.livekit.verify_in_tests' => true]);
+
+        Http::fake([
+            'https://test-project.livekit.cloud/rtc/validate*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('Timed out'),
+        ]);
+
+        $room = $this->makeRoom();
+
+        $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]))
+            ->assertOk()
+            ->assertJsonStructure(['url', 'token', 'identity', 'name']);
+    }
+
+    public function test_room_client_redacts_tokens_and_avoids_overbroad_token_error_matching(): void
+    {
+        $client = (string) file_get_contents(base_path('resources/js/virtual-classroom.js'));
+
+        $this->assertStringContainsString('sanitizeConnectionError', $client);
+        $this->assertStringContainsString('isTokenRejectionError', $client);
+        $this->assertStringNotContainsString('/invalid token|token/i', $client);
     }
 }

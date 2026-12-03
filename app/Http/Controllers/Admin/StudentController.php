@@ -52,11 +52,11 @@ class StudentController extends Controller
             $validated['password'] = bcrypt($validated['password']);
         }
 
-        // Set role from dropdown
-        $validated['role_id'] = $request->input('role_id', Role::where('slug', Role::STUDENT)->first()->id);
+        // Set role from dropdown (validated values only)
+        $validated['role_id'] = $validated['role_id'] ?? Role::where('slug', Role::STUDENT)->first()->id;
 
         // Set status from dropdown
-        $validated['status'] = $request->input('status', 'active');
+        $validated['status'] = $validated['status'] ?? 'active';
 
         $student = User::create($validated);
 
@@ -71,12 +71,9 @@ class StudentController extends Controller
     {
         $student->load('role', 'department', 'program', 'section', 'enrollments.class.course', 'enrollments.class.instructor', 'enrollments.class.academicPeriod');
 
-        $availableClasses = ClassModel::with('course', 'instructor', 'academicPeriod', 'section')
-            ->orderBy('code')
-            ->get();
-        $sections = Section::with('program.department')->orderBy('name')->get();
-
-        return view('admin.students.show', compact('student', 'availableClasses', 'sections'));
+        // Class assignment is handled by Sync from AA; the show page only
+        // displays a notice, so no class/section lists are queried here.
+        return view('admin.students.show', compact('student'));
     }
 
     public function edit(User $student): View
@@ -100,15 +97,15 @@ class StudentController extends Controller
             $validated['password'] = bcrypt($validated['password']);
         }
 
-        // Update role from dropdown
-        $validated['role_id'] = $request->input('role_id', $student->role_id);
+        // Update role from dropdown (validated values only)
+        $validated['role_id'] = $validated['role_id'] ?? $student->role_id;
 
         // Update status from dropdown
-        $validated['status'] = $request->input('status', $student->status);
+        $validated['status'] = $validated['status'] ?? $student->status;
 
         // Nullable hierarchy fields
         foreach (['department_id', 'program_id', 'section_id'] as $field) {
-            $validated[$field] = $request->filled($field) ? $request->input($field) : null;
+            $validated[$field] = $validated[$field] ?? null;
         }
 
         $student->update($validated);

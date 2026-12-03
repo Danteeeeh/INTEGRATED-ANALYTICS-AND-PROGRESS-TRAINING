@@ -6,10 +6,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Role extends Model
 {
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        // User::hasPermission() caches permission names per role; any pivot
+        // change (admin UI sync, seeder sync, attach/detach) must bust it.
+        $forget = fn (Role $role) => Cache::forget('role_permissions_'.$role->id);
+
+        foreach (['pivotSynced', 'pivotAttached', 'pivotDetached', 'pivotUpdated'] as $event) {
+            static::registerModelEvent($event, $forget);
+        }
+    }
 
     public const ADMIN = 'admin';
 

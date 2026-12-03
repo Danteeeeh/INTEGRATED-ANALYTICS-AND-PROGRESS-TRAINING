@@ -25,14 +25,17 @@ class ReportController extends Controller
     {
         $courses = Course::withCount(['classes'])
             ->orderBy('title')
-            ->get()
-            ->map(function ($course) {
-                $course->enrollments_count = Enrollment::whereHas('class', fn ($q) => $q->where('course_id', $course->id))
-                    ->where('status', 'active')
-                    ->count();
+            ->get();
 
-                return $course;
-            });
+        // One grouped count for every course instead of a COUNT per course.
+        $activeCounts = Enrollment::join('classes', 'classes.id', '=', 'enrollments.class_id')
+            ->where('enrollments.status', 'active')
+            ->whereNull('classes.deleted_at')
+            ->groupBy('classes.course_id')
+            ->selectRaw('classes.course_id, COUNT(*) as total')
+            ->pluck('total', 'course_id');
+
+        $courses->each(fn ($course) => $course->enrollments_count = (int) ($activeCounts[$course->id] ?? 0));
 
         return view('aa.reports.index', compact('courses'));
     }
@@ -99,11 +102,17 @@ class ReportController extends Controller
     {
         $rows = [];
 
-        foreach ($course->classes()->with('enrollments.student')->get() as $class) {
-            $summaries = $this->grades->computeClassGradeSummaries(
-                $class->id,
-                $class->enrollments->pluck('student_id')->all()
-            );
+        $classes = $course->classes()->with('enrollments.student')->get();
+
+        $studentIdsByClass = $classes
+            ->mapWithKeys(fn ($class) => [$class->id => $class->enrollments->pluck('student_id')->all()])
+            ->all();
+
+        // One batched grade query for the whole course, not one per class.
+        $summariesByClass = $this->grades->computeSummariesForClasses($studentIdsByClass);
+
+        foreach ($classes as $class) {
+            $summaries = $summariesByClass[$class->id] ?? [];
 
             foreach ($class->enrollments as $enrollment) {
                 $summary = $summaries[$enrollment->student_id] ?? null;

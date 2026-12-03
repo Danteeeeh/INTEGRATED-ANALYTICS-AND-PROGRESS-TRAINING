@@ -91,10 +91,10 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['email' => __('Your account has been deactivated. Contact an administrator.')]);
         }
 
-        // AA Staff accounts are view-only demo/dump accounts for the Academic
-        // Affairs office — they sign in without an email one-time code.
-        $otpExempt = in_array($email, config('lms.login_otp.exempt_emails', []), true)
-            || $user->isAaStaff();
+        // Only the explicitly configured demo accounts skip the email code.
+        // A blanket role exemption would let every AA-synced staff account
+        // sign in with a password alone.
+        $otpExempt = in_array($email, config('lms.login_otp.exempt_emails', []), true);
         if (! config('lms.login_otp.enabled', true) || $otpExempt) {
             Auth::login($user, $request->boolean('remember'));
             $throttle->clear($email);

@@ -83,10 +83,10 @@ class FileController extends Controller
 
     public function download(MediaFile $mediaFile)
     {
-        // Authorization check - require authentication
-        if (! auth()->check()) {
-            abort(403, 'Unauthorized access to this file.');
-        }
+        // Any authenticated user could previously fetch any file by id.
+        // The policy allows admins, instructors, the uploader, and students
+        // enrolled in the course/class the file belongs to.
+        $this->authorize('download', $mediaFile);
 
         // A row with no bytes behind it is a storage problem, not a missing
         // page. Saying so beats an unexplained 404 the instructor cannot act on.
@@ -97,10 +97,7 @@ class FileController extends Controller
 
     public function serve(MediaFile $mediaFile)
     {
-        // Authorization check - require authentication
-        if (! auth()->check()) {
-            abort(403, 'Unauthorized access to this file.');
-        }
+        $this->authorize('view', $mediaFile);
 
         // download() already guards this; serve() did not, so previewing a file
         // whose bytes were missing raised a 500 instead of saying what happened.
@@ -156,10 +153,7 @@ class FileController extends Controller
 
             $mediaFile = MediaFile::find($request->file_id);
 
-            // Authorization check - require authentication
-            if (! auth()->check()) {
-                abort(403, 'Unauthorized access to this file.');
-            }
+            $this->authorize('view', $mediaFile);
 
             return response()->json([
                 'success' => true,
@@ -173,6 +167,10 @@ class FileController extends Controller
                     'url' => $this->fileUploadService->getFileUrl($mediaFile),
                 ],
             ]);
+        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+            // A denied policy must surface as 403, not be swallowed into the
+            // generic 500 JSON below.
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

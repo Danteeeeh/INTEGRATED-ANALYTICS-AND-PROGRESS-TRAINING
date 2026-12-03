@@ -198,7 +198,10 @@ private function assertHasQuestions(Exam $exam): bool
                 ->with('error', 'You have reached the maximum number of attempts for this exam.');
         }
 
-        return $this->attemptView($course, $exam, $enrollment, $this->examService->startAttempt($exam));
+        // GET only resumes. Creating an attempt is a state change and belongs
+        // to the confirm screen's CSRF-protected POST form (attempt.begin) —
+        // a link prefetch or cross-site GET must not start anyone's exam.
+        return redirect()->route('student.courses.exams.confirm', [$course, $exam]);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\AaSyncLog;
 use App\Models\AcademicPeriod;
 use App\Models\Announcement;
 use App\Models\Assignment;
@@ -12,10 +13,13 @@ use App\Models\ClassModel;
 use App\Models\Competency;
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Models\ExamAttempt;
 use App\Models\Grade;
 use App\Models\GradeHistory;
+use App\Models\GradeSubmission;
 use App\Models\LearningPlan;
 use App\Models\Lesson;
+use App\Models\LessonProgress;
 use App\Models\MediaFile;
 use App\Models\Module;
 use App\Models\Notification;
@@ -55,6 +59,7 @@ use App\Policies\VirtualClassPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -63,6 +68,9 @@ use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /** @var array{0: \Illuminate\Support\Collection, 1: int}|null */
+    private ?array $sharedUnread = null;
+
     public function register(): void
     {
         $sessionDriver = $this->app['config']->get('session.driver', 'file');
@@ -79,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
         $dbReachable = $this->isDatabaseReachable();
 
         if ($sessionDbBacked && ! $dbReachable) {
-            $fallback = env('SESSION_FALLBACK_DRIVER', 'file');
+            $fallback = config('lms.session_fallback_driver', 'file');
             logger()->warning('Database is unreachable; falling back to the "'.$fallback.'" session driver.', [
                 'configured_driver' => $sessionDriver,
             ]);
@@ -87,7 +95,7 @@ class AppServiceProvider extends ServiceProvider
         }
 
         if ($cacheDbBacked && ! $dbReachable) {
-            $fallback = env('CACHE_FALLBACK_STORE', 'file');
+            $fallback = config('lms.cache_fallback_store', 'file');
             logger()->warning('Database is unreachable; falling back to the "'.$fallback.'" cache store.', [
                 'configured_store' => $cacheDefault,
             ]);
@@ -109,12 +117,30 @@ class AppServiceProvider extends ServiceProvider
 
         $host = $config['host'] ?? '127.0.0.1';
         $port = (int) ($config['port'] ?? 3306);
-        $timeoutS = (int) ini_get('default_socket_timeout') ?: 3;
-        $timeoutUs = min($timeoutS, 2) * 1000000;
 
         if ($host === '' || $host === null) {
             return false;
         }
+
+        // The probe used to open a TCP connection on EVERY request. Cache the
+        // verdict in the file store (never the DB-backed default, which is the
+        // thing being probed) so it runs at most once a minute per host.
+        $key = 'db_reachable:'.md5($host.'|'.$port);
+        try {
+            return (bool) $this->app['cache']->store('file')->remember(
+                $key,
+                60,
+                fn () => $this->probeDatabaseConnection($host, $port)
+            );
+        } catch (\Throwable) {
+            return $this->probeDatabaseConnection($host, $port);
+        }
+    }
+
+    private function probeDatabaseConnection(string $host, int $port): bool
+    {
+        $timeoutS = (int) ini_get('default_socket_timeout') ?: 3;
+        $timeoutUs = min($timeoutS, 2) * 1000000;
 
         if (str_contains($host, '/')) {
             $errno = 0;
@@ -189,6 +215,23 @@ class AppServiceProvider extends ServiceProvider
             return $user->hasPermission($permission);
         });
 
+        // The student dashboard is cached per user; any new submission,
+        // attempt, lesson progress or released grade must bust that key so
+        // the student sees their own work immediately.
+        foreach ([AssignmentSubmission::class, QuizAttempt::class, ExamAttempt::class, LessonProgress::class, Grade::class] as $studentActivityModel) {
+            $studentActivityModel::saved(function ($record) {
+                if (! empty($record->student_id)) {
+                    Cache::forget('student_dashboard_'.$record->student_id);
+                }
+            });
+        }
+
+        // The admin dashboard is one shared cache key; a finished sync run or
+        // a grade-submission workflow change must appear there immediately.
+        foreach ([AaSyncLog::class, GradeSubmission::class] as $adminActivityModel) {
+            $adminActivityModel::saved(fn () => Cache::forget('admin_dashboard'));
+        }
+
         RateLimiter::for('login', function (Request $request) {
             $max = (int) config('lms.login_max_attempts', 5);
 
@@ -205,21 +248,29 @@ class AppServiceProvider extends ServiceProvider
             return "<?php echo \\App\\Helpers\\FileHelper::formatFileSize($bytes); ?>";
         });
 
-        // Share unread notifications with every view (admin/instructor/student shell)
+        // Share unread notifications with every view (admin/instructor/student
+        // shell). Memoized per request: composer('*') fires for every rendered
+        // view AND component, which used to mean dozens of duplicate queries
+        // per page.
         view()->composer('*', function ($view) {
-            $user = auth()->user();
-            if (! $user) {
-                $view->with('sharedUnreadNotifications', collect());
-                $view->with('sharedUnreadCount', 0);
-                return;
+            if ($this->sharedUnread === null) {
+                $user = auth()->user();
+                if (! $user) {
+                    $this->sharedUnread = [collect(), 0];
+                } else {
+                    $unread = Notification::where('user_id', $user->id)
+                        ->whereNull('read_at')
+                        ->orderByDesc('created_at')
+                        ->limit(10)
+                        ->get();
+                    $this->sharedUnread = [
+                        $unread,
+                        Notification::where('user_id', $user->id)->whereNull('read_at')->count(),
+                    ];
+                }
             }
-            $unread = Notification::where('user_id', $user->id)
-                ->whereNull('read_at')
-                ->orderByDesc('created_at')
-                ->limit(10)
-                ->get();
-            $view->with('sharedUnreadNotifications', $unread);
-            $view->with('sharedUnreadCount', Notification::where('user_id', $user->id)->whereNull('read_at')->count());
+            $view->with('sharedUnreadNotifications', $this->sharedUnread[0]);
+            $view->with('sharedUnreadCount', $this->sharedUnread[1]);
         });
     }
 }

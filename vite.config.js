@@ -5,6 +5,11 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
+                // Consolidated layout stylesheets: one request per page instead
+                // of twenty. The individual entries stay buildable because
+                // auth/register and the virtual classroom load some directly.
+                'resources/css/bundle.css',
+                'resources/css/bundle-sms.css',
                 'resources/css/app.css',
                 'resources/js/app.js',
                 // Built-in virtual classroom (LiveKit): bundled so the room does

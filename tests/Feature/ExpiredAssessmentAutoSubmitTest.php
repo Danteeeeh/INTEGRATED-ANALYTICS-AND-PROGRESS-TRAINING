@@ -126,7 +126,8 @@ class ExpiredAssessmentAutoSubmitTest extends TestCase
     private function startQuiz(Quiz $quiz): QuizAttempt
     {
         $this->actingAs($this->student)
-            ->get(route('student.courses.quizzes.attempt.start', [$this->course, $quiz]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$this->course, $quiz]))
             ->assertOk();
 
         return QuizAttempt::where('quiz_id', $quiz->id)
@@ -163,7 +164,8 @@ class ExpiredAssessmentAutoSubmitTest extends TestCase
     private function startExam(Exam $exam): ExamAttempt
     {
         $this->actingAs($this->student)
-            ->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))
+            ->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
             ->assertOk();
 
         return ExamAttempt::where('exam_id', $exam->id)

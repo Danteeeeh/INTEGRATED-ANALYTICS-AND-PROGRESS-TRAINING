@@ -160,7 +160,9 @@ class StudentExamAndMaterialUxTest extends TestCase
         $exam = $this->exam();
         $this->attachQuestion($exam);
 
-        $this->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))->assertOk();
+        $this->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
+            ->assertOk();
 
         $this->assertSame(1, ExamAttemptCount($exam->id));
     }

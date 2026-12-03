@@ -290,6 +290,62 @@ class GradeService
     }
 
     /**
+     * Same summaries as computeClassGradeSummaries(), but for many classes in
+     * one query instead of one query per class.
+     *
+     * @param  array<int, array<int, int>>  $studentIdsByClass  class_id => active student ids
+     * @return array<int, array<int, array<string, mixed>>>  class_id => student_id => summary
+     */
+    public function computeSummariesForClasses(array $studentIdsByClass, ?\Illuminate\Support\Carbon $gradedSince = null): array
+    {
+        $result = [];
+        foreach ($studentIdsByClass as $classId => $studentIds) {
+            $result[$classId] = [];
+        }
+
+        $classIds = array_keys($studentIdsByClass);
+        $allStudentIds = array_unique(array_merge(...array_values($studentIdsByClass)));
+
+        if (empty($classIds) || empty($allStudentIds)) {
+            return $result;
+        }
+
+        $query = Grade::query()
+            ->whereHas('item', fn ($q) => $q->whereIn('class_id', $classIds)->where('is_released', true))
+            ->whereIn('student_id', $allStudentIds)
+            ->with('item:id,class_id,max_points,factor');
+
+        if ($gradedSince !== null) {
+            $query->where(function ($q) use ($gradedSince) {
+                $q->where('graded_at', '>=', $gradedSince)
+                    ->orWhere(function ($q2) use ($gradedSince) {
+                        $q2->whereNull('graded_at')
+                            ->where('created_at', '>=', $gradedSince);
+                    });
+            });
+        }
+
+        $grouped = [];
+        foreach ($query->get() as $grade) {
+            $classId = $grade->item?->class_id;
+            // A student may be active in one class and dropped in another;
+            // only the per-class active list decides what is summarised.
+            if ($classId === null || ! in_array($grade->student_id, $studentIdsByClass[$classId] ?? [], true)) {
+                continue;
+            }
+            $grouped[$classId][$grade->student_id][] = $grade;
+        }
+
+        foreach ($grouped as $classId => $students) {
+            foreach ($students as $studentId => $grades) {
+                $result[$classId][$studentId] = $this->summariseGrades($grades);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * Computed grades for an arbitrary set of enrollments (which may span
      * several classes), batched to avoid one query per row.
      *

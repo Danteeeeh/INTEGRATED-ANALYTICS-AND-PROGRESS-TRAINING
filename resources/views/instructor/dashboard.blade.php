@@ -297,15 +297,17 @@
                 <ul class="dash-list">
                     @forelse(collect($stats['recent_enrollments'] ?? [])->take(5) as $enrollment)
                         <li class="dash-list-item">
-                            <span class="dash-list-icon i-green"><i class="fa-solid fa-user-graduate"></i></span>
-                            <div class="dash-list-body">
-                                <p class="dash-list-title">{{ $enrollment->student?->name }}</p>
-                                <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? $enrollment->class?->code }}</p>
-                            </div>
-                            <div class="dash-list-meta">
-                                <span class="dash-meta-chip {{ $enrollment->status === 'active' ? 'm-green' : 'm-gray' }}">{{ ucfirst($enrollment->status) }}</span>
-                                <span class="dash-list-date">{{ $enrollment->created_at?->diffForHumans() }}</span>
-                            </div>
+                            <a class="dash-list-link" href="{{ route('instructor.enrollments.show', $enrollment) }}">
+                                <span class="dash-list-icon i-green"><i class="fa-solid fa-user-graduate"></i></span>
+                                <div class="dash-list-body">
+                                    <p class="dash-list-title">{{ $enrollment->student?->name }}</p>
+                                    <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? $enrollment->class?->code }}</p>
+                                </div>
+                                <div class="dash-list-meta">
+                                    <span class="dash-meta-chip {{ $enrollment->status === 'active' ? 'm-green' : 'm-gray' }}">{{ ucfirst($enrollment->status) }}</span>
+                                    <span class="dash-list-date">{{ $enrollment->created_at?->diffForHumans() }}</span>
+                                </div>
+                            </a>
                         </li>
                     @empty
                         <li class="dash-list-empty"><i class="fa-solid fa-user-plus"></i> No recent enrollments</li>
@@ -635,6 +637,11 @@
                         return response.json();
                     }
 
+                    // One shared timer for every live widget, and one fetch per
+                    // unique URL per tick (the room panel and its chip poll the
+                    // same endpoint), instead of a setInterval per element.
+                    const liveTargets = [];
+
                     document.querySelectorAll('[data-live-room-url]').forEach((root) => {
                         const payload = root.dataset.liveRoomPayload;
                         if (payload) {
@@ -646,16 +653,29 @@
                             } catch (_) { /* keep server-rendered values */ }
                         }
 
-                        setInterval(async () => {
-                            try { paintRoom(root, await poll(root.dataset.liveRoomUrl)); } catch (_) { /* offline */ }
-                        }, POLL_MS);
+                        liveTargets.push({ url: root.dataset.liveRoomUrl, paint: (data) => paintRoom(root, data) });
                     });
 
                     document.querySelectorAll('[data-live-count-url]').forEach((chip) => {
-                        setInterval(async () => {
-                            try { paintChip(chip, await poll(chip.dataset.liveCountUrl)); } catch (_) { /* offline */ }
-                        }, POLL_MS);
+                        liveTargets.push({ url: chip.dataset.liveCountUrl, paint: (data) => paintChip(chip, data) });
                     });
+
+                    if (liveTargets.length) {
+                        setInterval(async () => {
+                            const byUrl = new Map();
+                            for (const target of liveTargets) {
+                                if (!byUrl.has(target.url)) {
+                                    byUrl.set(target.url, poll(target.url).catch(() => null));
+                                }
+                            }
+                            for (const target of liveTargets) {
+                                const data = await byUrl.get(target.url);
+                                if (data) {
+                                    try { target.paint(data); } catch (_) { /* keep last values */ }
+                                }
+                            }
+                        }, POLL_MS);
+                    }
                 })();
                 </script>
             </section>
@@ -674,14 +694,16 @@
                 <ul class="announce-feed">
                     @forelse(collect($stats['recent_announcements'] ?? [])->take(3) as $announcement)
                         <li class="announce-item">
-                            <div class="announce-date">
-                                <span class="ad-day">{{ $announcement->created_at?->format('j') }}</span>
-                                <span class="ad-mon">{{ $announcement->created_at?->format('M') }}</span>
-                            </div>
-                            <div class="announce-body">
-                                <p class="announce-title">{{ $announcement->title }}</p>
-                                <p>{{ Str::limit($announcement->body ?? $announcement->content ?? '', 90) }}</p>
-                            </div>
+                            <a class="announce-link" href="{{ $announcement->course_id ? route('instructor.courses.announcements.show', [$announcement->course_id, $announcement]) : route('instructor.announcements.index') }}">
+                                <div class="announce-date">
+                                    <span class="ad-day">{{ $announcement->created_at?->format('j') }}</span>
+                                    <span class="ad-mon">{{ $announcement->created_at?->format('M') }}</span>
+                                </div>
+                                <div class="announce-body">
+                                    <p class="announce-title">{{ $announcement->title }}</p>
+                                    <p>{{ Str::limit($announcement->body ?? $announcement->content ?? '', 90) }}</p>
+                                </div>
+                            </a>
                         </li>
                     @empty
                         <li class="dash-list-empty"><i class="fa-solid fa-bullhorn"></i> No announcements yet</li>
@@ -1547,6 +1569,8 @@
         .dash-scope .dash-meta-chip.m-gray{color:var(--dash-status-inactive);background:rgba(148,163,184,.13)}
         .dash-scope .dash-list-empty{padding:26px 18px;text-align:center;color:var(--id-muted);font-size:.82rem}
         .dash-scope .dash-list-empty i{margin-right:8px;opacity:.7}
+        .dash-scope .dash-list-link{display:flex;align-items:center;gap:12px;flex:1;min-width:0;text-decoration:none;color:inherit}
+        .dash-scope .dash-list-item:hover .dash-list-link .dash-list-title{color:var(--id-cyan,#5cc9f5)}
 
         /* ── Class performance ────────────────────────────── */
         .dash-scope .perf-item{padding:12px 4px}
@@ -1565,6 +1589,8 @@
         .dash-scope .announce-date .ad-day{color:var(--id-text);font-size:1.05rem;font-weight:800;line-height:1}
         .dash-scope .announce-date .ad-mon{font-size:.58rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-top:3px}
         .dash-scope .announce-title{color:var(--id-text)}
+        .dash-scope .announce-link{display:flex;gap:13px;flex:1;min-width:0;text-decoration:none;color:inherit}
+        .dash-scope .announce-item:hover .announce-link .announce-title{color:var(--id-cyan,#5cc9f5)}
 
         /* Analytics cards, charts and KPI tiles come from resources/css/charts.css. */
         .dash-scope .attendance-bar{background:var(--id-surface-3)}

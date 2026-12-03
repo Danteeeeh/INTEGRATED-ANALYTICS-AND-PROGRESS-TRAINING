@@ -73,7 +73,7 @@ class LessonMaterialStoragePathTest extends TestCase
         return [$instructor, $course, $module];
     }
 
-    public function test_material_is_stored_without_a_doubled_public_directory(): void
+    public function test_material_is_stored_on_the_private_disk_without_a_doubled_directory(): void
     {
         [, $course, $module] = $this->fixture();
 
@@ -84,12 +84,14 @@ class LessonMaterialStoragePathTest extends TestCase
 
         $media = MediaFile::latest('id')->firstOrFail();
 
-        $this->assertSame('public', $media->disk);
+        // New material goes to the private disk so downloads pass through
+        // MediaFilePolicy instead of an unauthenticated public URL.
+        $this->assertSame('local', $media->disk);
         $this->assertStringStartsWith('lesson_materials/', $media->path);
         $this->assertStringNotContainsString('public/', $media->path);
 
         // The blob must be readable at exactly the path the row records.
-        Storage::disk('public')->assertExists($media->path);
+        Storage::disk('local')->assertExists($media->path);
     }
 
     public function test_stored_material_downloads_successfully(): void

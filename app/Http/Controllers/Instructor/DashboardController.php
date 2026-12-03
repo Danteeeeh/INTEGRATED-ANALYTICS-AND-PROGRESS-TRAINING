@@ -41,13 +41,9 @@ class DashboardController extends Controller
     public function __invoke(VirtualClassPresence $presence): View
     {
         $instructorId = auth()->id();
-        $cacheKey = "instructor_dashboard_{$instructorId}";
-        $cacheDuration = now()->addMinutes(15);
 
         // Use caching for better performance
-        $stats = Cache::remember($cacheKey, $cacheDuration, function () use ($instructorId) {
-            return $this->calculateDashboardStats($instructorId);
-        });
+        $stats = $this->cachedStats((int) $instructorId);
 
         // Live room data is deliberately NOT cached: a 15-minute-old headcount
         // or "Start" window would defeat the point of the widget.
@@ -89,6 +85,19 @@ class DashboardController extends Controller
             ->values();
 
         return view('instructor.dashboard', compact('stats', 'virtualRooms'));
+    }
+
+    /**
+     * Dashboard stats behind the shared 15-minute per-instructor cache, so
+     * exports and hint pages do not each trigger a full rebuild.
+     */
+    private function cachedStats(int $instructorId): array
+    {
+        return Cache::remember(
+            "instructor_dashboard_{$instructorId}",
+            now()->addMinutes(15),
+            fn () => $this->calculateDashboardStats($instructorId)
+        );
     }
 
     private function calculateDashboardStats(
@@ -133,21 +142,20 @@ class DashboardController extends Controller
         // summarised regardless of status, so a class whose students had all
         // been dropped still showed an average grade while the row reported
         // "0 students".
-        $classSummaries = [];
-
+        $activeIdsByClass = [];
         foreach ($myClasses as $class) {
-            $activeStudentIds = $class->enrollments
+            $activeIdsByClass[$class->id] = $class->enrollments
                 ->where('status', 'active')
                 ->pluck('student_id')
                 ->all();
+        }
 
-            $classSummaries[$class->id] = $this->grades->computeClassGradeSummaries(
-                $class->id,
-                $activeStudentIds,
-                $gradedSince
-            );
+        // One batched query for every class instead of one query per class.
+        $classSummaries = $this->grades->computeSummariesForClasses($activeIdsByClass, $gradedSince);
 
-            $gradedEnrollments += collect($classSummaries[$class->id])->where('is_graded', true)->count();
+        $gradedEnrollments = 0;
+        foreach ($myClasses as $class) {
+            $gradedEnrollments += collect($classSummaries[$class->id] ?? [])->where('is_graded', true)->count();
         }
 
         // Per-class completion counts for the faculty completion graph
@@ -182,10 +190,11 @@ class DashboardController extends Controller
         // quiz attempts still waiting for a manual score — the faculty
         // dashboard's "list ng to-check na assignments", each with a direct
         // link to the grading screen.
-        // The dashboard panel shows only the first 20 rows. Keep the full
-        // collection for the count and the dedicated to-check page.
-        $toCheckAll = $this->toCheckItems($instructorId);
-        $toCheck = $toCheckAll->take(20)->values();
+        // The panel shows the first 20 rows; each source query is capped at 20
+        // and the badge comes from two COUNTs, so the full queue is never
+        // hydrated here (the dedicated to-check page still loads it all).
+        $toCheck = $this->toCheckItems($instructorId, 20)->take(20)->values();
+        $toCheckCount = $this->toCheckCount($instructorId);
 
         $upcomingAssignments = Assignment::whereHas('class', function ($query) use ($classIds) {
             $query->whereIn('id', $classIds);
@@ -294,23 +303,30 @@ class DashboardController extends Controller
 
         $averageGrade = $allGradedPercents->isNotEmpty() ? $allGradedPercents->avg() : 0;
 
-        $activeRows = 0;
-        $progressSum = 0.0;
+        // Live progress is the most expensive figure on this page, so each
+        // active enrollment is measured exactly once and reused for both the
+        // global completion rate and the per-class performance rows.
+        $progressService = app(\App\Services\ContentProgressService::class);
+        $classLiveTotals = [];
 
         foreach ($myClasses as $class) {
-            foreach ($class->enrollments->where('status', 'active') as $enrollment) {
-                $course = $class->course;
-                if (! $course) {
-                    continue;
+            $sum = 0.0;
+            $count = 0;
+            $course = $class->course;
+
+            if ($course) {
+                foreach ($class->enrollments->where('status', 'active') as $enrollment) {
+                    $live = $progressService->calculateCourseLiveProgress($course, $enrollment->student_id, $enrollment->class_id);
+                    $sum += $live['overall'];
+                    $count++;
                 }
-
-                $live = app(\App\Services\ContentProgressService::class)
-                    ->calculateCourseLiveProgress($course, $enrollment->student_id, $enrollment->class_id);
-
-                $progressSum += $live['overall'];
-                $activeRows++;
             }
+
+            $classLiveTotals[$class->id] = ['sum' => $sum, 'count' => $count];
         }
+
+        $progressSum = array_sum(array_column($classLiveTotals, 'sum'));
+        $activeRows = array_sum(array_column($classLiveTotals, 'count'));
 
         // Global completion/completion rate is the average live course progress
         // across the instructor's enrolled students, not "how many classes exist".
@@ -320,31 +336,16 @@ class DashboardController extends Controller
 
         $classPerformance = [];
         foreach ($myClasses as $class) {
-            $classGraded = collect($classSummaries[$class->id])->where('is_graded', true);
-
-            $classLiveAvg = 0.0;
-            $classLiveCount = 0;
-
-            foreach ($class->enrollments->where('status', 'active') as $enrollment) {
-                $course = $class->course;
-                if (! $course) {
-                    continue;
-                }
-
-                $live = app(\App\Services\ContentProgressService::class)
-                    ->calculateCourseLiveProgress($course, $enrollment->student_id, $enrollment->class_id);
-
-                $classLiveAvg += $live['overall'];
-                $classLiveCount++;
-            }
+            $classGraded = collect($classSummaries[$class->id] ?? [])->where('is_graded', true);
+            $totals = $classLiveTotals[$class->id];
 
             $classPerformance[] = [
                 'class' => $class,
                 'average_grade' => $classGraded->isNotEmpty() ? (float) $classGraded->avg('percent') : 0,
-                'completion_rate' => $classLiveCount > 0 ? round($classLiveAvg / $classLiveCount, 1) : 0,
+                'completion_rate' => $totals['count'] > 0 ? round($totals['sum'] / $totals['count'], 1) : 0,
                 'graded_students' => $classGraded->count(),
                 'active_students' => $class->enrollments->where('status', 'active')->count(),
-                'has_students' => $classLiveCount > 0,
+                'has_students' => $totals['count'] > 0,
             ];
         }
 
@@ -352,26 +353,30 @@ class DashboardController extends Controller
         // Previously this flagged every student because final_grade is almost
         // always NULL, which made the count meaningless.
         $passingGrade = (float) config('lms.passing_grade', 60);
-        $atRiskEnrollments = collect();
+        $atRiskIdsByClass = [];
 
         foreach ($myClasses as $class) {
-            $summaries = $classSummaries[$class->id];
-
-            $atRiskIds = collect($summaries)
+            $ids = collect($classSummaries[$class->id] ?? [])
                 ->filter(fn ($s) => $s['is_graded'] && $s['percent'] < $passingGrade)
-                ->keys();
+                ->keys()
+                ->all();
 
-            if ($atRiskIds->isEmpty()) {
-                continue;
+            if (! empty($ids)) {
+                $atRiskIdsByClass[$class->id] = $ids;
             }
+        }
 
-            Enrollment::where('class_id', $class->id)
+        // One eager-loaded query for every class with at-risk students,
+        // filtered in memory, instead of a query + loadMissing per class.
+        $atRiskEnrollments = collect();
+        if (! empty($atRiskIdsByClass)) {
+            Enrollment::whereIn('class_id', array_keys($atRiskIdsByClass))
                 ->where('status', 'active')
-                ->whereIn('student_id', $atRiskIds)
+                ->with(['student', 'class.course'])
                 ->get()
-                ->each(function ($enrollment) use ($atRiskEnrollments, $summaries) {
-                    $enrollment->loadMissing(['student', 'class.course']);
-                    $enrollment->computed_percent = $summaries[$enrollment->student_id]['percent'] ?? null;
+                ->filter(fn ($enrollment) => in_array($enrollment->student_id, $atRiskIdsByClass[$enrollment->class_id] ?? [], true))
+                ->each(function ($enrollment) use ($atRiskEnrollments, $classSummaries) {
+                    $enrollment->computed_percent = $classSummaries[$enrollment->class_id][$enrollment->student_id]['percent'] ?? null;
                     $atRiskEnrollments->push($enrollment);
                 });
         }
@@ -454,7 +459,7 @@ class DashboardController extends Controller
 
             // Faculty dashboard: to-check queue + per-class completion counts
             'to_check' => $toCheck,
-            'to_check_count' => $toCheckAll->count(),
+            'to_check_count' => $toCheckCount,
             'completion_by_class' => $completionByClass,
 
             // Grade extraction & submission (master prompt §4/§6). Scoped to this
@@ -496,7 +501,7 @@ class DashboardController extends Controller
      */
     public function activities(): View
     {
-        $stats = $this->calculateDashboardStats((int) auth()->id());
+        $stats = $this->cachedStats((int) auth()->id());
 
         return view('instructor.dashboard.activities', [
             'activities' => $stats['upcoming_activities_all'] ?? collect(),
@@ -508,7 +513,7 @@ class DashboardController extends Controller
      */
     public function performance(): View
     {
-        $stats = $this->calculateDashboardStats((int) auth()->id());
+        $stats = $this->cachedStats((int) auth()->id());
 
         return view('instructor.dashboard.performance', [
             'classPerformance' => $stats['class_performance'] ?? [],
@@ -529,17 +534,18 @@ class DashboardController extends Controller
             ->with(['course', 'enrollments.student'])
             ->get();
 
+        $activeIdsByClass = [];
         foreach ($classes as $class) {
-            $activeStudentIds = $class->enrollments
+            $activeIdsByClass[$class->id] = $class->enrollments
                 ->where('status', 'active')
                 ->pluck('student_id')
                 ->all();
+        }
 
-            if (empty($activeStudentIds)) {
-                continue;
-            }
+        $summariesByClass = $this->grades->computeSummariesForClasses($activeIdsByClass);
 
-            $summaries = $this->grades->computeClassGradeSummaries($class->id, $activeStudentIds);
+        foreach ($classes as $class) {
+            $summaries = $summariesByClass[$class->id] ?? [];
             $atRiskIds = collect($summaries)
                 ->filter(fn ($summary) => $summary['is_graded'] && $summary['percent'] < $passingGrade)
                 ->keys();
@@ -565,20 +571,31 @@ class DashboardController extends Controller
     /**
      * Every submitted assignment/quiz item awaiting grading. The dashboard
      * slices this for its panel; the dedicated page renders the whole list.
+     *
+     * $limit caps each source query. Merging two capped, date-sorted lists and
+     * taking the first $limit rows yields the same global slice as loading
+     * everything, so the dashboard never hydrates the full queue.
      */
-    private function toCheckItems(int $instructorId): \Illuminate\Support\Collection
+    private function toCheckItems(int $instructorId, ?int $limit = null): \Illuminate\Support\Collection
     {
         $classIds = ClassModel::where('instructor_id', $instructorId)->pluck('id');
         $courseIds = Course::where('created_by', $instructorId)->pluck('id');
 
-        $pendingSubmissions = AssignmentSubmission::whereHas('assignment', function ($query) use ($classIds, $courseIds) {
+        $pendingSubmissionsQuery = AssignmentSubmission::whereHas('assignment', function ($query) use ($classIds, $courseIds) {
             $query->whereIn('class_id', $classIds)
                 ->orWhereIn('course_id', $courseIds);
         })
             ->where('status', AssignmentSubmission::STATUS_SUBMITTED)
-            ->with(['assignment.class', 'student'])
-            ->orderBy('submitted_at')
-            ->get()
+            // module / lesson.module are eager-loaded because resolveCourseId()
+            // falls back to them when the assignment has no class.
+            ->with(['assignment.class', 'assignment.module', 'assignment.lesson.module', 'student'])
+            ->orderBy('submitted_at');
+
+        if ($limit !== null) {
+            $pendingSubmissionsQuery->limit($limit);
+        }
+
+        $pendingSubmissions = $pendingSubmissionsQuery->get()
             ->map(function ($submission) {
                 $assignment = $submission->assignment;
                 $courseId = $assignment?->resolveCourseId();
@@ -596,14 +613,19 @@ class DashboardController extends Controller
             });
 
         // Auto-submitted quiz attempts also await grading, not just 'submitted'.
-        $pendingQuizAttempts = QuizAttempt::whereHas('quiz', function ($query) use ($classIds, $courseIds) {
+        $pendingQuizAttemptsQuery = QuizAttempt::whereHas('quiz', function ($query) use ($classIds, $courseIds) {
             $query->whereIn('class_id', $classIds)
                 ->orWhereIn('course_id', $courseIds);
         })
             ->whereIn('status', [QuizAttempt::STATUS_SUBMITTED, QuizAttempt::STATUS_AUTO_SUBMITTED])
-            ->with(['quiz.class', 'student'])
-            ->orderBy('submitted_at')
-            ->get()
+            ->with(['quiz.class', 'quiz.module', 'quiz.lesson.module', 'student'])
+            ->orderBy('submitted_at');
+
+        if ($limit !== null) {
+            $pendingQuizAttemptsQuery->limit($limit);
+        }
+
+        $pendingQuizAttempts = $pendingQuizAttemptsQuery->get()
             ->map(function ($attempt) {
                 $quiz = $attempt->quiz;
                 $courseId = $quiz?->resolveCourseId();
@@ -624,6 +646,27 @@ class DashboardController extends Controller
             ->concat($pendingQuizAttempts)
             ->sortBy('submitted_at')
             ->values();
+    }
+
+    /**
+     * Size of the to-check queue via two COUNTs — no row hydration.
+     */
+    private function toCheckCount(int $instructorId): int
+    {
+        $classIds = ClassModel::where('instructor_id', $instructorId)->pluck('id');
+        $courseIds = Course::where('created_by', $instructorId)->pluck('id');
+
+        $scope = function ($query) use ($classIds, $courseIds) {
+            $query->whereIn('class_id', $classIds)
+                ->orWhereIn('course_id', $courseIds);
+        };
+
+        return AssignmentSubmission::whereHas('assignment', $scope)
+            ->where('status', AssignmentSubmission::STATUS_SUBMITTED)
+            ->count()
+            + QuizAttempt::whereHas('quiz', $scope)
+                ->whereIn('status', [QuizAttempt::STATUS_SUBMITTED, QuizAttempt::STATUS_AUTO_SUBMITTED])
+                ->count();
     }
 
     /**
@@ -656,7 +699,7 @@ class DashboardController extends Controller
             ]);
 
             $instructorId = auth()->id();
-            $stats = $this->calculateDashboardStats($instructorId);
+            $stats = $this->cachedStats((int) $instructorId);
 
             $filename = "instructor_dashboard_{$validated['type']}_".now()->format('Y-m-d');
 
@@ -769,23 +812,64 @@ class DashboardController extends Controller
 
     /**
      * Get real-time statistics (for AJAX requests)
+     *
+     * The 30s poll must stay cheap: scoped COUNTs instead of rebuilding the
+     * whole dashboard (live progress per student, grade summaries, queues).
+     * at_risk_count needs the grade pipeline, so it rides the cached stats.
      */
     public function getRealTimeStats()
     {
         try {
             $instructorId = auth()->id();
-            $stats = $this->calculateDashboardStats($instructorId);
+            $classIds = ClassModel::where('instructor_id', $instructorId)->pluck('id');
+            $courseIds = Course::where('created_by', $instructorId)->pluck('id');
+
+            $assessmentScope = function ($query) use ($classIds, $courseIds) {
+                $query->whereIn('class_id', $classIds)
+                    ->orWhereIn('course_id', $courseIds);
+            };
+            $classScope = fn ($query) => $query->whereIn('id', $classIds);
+
+            $pendingSubmissions = AssignmentSubmission::whereHas('assignment', $assessmentScope)
+                ->where('status', AssignmentSubmission::STATUS_SUBMITTED)
+                ->count();
+
+            $upcomingAssignments = Assignment::whereHas('class', $classScope)
+                ->where('status', 'published')
+                ->where('due_date', '>', now())
+                ->count();
+
+            $upcomingQuizzes = Quiz::whereHas('class', $classScope)
+                ->where('status', 'published')
+                ->where('availability_from', '>', now())
+                ->count();
+
+            $upcomingExams = Exam::whereHas('class', $classScope)
+                ->where('status', 'published')
+                ->where('starts_at', '>', now())
+                ->count();
+
+            $upcomingVirtualClasses = VirtualClass::whereIn('class_id', $classIds)
+                ->where('meeting_date', '>=', today()->toDateString())
+                ->whereIn('status', [VirtualClass::STATUS_SCHEDULED, VirtualClass::STATUS_ONGOING])
+                ->get()
+                ->filter(fn (VirtualClass $virtualClass) => ! $virtualClass->hasEnded())
+                ->count();
+
+            $recentEnrollmentsCount = min(5, Enrollment::whereHas('class', fn ($q) => $q->where('instructor_id', $instructorId))->count());
+
+            $stats = $this->cachedStats((int) $instructorId);
 
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'pending_submissions' => $stats['pending_submissions'],
-                    'to_check_count' => $stats['to_check_count'],
-                    'upcoming_assignments_count' => $stats['upcoming_assignments']->count(),
-                    'upcoming_quizzes_count' => $stats['upcoming_quizzes']->count(),
-                    'upcoming_activities_total' => $stats['upcoming_activities_total'],
-                    'at_risk_count' => $stats['at_risk_count'],
-                    'recent_enrollments_count' => $stats['recent_enrollments']->count(),
+                    'pending_submissions' => $pendingSubmissions,
+                    'to_check_count' => $this->toCheckCount($instructorId),
+                    'upcoming_assignments_count' => $upcomingAssignments,
+                    'upcoming_quizzes_count' => $upcomingQuizzes,
+                    'upcoming_activities_total' => $upcomingAssignments + $upcomingQuizzes + $upcomingExams + $upcomingVirtualClasses,
+                    'at_risk_count' => $stats['at_risk_count'] ?? 0,
+                    'recent_enrollments_count' => $recentEnrollmentsCount,
                 ],
             ]);
         } catch (\Exception $e) {

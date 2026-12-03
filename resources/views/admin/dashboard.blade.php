@@ -42,6 +42,7 @@
         <x-user-stat-card
             label="Students"
             value="{{ $stats['total_students'] ?? 0 }}"
+            valueId="admin-stat-students"
             icon="fa-user-graduate"
             trend="{{ $stats['total_students'] ?? 0 }} active students"
             footer="{{ $stats['pending_users'] ?? 0 }} pending accounts"
@@ -49,6 +50,7 @@
         <x-user-stat-card
             label="Faculty"
             value="{{ $stats['total_instructors'] ?? 0 }}"
+            valueId="admin-stat-instructors"
             icon="fa-chalkboard-user"
             trend="{{ $stats['total_admins'] ?? 0 }} admins"
             footer="{{ $stats['active_users'] ?? 0 }} active users total"
@@ -63,6 +65,7 @@
         <x-user-stat-card
             label="Active Enrollments"
             value="{{ $stats['active_enrollments'] ?? 0 }}"
+            valueId="admin-stat-enrollments"
             icon="fa-user-plus"
             trend="{{ ($stats['pending_enrollments'] ?? 0) > 0 ? 'Pending review' : 'Healthy' }}"
             footer="{{ $stats['pending_enrollments'] ?? 0 }} pending"
@@ -702,9 +705,18 @@
                 const response = await fetch('{{ route('admin.dashboard.real-time-stats') }}');
                 if (!response.ok) throw new Error('Bad status: ' + response.status);
                 const data = await response.json();
-                if (data.success) {
-                    // Stat tiles are server-rendered; this poll keeps the
-                    // dashboard's cached stats warm so numbers stay current.
+                if (data.success && data.data) {
+                    const tiles = {
+                        'admin-stat-students': data.data.total_students,
+                        'admin-stat-instructors': data.data.total_instructors,
+                        'admin-stat-enrollments': data.data.active_enrollments,
+                    };
+                    for (const [id, value] of Object.entries(tiles)) {
+                        const el = document.getElementById(id);
+                        if (el && value !== undefined && value !== null) {
+                            el.textContent = String(value);
+                        }
+                    }
                 }
             } catch (error) {
                 console.error('Error fetching admin real-time stats:', error);

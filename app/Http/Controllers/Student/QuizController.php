@@ -103,6 +103,43 @@ class QuizController extends Controller
 
     public function startAttempt(Course $course, Quiz $quiz): View|RedirectResponse
     {
+        // GET only resumes — creating an attempt is a state change and must
+        // go through the CSRF-protected POST route (attempt.begin), so a link
+        // prefetch or cross-site GET cannot start an attempt for the student.
+        $resolved = $this->resolveAttempt($course, $quiz, false);
+
+        if ($resolved instanceof RedirectResponse) {
+            return $resolved;
+        }
+
+        [$enrollment, $attempt] = $resolved;
+
+        return $this->attemptView($course, $quiz, $enrollment, $attempt->load('answers.question.choices'));
+    }
+
+    /**
+     * POST counterpart of startAttempt: creates the attempt (or reuses the one
+     * in progress), then redirects to the GET route so a refresh cannot restart
+     * the clock. Mirrors the exam's beginAttempt.
+     */
+    public function beginAttempt(Course $course, Quiz $quiz): RedirectResponse
+    {
+        $resolved = $this->resolveAttempt($course, $quiz, true);
+
+        if ($resolved instanceof RedirectResponse) {
+            return $resolved;
+        }
+
+        return redirect()->route('student.courses.quizzes.attempt.start', [$course, $quiz]);
+    }
+
+    /**
+     * Shared guards and attempt lookup for both verbs.
+     *
+     * @return array{0: Enrollment, 1: QuizAttempt}|RedirectResponse
+     */
+    private function resolveAttempt(Course $course, Quiz $quiz, bool $create): array|RedirectResponse
+    {
         $studentId = auth()->id();
 
         \Log::info('Quiz attempt start', [
@@ -173,7 +210,7 @@ class QuizController extends Controller
                 // attempt_number) unique slot and make the next insert collide.
                 $inProgress->forceDelete();
             } else {
-                return $this->attemptView($course, $quiz, $enrollment, $inProgress);
+                return [$enrollment, $inProgress];
             }
         }
 
@@ -204,10 +241,12 @@ class QuizController extends Controller
                 ->with('error', 'This quiz has no active questions yet. Please contact your instructor.');
         }
 
-        $inProgress = $this->openAttempt($quiz, $studentId, $questions)
-            ->load('answers.question.choices');
+        if (! $create) {
+            return redirect()->route('student.courses.quizzes.show', [$course, $quiz])
+                ->with('status', 'Press "Start Attempt" to begin this quiz.');
+        }
 
-        return $this->attemptView($course, $quiz, $enrollment, $inProgress);
+        return [$enrollment, $this->openAttempt($quiz, $studentId, $questions)];
     }
 
     /**

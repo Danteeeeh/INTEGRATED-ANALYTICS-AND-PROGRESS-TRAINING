@@ -25,6 +25,39 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // Skipped in local so the Vite dev server (HMR websocket + inline
+        // client) keeps working. 'unsafe-inline' for script/style is required
+        // by the existing inline dashboard scripts and style attributes;
+        // everything else is locked to this origin plus the embeds in use.
+        if (! app()->environment('local')) {
+            $connectSrc = "'self'";
+            $livekitUrl = (string) config('services.livekit.url', '');
+            if ($livekitUrl !== '') {
+                $host = parse_url($livekitUrl, PHP_URL_HOST);
+                if ($host) {
+                    $connectSrc .= ' https://'.$host.' wss://'.$host;
+                }
+            }
+
+            $csp = implode('; ', [
+                "default-src 'self'",
+                "script-src 'self' 'unsafe-inline'",
+                "style-src 'self' 'unsafe-inline'",
+                'img-src \'self\' data: blob: https:',
+                "font-src 'self' data:",
+                'connect-src '.$connectSrc,
+                "media-src 'self' blob: https:",
+                "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com",
+                "worker-src 'self' blob:",
+                "object-src 'none'",
+                "base-uri 'self'",
+                "frame-ancestors 'self'",
+                "form-action 'self'",
+            ]);
+
+            $response->headers->set('Content-Security-Policy', $csp);
+        }
+
         return $response;
     }
 }
