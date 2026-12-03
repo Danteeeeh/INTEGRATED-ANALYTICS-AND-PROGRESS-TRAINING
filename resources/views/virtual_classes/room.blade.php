@@ -72,7 +72,7 @@
                         <div class="vc-avatar" id="lobbyAvatar">?</div>
                     </div>
                     <div class="vc-lobby-profile">
-                        <div class="vc-lobby-profile-avatar">{{ IlluminateSupportStr::upper(IlluminateSupportStr::substr($displayName, 0, 1)) }}</div>
+                        <div class="vc-lobby-profile-avatar">{{ strtoupper(substr($displayName, 0, 1)) }}</div>
                         <div>
                             <strong id="lobbyDisplayName">{{ $displayName }}</strong>
                             <span id="lobbyDeviceState">Joining with camera and microphone off</span>
