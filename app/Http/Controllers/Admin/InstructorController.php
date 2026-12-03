@@ -58,12 +58,9 @@ class InstructorController extends Controller
 
         $instructor->load('role', 'department', 'program', 'section', 'classesInstructing.course', 'classesInstructing.academicPeriod', 'classesInstructing.section');
 
-        $availableClasses = ClassModel::with('course', 'instructor', 'academicPeriod', 'section')
-            ->orderBy('code')
-            ->get();
-        $sections = Section::with('program.department')->orderBy('name')->get();
-
-        return view('admin.instructors.show', compact('instructor', 'availableClasses', 'sections'));
+        // Class assignment is handled by Sync from AA; the show page only
+        // displays a notice, so no class/section lists are queried here.
+        return view('admin.instructors.show', compact('instructor'));
     }
 
     public function edit(User $instructor): View

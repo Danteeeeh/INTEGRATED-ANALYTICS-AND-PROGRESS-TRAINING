@@ -94,7 +94,10 @@
         @if($limitReached)
             <span class="user-status archived"><i class="fa-solid fa-lock"></i> Attempt limit reached ({{ $usedAttempts }}/{{ $quiz->attempt_limit }})</span>
         @elseif($quiz->available())
-            <a href="{{ route('student.courses.quizzes.attempt.start', [$course, $quiz]) }}" class="btn btn-primary"><i class="fa-solid fa-rotate-right"></i> Try Again</a>
+            <form method="POST" action="{{ route('student.courses.quizzes.attempt.begin', [$course, $quiz]) }}" style="display:inline">
+                @csrf
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-rotate-right"></i> Try Again</button>
+            </form>
         @endif
 
         <a href="{{ route('student.courses.quizzes.index', $course) }}" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> All Quizzes</a>

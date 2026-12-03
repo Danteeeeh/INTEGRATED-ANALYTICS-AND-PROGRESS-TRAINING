@@ -811,16 +811,33 @@
             <ul class="dash-list">
                 @forelse(($stats['recent_feedback'] ?? []) as $feedback)
                     <li class="dash-list-item">
-                        <span class="dash-list-icon i-green"><i class="fa-solid fa-comment-dots"></i></span>
-                        <div class="dash-list-body">
-                            <p class="dash-list-title">{{ Str::limit($feedback->body ?? 'Feedback', 60) }}</p>
-                            <p class="dash-list-sub">{{ $feedback->author?->name ?? 'Instructor' }} · {{ $feedback->created_at?->diffForHumans() }}</p>
-                        </div>
-                        <div class="dash-list-meta">
-                            @if(($feedback->rating ?? 0) > 0)
-                                <span class="dash-meta-chip m-amber"><i class="fa-solid fa-star"></i> {{ $feedback->rating }}/5</span>
-                            @endif
-                        </div>
+                        @php
+                            $feedbackGradable = $feedback->gradable;
+                            $feedbackHref = '#';
+                            if ($feedbackGradable instanceof \App\Models\Grade && $feedbackGradable->item?->class_id) {
+                                $feedbackHref = route('student.classes.gradebook.index', $feedbackGradable->item->class_id);
+                            } elseif ($feedbackGradable instanceof \App\Models\AssignmentSubmission && $feedbackGradable->assignment?->class?->course_id) {
+                                $feedbackHref = route('student.courses.assignments.submissions.show', ['course' => $feedbackGradable->assignment->class->course_id, 'assignment' => $feedbackGradable->assignment_id, 'submission' => $feedbackGradable->id]);
+                            } elseif ($feedbackGradable instanceof \App\Models\QuizAttempt && $feedbackGradable->quiz?->class?->course_id) {
+                                $feedbackHref = route('student.courses.quizzes.attempts.show', ['course' => $feedbackGradable->quiz->class->course_id, 'quiz' => $feedbackGradable->quiz_id, 'attempt' => $feedbackGradable->id]);
+                            } elseif ($feedbackGradable instanceof \App\Models\ExamAttempt && $feedbackGradable->exam?->class?->course_id) {
+                                $feedbackHref = route('student.courses.exams.attempts.show', ['course' => $feedbackGradable->exam->class->course_id, 'exam' => $feedbackGradable->exam_id, 'attempt' => $feedbackGradable->id]);
+                            } elseif ($feedbackGradable instanceof \App\Models\Quiz && $feedbackGradable->class?->course_id) {
+                                $feedbackHref = route('student.courses.quizzes.show', ['course' => $feedbackGradable->class->course_id, 'quiz' => $feedbackGradable->id]);
+                            }
+                        @endphp
+                        <a class="dash-list-link" href="{{ $feedbackHref }}">
+                            <span class="dash-list-icon i-green"><i class="fa-solid fa-comment-dots"></i></span>
+                            <div class="dash-list-body">
+                                <p class="dash-list-title">{{ Str::limit($feedback->body ?? 'Feedback', 60) }}</p>
+                                <p class="dash-list-sub">{{ $feedback->author?->name ?? 'Instructor' }} · {{ $feedback->created_at?->diffForHumans() }}</p>
+                            </div>
+                            <div class="dash-list-meta">
+                                @if(($feedback->rating ?? 0) > 0)
+                                    <span class="dash-meta-chip m-amber"><i class="fa-solid fa-star"></i> {{ $feedback->rating }}/5</span>
+                                @endif
+                            </div>
+                        </a>
                     </li>
                 @empty
                     <li class="dash-list-empty"><i class="fa-solid fa-comment-dots"></i> No feedback yet</li>

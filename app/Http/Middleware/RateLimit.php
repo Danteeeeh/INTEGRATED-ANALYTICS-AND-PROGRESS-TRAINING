@@ -37,7 +37,7 @@ class RateLimit
             '|'.$request->server('SERVER_NAME').
             '|'.$request->ip().
             '|'.$request->path().
-            '|'.$request->user()?->id ?? 'guest'
+            '|'.($request->user()?->id ?? 'guest')
         );
     }
 

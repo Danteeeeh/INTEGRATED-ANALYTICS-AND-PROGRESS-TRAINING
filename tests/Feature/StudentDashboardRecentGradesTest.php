@@ -165,6 +165,10 @@ class StudentDashboardRecentGradesTest extends TestCase
             ->where('class_id', $this->otherClass->id)
             ->update(['status' => 'dropped']);
 
+        $this->actingAs($this->student)
+            ->post(route('student.dashboard.clear-cache'))
+            ->assertRedirect();
+
         $this->assertSame(
             [],
             $this->visibleTitles(),

@@ -94,7 +94,8 @@ class QuizAttemptResumeTest extends TestCase
         $s = $this->scenario();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $attempt = QuizAttempt::where('quiz_id', $s['quiz']->id)
@@ -126,7 +127,8 @@ class QuizAttemptResumeTest extends TestCase
         $s = $this->scenario();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $attempt = QuizAttempt::where('quiz_id', $s['quiz']->id)

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Sign in — {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     <style>
         :root{--navy:#0b1220;--blue:#173aa8;--blue2:#4d8ff0;--cyan:#62c9f5;--ink:#13213b;--muted:#71809b;--line:#dce4f0;--soft:#eef6ff}
         *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#edf3fa;display:flex;align-items:center;justify-content:center;padding:28px}.auth-frame{width:min(1080px,100%);min-height:640px;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 28px 90px rgba(9,25,58,.2);margin:auto}

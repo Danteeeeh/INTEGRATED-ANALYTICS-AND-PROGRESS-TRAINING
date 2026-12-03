@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Module;
 use App\Support\VideoUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ExternalVideoTest extends TestCase
@@ -42,9 +43,7 @@ class ExternalVideoTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider providerCases
-     */
+    #[DataProvider('providerCases')]
     public function test_url_is_classified_and_embedded_correctly(string $url, string $provider, ?string $embed): void
     {
         $this->assertSame($provider, VideoUrl::provider($url));
@@ -89,9 +88,7 @@ class ExternalVideoTest extends TestCase
         $this->assertFalse($link->canEmbedExternalVideo());
     }
 
-    /**
-     * @dataProvider providerCases
-     */
+    #[DataProvider('providerCases')]
     public function test_component_renders_an_iframe_for_embeddable_urls(string $url, string $provider, ?string $embed): void
     {
         $html = $this->blade('<x-external-video :url="$url" title="Video" />', ['url' => $url]);

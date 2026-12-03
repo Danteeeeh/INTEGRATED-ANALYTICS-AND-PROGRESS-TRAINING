@@ -3,15 +3,22 @@
 namespace App\Notifications;
 
 use Illuminate\Auth\Notifications\ResetPassword as BaseResetPassword;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * One notification for both first-time activation and a normal password reset.
  * New AA accounts get a random password, so this link is the only way in until
  * the student/faculty member sets one.
+ *
+ * Queued: AA sync creates many accounts per run and must not block on SMTP.
+ * Requires a queue worker (see docs/DEPLOY-OPTIMIZATION.md).
  */
-class LmsPasswordReset extends BaseResetPassword
+class LmsPasswordReset extends BaseResetPassword implements ShouldQueue
 {
+    use Queueable;
+
     public function __construct(string $token, private bool $activation = false)
     {
         parent::__construct($token);

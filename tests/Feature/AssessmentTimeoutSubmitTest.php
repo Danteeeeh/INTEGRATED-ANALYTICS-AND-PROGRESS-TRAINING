@@ -25,7 +25,7 @@ use Tests\TestCase;
  * server used to grade from the database, where nothing had been saved yet, so
  * a timed-out attempt scored 0 even though the form carried the answers.
  */
-class TempTimeoutGraceTest extends TestCase
+class AssessmentTimeoutSubmitTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -120,7 +120,8 @@ class TempTimeoutGraceTest extends TestCase
         $quiz->questions()->attach($question->id, ['position' => 1, 'points' => 10]);
 
         $this->actingAs($this->student)
-            ->get(route('student.courses.quizzes.attempt.start', [$this->course, $quiz]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$this->course, $quiz]))
             ->assertOk();
 
         $attempt = QuizAttempt::where('quiz_id', $quiz->id)
@@ -174,7 +175,8 @@ class TempTimeoutGraceTest extends TestCase
         ]);
 
         $this->actingAs($this->student)
-            ->get(route('student.courses.exams.attempt.start', [$this->course, $exam]))
+            ->followingRedirects()
+            ->post(route('student.courses.exams.attempt.begin', [$this->course, $exam]))
             ->assertOk();
 
         $attempt = ExamAttempt::where('exam_id', $exam->id)

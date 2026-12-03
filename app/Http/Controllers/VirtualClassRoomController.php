@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\LiveKitTokenRejectedException;
 use App\Models\ClassModel;
 use App\Models\Enrollment;
 use App\Models\User;
@@ -130,14 +131,17 @@ class VirtualClassRoomController extends Controller
     {
         $this->assertLiveKitRoomOpen($virtualClass);
 
-        $serverUrl = (string) config('services.livekit.url');
+        $serverUrl = $tokens->serverUrl();
         $diagnostic = $tokens->diagnose();
         if ($diagnostic !== null) {
             return response()->json(['message' => $diagnostic], 503);
         }
 
         try {
-            $token = $tokens->createJoinToken($user, $virtualClass);
+            $token = $tokens->createVerifiedJoinToken($user, $virtualClass);
+        } catch (LiveKitTokenRejectedException $exception) {
+            report($exception);
+            return response()->json(['message' => $exception->getMessage()], 503);
         } catch (RuntimeException $exception) {
             report($exception);
             return response()->json(['message' => 'The virtual classroom is not configured yet.'], 503);

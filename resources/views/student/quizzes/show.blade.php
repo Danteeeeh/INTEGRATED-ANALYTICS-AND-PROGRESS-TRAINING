@@ -23,7 +23,10 @@
             @if($inProgressAttempt)
                 <a href="{{ route('student.courses.quizzes.attempt.start', [$course, $quiz]) }}" class="btn btn-primary"><i class="fa-solid fa-play"></i> Resume Attempt</a>
             @elseif($canStartNew)
-                <a href="{{ route('student.courses.quizzes.attempt.start', [$course, $quiz]) }}" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start Attempt</a>
+                <form method="POST" action="{{ route('student.courses.quizzes.attempt.begin', [$course, $quiz]) }}" style="display:inline">
+                    @csrf
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start Attempt</button>
+                </form>
             @elseif($quiz->available() && $quiz->questions->count() === 0)
                 <span class="user-status" style="background:#fef3c7;color:#92400e;">No questions available</span>
             @elseif($attemptsExhausted)
@@ -137,7 +140,10 @@
                 <strong>Ready to take this quiz?</strong>
                 <span>You have {{ $quiz->time_limit_minutes ? $quiz->time_limit_minutes.' minutes' : 'unlimited time' }} once you start.</span>
             </div>
-            <a href="{{ route('student.courses.quizzes.attempt.start', [$course, $quiz]) }}" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start Attempt</a>
+            <form method="POST" action="{{ route('student.courses.quizzes.attempt.begin', [$course, $quiz]) }}" style="display:inline">
+                    @csrf
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start Attempt</button>
+                </form>
         </div>
     @elseif($quiz->available() && !$inProgressAttempt && $quiz->questions->count() > 0 && $attemptsExhausted)
         <div class="alert alert-warning" style="margin-top: 16px;">

@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\LmsPasswordReset;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 class UserService
@@ -265,8 +267,11 @@ class UserService
             throw new \InvalidArgumentException('Admin accounts cannot be created via CSV import.');
         }
 
-        // Fixed password and status as requested
-        $password = 'Password123!';
+        // Every imported account gets its own random password plus a one-time
+        // password-set link — same activation flow as AA-synced accounts. A
+        // shared fixed password would let anyone who knows it sign in as any
+        // imported user.
+        $password = Str::random(32);
         $status = 'active';
 
         // Look up department by name
@@ -326,7 +331,7 @@ class UserService
             }
         }
 
-        return $this->createUser([
+        $user = $this->createUser([
             'first_name' => $first,
             'last_name' => $last,
             'email' => $email,
@@ -339,6 +344,29 @@ class UserService
             'section_id' => $sectionId,
             'status' => $status,
         ]);
+
+        $this->sendActivationEmail($user);
+
+        return $user;
+    }
+
+    /**
+     * One-time password-set link for a freshly imported account. The random
+     * password is never emailed; a mail failure is reported but must not roll
+     * back the account that was already created.
+     */
+    protected function sendActivationEmail(User $user): void
+    {
+        if (! filter_var((string) $user->email, FILTER_VALIDATE_EMAIL)) {
+            return;
+        }
+
+        try {
+            $token = Password::broker()->createToken($user);
+            $user->notify(new LmsPasswordReset($token, true));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     protected function csvRowIsEmpty(array $row): bool

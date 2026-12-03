@@ -179,6 +179,7 @@ class StudentAnalyticsScopingTest extends TestCase
             'slug' => 'midterm-'.$this->mathClass->id,
             'exam_type' => 'midterm',
             'status' => 'published',
+            'show_score' => true,
         ]);
 
         ExamAttempt::create([

@@ -50,13 +50,15 @@ Thumbs.db
 
 # Laravel storage runtime (regenerated automatically)
 /storage/framework/*
+!/storage/framework/views/
 /storage/app/*
 !/storage/framework/.gitignore
 !/storage/app/.gitignore
+!/storage/framework/views/.gitignore
 
 /dist
 storage/framework/views/*
-storage/framework/views/*
+!/storage/framework/views/.gitignore
 
 # Local development tools
 .tools/

@@ -239,12 +239,14 @@ class CourseController extends Controller
     {
         $this->authorize('viewAny', Course::class);
 
+        // lazy() streams the result in chunks so a full export never holds
+        // every course (plus four relations each) in memory at once.
         $courses = Course::with(['academicPeriod', 'department', 'program', 'creator'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->when($request->filled('academic_period_id'), fn ($q) => $q->where('academic_period_id', $request->academic_period_id))
             ->when($request->filled('department_id'), fn ($q) => $q->where('department_id', $request->department_id))
             ->orderBy('code')
-            ->get();
+            ->lazy();
 
         $filename = 'courses-export-'.now()->format('Ymd-His').'.csv';
 

@@ -179,11 +179,20 @@ class Assignment extends Model
 
     public function getEffectiveDeadlineForStudent(int $studentId): ?Carbon
     {
-        // Check if the assignment has an extension for this student
-        $extension = AssignmentExtension::where('assignment_id', $this->id)
-            ->where('student_id', $studentId)
-            ->where('extended_until', '>=', now())
-            ->first();
+        // When the caller eager-loaded extensions (dashboard batches them for
+        // the whole list), resolve in memory instead of one query per item.
+        if ($this->relationLoaded('extensions')) {
+            $extension = $this->extensions->first(
+                fn ($ext) => $ext->student_id == $studentId
+                    && $ext->extended_until !== null
+                    && Carbon::parse($ext->extended_until)->gte(now())
+            );
+        } else {
+            $extension = AssignmentExtension::where('assignment_id', $this->id)
+                ->where('student_id', $studentId)
+                ->where('extended_until', '>=', now())
+                ->first();
+        }
 
         if ($extension) {
             return Carbon::parse($extension->extended_until);

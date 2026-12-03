@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\LiveKitTokenRejectedException;
 use App\Models\User;
 use App\Models\VirtualClass;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -16,15 +19,24 @@ use Throwable;
 class LiveKitTokenService
 {
     /**
+     * Normalized WebSocket URL (trimmed, unquoted, scheme lowercased, without
+     * a trailing slash or /rtc suffix).
+     */
+    public function serverUrl(): string
+    {
+        return $this->normalizeUrl((string) config('services.livekit.url'));
+    }
+
+    /**
      * Human-readable setup problems with the LiveKit configuration. Returns
      * null when everything looks right. These messages are what the Super
      * Admin sees instead of a bare "invalid token" from the LiveKit client.
      */
     public function diagnose(): ?string
     {
-        $url = (string) config('services.livekit.url');
-        $key = (string) config('services.livekit.api_key');
-        $secret = (string) config('services.livekit.api_secret');
+        $url = $this->serverUrl();
+        $key = $this->apiKey();
+        $secret = $this->apiSecret();
 
         $missing = [];
         if ($url === '') $missing[] = 'LIVEKIT_URL';
@@ -37,9 +49,25 @@ class LiveKitTokenService
                 .'(or run "php artisan config:clear") so the new values are picked up — a cached config keeps serving the old empty values.';
         }
 
-        if (! Str::startsWith($url, ['ws://', 'wss://'])) {
+        if (! Str::startsWith(strtolower($url), ['ws://', 'wss://'])) {
             return 'LIVEKIT_URL must be the WebSocket URL of your LiveKit server (for LiveKit Cloud it looks like wss://your-project.livekit.cloud) — '
                 .'it is currently set to "'.$url.'". Using an http(s) address or the LiveKit Cloud dashboard URL will fail the signal connection.';
+        }
+
+        if (! filled(parse_url($url, PHP_URL_HOST))) {
+            return 'LIVEKIT_URL is missing a host name — expected a full address like wss://your-project.livekit.cloud.';
+        }
+
+        if (Str::startsWith(strtolower($key), ['ws://', 'wss://', 'http://', 'https://'])) {
+            return 'LIVEKIT_API_KEY contains a URL instead of a LiveKit API key — check that LIVEKIT_URL and LIVEKIT_API_KEY are not mixed up.';
+        }
+
+        if (preg_match('/\s/', $key) === 1) {
+            return 'LIVEKIT_API_KEY contains whitespace — copy only the API key string with no extra spaces or line breaks.';
+        }
+
+        if (preg_match('/\s/', $secret) === 1) {
+            return 'LIVEKIT_API_SECRET contains whitespace — copy only the API secret string with no extra spaces or line breaks.';
         }
 
         if (strlen($key) < 8) {
@@ -48,6 +76,10 @@ class LiveKitTokenService
 
         if (strlen($secret) < 16) {
             return 'LIVEKIT_API_SECRET looks too short ('.strlen($secret).' characters) — copy the full API secret from the LiveKit Cloud project settings.';
+        }
+
+        if (hash_equals($key, $secret)) {
+            return 'LIVEKIT_API_KEY and LIVEKIT_API_SECRET are set to the same value — copy both distinct credentials from your LiveKit project settings.';
         }
 
         return null;
@@ -102,51 +134,108 @@ class LiveKitTokenService
     }
 
     /**
-     * Create the join token. Hardened against the two environmental causes of
+     * Create the join token. Hardened against the environmental causes of
      * "invalid token" that are not wrong credentials:
-     *   1. clock skew — `nbf` allows 60s of slack instead of 5s;
+     *   1. clock skew — both `nbf` and `iat` share the same 60s backward slack
+     *      (so `iat` never defeats `nbf` in strict JWT verifiers) and accept an
+     *      optional server-calibrated clock offset;
      *   2. replay detection — every token carries a unique `jti`.
      * The claim set itself stays on the official LiveKit spec:
      * iss (API key), sub (identity), exp/nbf/iat, video grant.
      */
-    public function createJoinToken(User $user, VirtualClass $virtualClass): string
+    public function createJoinToken(User $user, VirtualClass $virtualClass, int $clockOffset = 0): string
     {
-        $apiKey = (string) config('services.livekit.api_key');
-        $apiSecret = (string) config('services.livekit.api_secret');
-        $roomName = (string) $virtualClass->livekit_room_name;
+        $apiKey = $this->apiKey();
+        $apiSecret = $this->apiSecret();
+        $roomName = trim((string) $virtualClass->livekit_room_name);
 
         if ($apiKey === '' || $apiSecret === '' || $roomName === '') {
             throw new RuntimeException('LiveKit is not configured for this class.');
         }
 
-        $now = time();
+        $issuedAt = time() + $clockOffset;
+        $videoGrant = [
+            'roomJoin' => true,
+            'room' => $roomName,
+            'canPublish' => true,
+            'canSubscribe' => true,
+            'canPublishData' => true,
+        ];
+
+        // Allow the owning instructor to open the room even if the LiveKit
+        // project disables auto-create on roomJoin.
+        if ($user->isInstructor() && (int) $user->getKey() === (int) $virtualClass->instructor_id) {
+            $videoGrant['roomCreate'] = true;
+        }
+
         $payload = [
             'iss' => $apiKey,
             'sub' => 'user-'.$user->getKey(),
-            'name' => $user->full_name ?: $user->name,
-            'nbf' => $now - 60,
-            'iat' => $now,
-            'exp' => $now + 1800,
+            'name' => (string) ($user->full_name ?: $user->name),
+            'nbf' => $issuedAt - 60,
+            'iat' => $issuedAt - 60,
+            'exp' => $issuedAt + 1740,
             'jti' => bin2hex(random_bytes(8)),
-            'video' => [
-                'roomJoin' => true,
-                'room' => $roomName,
-                'canPublish' => true,
-                'canSubscribe' => true,
-                'canPublishData' => true,
-            ],
+            'video' => $videoGrant,
         ];
 
-        $header = ['typ' => 'JWT', 'alg' => 'HS256'];
-        $segments = [
-            $this->base64UrlEncode(json_encode($header, JSON_THROW_ON_ERROR)),
-            $this->base64UrlEncode(json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)),
-        ];
-        $signingInput = implode('.', $segments);
-        $signature = hash_hmac('sha256', $signingInput, $apiSecret, true);
-        $token = $signingInput.'.'.$this->base64UrlEncode($signature);
+        $token = $this->sign($payload, $apiSecret);
 
         $this->assertTokenIsWellFormed($token, $apiKey, $apiSecret);
+
+        return $token;
+    }
+
+    /**
+     * Mint a join token and pre-flight it against LiveKit's `/rtc/validate`
+     * endpoint when reachable.
+     *
+     * If LiveKit rejects the token due to server clock skew, we calibrate the
+     * timestamp against LiveKit's HTTP `Date` header, cache the offset briefly,
+     * and re-issue a valid token transparently. If LiveKit rejects credentials
+     * or project matching, a safe diagnostic exception is thrown before the
+     * browser connects. Network errors from the backend probe fall back to the
+     * locally signed token so firewalls on the web server never block clients.
+     */
+    public function createVerifiedJoinToken(User $user, VirtualClass $virtualClass): string
+    {
+        $offset = $this->cachedClockOffset();
+        $token = $this->createJoinToken($user, $virtualClass, $offset);
+
+        if (! $this->shouldVerifyWithServer()) {
+            return $token;
+        }
+
+        $response = $this->probeValidationEndpoint($token);
+        if ($response === null) {
+            return $token;
+        }
+
+        if ($response->successful()) {
+            $this->maybeCacheOffsetFromResponse($response, 15);
+
+            return $token;
+        }
+
+        if (in_array($response->status(), [401, 403, 404], true)) {
+            $measuredOffset = $this->extractClockOffsetFromResponse($response);
+
+            if ($measuredOffset !== null && abs($measuredOffset - $offset) > 5) {
+                $this->rememberClockOffset($measuredOffset);
+                $calibratedToken = $this->createJoinToken($user, $virtualClass, $measuredOffset);
+                $retryResponse = $this->probeValidationEndpoint($calibratedToken);
+
+                if ($retryResponse === null || $retryResponse->successful()) {
+                    return $calibratedToken;
+                }
+
+                $response = $retryResponse;
+            }
+
+            throw new LiveKitTokenRejectedException(
+                $this->formatServerRejectionMessage($response->status(), $response->body())
+            );
+        }
 
         return $token;
     }
@@ -235,20 +324,21 @@ class LiveKitTokenService
      */
     public function createServerToken(string $roomName): ?string
     {
-        $apiKey = (string) config('services.livekit.api_key');
-        $apiSecret = (string) config('services.livekit.api_secret');
+        $apiKey = $this->apiKey();
+        $apiSecret = $this->apiSecret();
+        $roomName = trim($roomName);
 
         if ($apiKey === '' || $apiSecret === '' || $roomName === '') {
             return null;
         }
 
-        $now = time();
+        $now = time() + $this->cachedClockOffset();
 
         return $this->sign([
             'iss' => $apiKey,
             'sub' => 'lms-server',
             'nbf' => $now - 60,
-            'iat' => $now,
+            'iat' => $now - 60,
             'exp' => $now + 60,
             'jti' => bin2hex(random_bytes(8)),
             'video' => [
@@ -269,11 +359,189 @@ class LiveKitTokenService
      */
     protected function twirpUrl(string $method): string
     {
-        $url = (string) config('services.livekit.url');
-        $base = preg_replace('#^wss://#i', 'https://', $url);
-        $base = preg_replace('#^ws://#i', 'http://', $base);
+        return $this->httpBaseUrl().'/twirp/livekit.RoomService/'.$method;
+    }
 
-        return rtrim((string) $base, '/').'/twirp/livekit.RoomService/'.$method;
+    protected function validateUrl(): string
+    {
+        return $this->httpBaseUrl().'/rtc/validate';
+    }
+
+    protected function httpBaseUrl(): string
+    {
+        $url = $this->serverUrl();
+        $base = preg_replace('#^wss://#i', 'https://', $url);
+        $base = preg_replace('#^ws://#i', 'http://', (string) $base);
+
+        return rtrim((string) $base, '/');
+    }
+
+    protected function apiKey(): string
+    {
+        return $this->normalizeValue((string) config('services.livekit.api_key'));
+    }
+
+    protected function apiSecret(): string
+    {
+        return $this->normalizeValue((string) config('services.livekit.api_secret'));
+    }
+
+    protected function normalizeValue(string $value): string
+    {
+        $trimmed = trim($value);
+        if (strlen($trimmed) >= 2) {
+            $first = $trimmed[0];
+            $last = $trimmed[strlen($trimmed) - 1];
+            if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+                $trimmed = trim(substr($trimmed, 1, -1));
+            }
+        }
+
+        return $trimmed;
+    }
+
+    protected function normalizeUrl(string $url): string
+    {
+        $normalized = $this->normalizeValue($url);
+        if ($normalized === '') {
+            return '';
+        }
+
+        $normalized = preg_replace('#^wss://#i', 'wss://', $normalized) ?? $normalized;
+        $normalized = preg_replace('#^ws://#i', 'ws://', $normalized) ?? $normalized;
+        $normalized = preg_replace('#/rtc(?:/v1)?(?:/validate)?/?$#i', '', $normalized) ?? $normalized;
+
+        return rtrim($normalized, '/');
+    }
+
+    protected function shouldVerifyWithServer(): bool
+    {
+        if (! (bool) config('services.livekit.verify_token', true)) {
+            return false;
+        }
+
+        if (app()->runningUnitTests() && ! (bool) config('services.livekit.verify_in_tests', false)) {
+            return false;
+        }
+
+        return $this->serverUrl() !== '';
+    }
+
+    protected function probeValidationEndpoint(string $token): ?Response
+    {
+        try {
+            $response = Http::withToken($token)
+                ->timeout(3)
+                ->withHeaders(['Accept' => 'application/json, text/plain;q=0.9, */*;q=0.8'])
+                ->get($this->validateUrl());
+
+            if ($response->serverError()) {
+                return null;
+            }
+
+            return $response;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
+    }
+
+    protected function extractClockOffsetFromResponse(Response $response): ?int
+    {
+        $dateHeader = trim((string) $response->header('Date'));
+        if ($dateHeader === '') {
+            return null;
+        }
+
+        $serverTimestamp = strtotime($dateHeader);
+        if ($serverTimestamp === false) {
+            return null;
+        }
+
+        return $serverTimestamp - time();
+    }
+
+    protected function maybeCacheOffsetFromResponse(Response $response, int $thresholdSeconds): void
+    {
+        $offset = $this->extractClockOffsetFromResponse($response);
+        if ($offset !== null && abs($offset) > $thresholdSeconds) {
+            $this->rememberClockOffset($offset);
+        }
+    }
+
+    protected function cachedClockOffset(): int
+    {
+        $key = $this->clockOffsetCacheKey();
+        if ($key === null) {
+            return 0;
+        }
+
+        try {
+            return (int) Cache::get($key, 0);
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    protected function rememberClockOffset(int $offset): void
+    {
+        $key = $this->clockOffsetCacheKey();
+        if ($key === null) {
+            return;
+        }
+
+        try {
+            Cache::put($key, $offset, now()->addMinutes(5));
+        } catch (Throwable) {
+            // Cache failures must never break token generation.
+        }
+    }
+
+    protected function clockOffsetCacheKey(): ?string
+    {
+        $url = $this->serverUrl();
+
+        return $url === '' ? null : 'livekit.clock_offset.'.md5($url);
+    }
+
+    protected function formatServerRejectionMessage(int $status, string $body): string
+    {
+        $safeBody = trim($body);
+        $secret = $this->apiSecret();
+        if ($secret !== '') {
+            $safeBody = str_replace($secret, '[redacted]', $safeBody);
+        }
+
+        $safeBody = (string) preg_replace(
+            '/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/',
+            '[token]',
+            $safeBody
+        );
+        $safeBody = trim((string) preg_replace('/\s+/', ' ', strip_tags($safeBody)));
+        $detail = $safeBody !== '' ? Str::limit($safeBody, 160) : 'HTTP '.$status;
+
+        if ($status === 404) {
+            return 'LiveKit validation endpoint or room was not found (404: '.$detail.'). '
+                .'Verify LIVEKIT_URL points directly to your LiveKit server host (e.g. wss://your-project.livekit.cloud) with no extra path.';
+        }
+
+        if (stripos($safeBody, 'signature') !== false) {
+            return 'LiveKit rejected the token signature (401). Confirm LIVEKIT_API_SECRET matches LIVEKIT_API_KEY and LIVEKIT_URL for the same LiveKit project, '
+                .'then redeploy or run "php artisan config:clear".';
+        }
+
+        if (stripos($safeBody, 'api key') !== false || stripos($safeBody, 'key not found') !== false) {
+            return 'LiveKit did not recognize LIVEKIT_API_KEY ('.$status.': '.$detail.'). '
+                .'Confirm LIVEKIT_API_KEY and LIVEKIT_URL belong to the same LiveKit project, then run "php artisan config:clear".';
+        }
+
+        if (stripos($safeBody, 'expired') !== false || stripos($safeBody, 'not valid yet') !== false) {
+            return 'LiveKit rejected the token timestamp ('.$status.': '.$detail.'). Check that the server clock is synchronized with NTP.';
+        }
+
+        return 'LiveKit rejected the classroom token ('.$status.': '.$detail.'). '
+            .'Verify LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET belong to the same LiveKit project, then run "php artisan config:clear".';
     }
 
     /**

@@ -18,6 +18,11 @@ return [
     'registration_enabled' => (bool) env('LMS_REGISTRATION_ENABLED', false),
     'dev_seed_password' => env('LMS_DEV_SEED_PASSWORD', 'Password123!'),
 
+    // Used by AppServiceProvider when the DB-backed session/cache store is
+    // unreachable. Read from config (not env) so config:cache keeps working.
+    'session_fallback_driver' => env('SESSION_FALLBACK_DRIVER', 'file'),
+    'cache_fallback_store' => env('CACHE_FALLBACK_STORE', 'file'),
+
     // Demo logins use a password published in this repository. Unset means
     // "seed outside production only".
     'seed_demo_users' => env('LMS_SEED_DEMO_USERS'),

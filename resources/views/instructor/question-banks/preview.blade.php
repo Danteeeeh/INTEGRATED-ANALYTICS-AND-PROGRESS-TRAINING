@@ -38,7 +38,7 @@
         </div>
 
         <div style="font-size:1.15rem;line-height:1.75;color:#0f172a;background:#f8fafc;border-left:4px solid #2563eb;border-radius:10px;padding:18px 20px;margin-bottom:22px">
-            {!! $question->question_text !!}
+            {!! app(\App\Services\HtmlSanitizer::class)->clean($question->question_text) !!}
         </div>
 
         @if($question->choices->isEmpty())
@@ -56,7 +56,7 @@
                     @php($isCorrect = (bool) $choice->is_correct)
                     <div style="display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:10px;border:1px solid {{ ($isCorrect && $isCorrectVisible) ? '#86efac' : '#e2e8f0' }};background:{{ ($isCorrect && $isCorrectVisible) ? '#f0fdf4' : '#fff' }}">
                         <span style="font-weight:700;color:#475569;min-width:18px">{{ $key }}.</span>
-                        <span style="flex:1;color:#1e293b;line-height:1.6">{!! $choice->choice_text !!}</span>
+                        <span style="flex:1;color:#1e293b;line-height:1.6">{!! app(\App\Services\HtmlSanitizer::class)->clean($choice->choice_text) !!}</span>
                         @if($isCorrect && $isCorrectVisible)
                             <span style="font-size:.72rem;font-weight:700;color:#15803d;white-space:nowrap"><i class="fa-solid fa-circle-check"></i> Correct</span>
                         @endif
@@ -74,7 +74,7 @@
         @if($question->explanation && $isCorrectVisible)
             <div style="margin-top:20px;padding:14px 16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px">
                 <strong style="font-size:.82rem;color:#92400e"><i class="fa-solid fa-lightbulb"></i> Explanation</strong>
-                <p style="margin:6px 0 0;color:#78350f;line-height:1.6">{!! $question->explanation !!}</p>
+                <p style="margin:6px 0 0;color:#78350f;line-height:1.6">{!! app(\App\Services\HtmlSanitizer::class)->clean($question->explanation) !!}</p>
             </div>
         @endif
 

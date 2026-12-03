@@ -536,15 +536,19 @@ class AaSyncService
     }
 
     /**
-     * @return array<int, object> Rows from the AA database (as stdClass objects).
+     * Rows from the AA database, streamed one at a time so a large AA table
+     * is never fully held in memory. iterable keeps array-returning overrides
+     * (e.g. in tests) compatible.
+     *
+     * @return iterable<int, object>
      */
-    protected function aaRows(string $table): array
+    protected function aaRows(string $table): iterable
     {
         if ($table === '') {
             return [];
         }
 
-        return DB::connection(self::CONNECTION)->table($table)->get()->all();
+        return DB::connection(self::CONNECTION)->table($table)->cursor();
     }
 
     /**

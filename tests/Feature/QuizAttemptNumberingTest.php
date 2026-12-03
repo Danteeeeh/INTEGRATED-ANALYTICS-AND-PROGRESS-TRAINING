@@ -13,6 +13,7 @@ use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
 use App\Services\ContentProgressService;
+use App\Services\QuizService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Tests\Concerns\CreatesLmsUsers;
@@ -106,7 +107,8 @@ class QuizAttemptNumberingTest extends TestCase
         $trashed->delete();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $attempt = QuizAttempt::where('quiz_id', $s['quiz']->id)
@@ -122,7 +124,8 @@ class QuizAttemptNumberingTest extends TestCase
         $s = $this->scenario();
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk()
             ->assertSee('Attempt 1');
 
@@ -158,7 +161,7 @@ class QuizAttemptNumberingTest extends TestCase
             'question_id' => $s['quiz']->questions()->firstOrFail()->id,
         ]);
 
-        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class));
+        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class), app(QuizService::class));
         $questions = $s['quiz']->questions()->with('choices')->get();
 
         $returned = $controller->openForTest($s['quiz'], $s['student']->id, $questions);
@@ -173,7 +176,7 @@ class QuizAttemptNumberingTest extends TestCase
     {
         $s = $this->scenario();
 
-        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class));
+        $controller = new DuplicateRacingQuizController(app(ContentProgressService::class), app(QuizService::class));
         $questions = $s['quiz']->questions()->with('choices')->get();
 
         $attempt = $controller->openForTest($s['quiz'], $s['student']->id, $questions);
@@ -200,7 +203,8 @@ class QuizAttemptNumberingTest extends TestCase
         ]);
 
         $this->actingAs($s['student'])
-            ->get(route('student.courses.quizzes.attempt.start', [$s['course'], $s['quiz']]))
+            ->followingRedirects()
+            ->post(route('student.courses.quizzes.attempt.begin', [$s['course'], $s['quiz']]))
             ->assertOk();
 
         $this->assertSame(1, QuizAttempt::where('quiz_id', $s['quiz']->id)

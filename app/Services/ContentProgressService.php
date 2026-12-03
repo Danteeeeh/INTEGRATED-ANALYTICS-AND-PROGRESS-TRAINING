@@ -487,35 +487,48 @@ class ContentProgressService
      */
     public function learningStreak(int $studentId, int $lookbackDays = 30): int
     {
-        $streak = 0;
         $today = Carbon::today();
+        $windowStart = $today->copy()->subDays($lookbackDays - 1)->startOfDay();
 
+        // One range query per activity source instead of an exists() probe
+        // per day per source (up to 90 queries, re-run on every dashboard
+        // poll). Range predicates can use indexes; whereDate() wrapped the
+        // column in a function and could not.
+        $lessonDates = LessonProgress::where('student_id', $studentId)
+            ->where('status', LessonProgress::STATUS_COMPLETED)
+            ->where('completed_at', '>=', $windowStart)
+            ->pluck('completed_at');
+
+        $quizDates = QuizAttempt::where('student_id', $studentId)
+            ->whereIn('status', [
+                QuizAttempt::STATUS_SUBMITTED,
+                QuizAttempt::STATUS_AUTO_SUBMITTED,
+                QuizAttempt::STATUS_GRADED,
+            ])
+            ->where('created_at', '>=', $windowStart)
+            ->pluck('created_at');
+
+        $submissionDates = AssignmentSubmission::where('student_id', $studentId)
+            ->whereIn('status', [
+                AssignmentSubmission::STATUS_SUBMITTED,
+                AssignmentSubmission::STATUS_GRADED,
+                AssignmentSubmission::STATUS_RETURNED,
+                AssignmentSubmission::STATUS_RESUBMITTED,
+            ])
+            ->where('submitted_at', '>=', $windowStart)
+            ->pluck('submitted_at');
+
+        $activeDays = $lessonDates->concat($quizDates)->concat($submissionDates)
+            ->filter()
+            ->map(fn ($timestamp) => Carbon::parse($timestamp)->toDateString())
+            ->unique()
+            ->flip();
+
+        $streak = 0;
         for ($i = 0; $i < $lookbackDays; $i++) {
-            $date = $today->copy()->subDays($i);
+            $date = $today->copy()->subDays($i)->toDateString();
 
-            $hasActivity = LessonProgress::where('student_id', $studentId)
-                ->where('status', LessonProgress::STATUS_COMPLETED)
-                ->whereDate('completed_at', $date)
-                ->exists()
-                || QuizAttempt::where('student_id', $studentId)
-                    ->whereIn('status', [
-                        QuizAttempt::STATUS_SUBMITTED,
-                        QuizAttempt::STATUS_AUTO_SUBMITTED,
-                        QuizAttempt::STATUS_GRADED,
-                    ])
-                    ->whereDate('created_at', $date)
-                    ->exists()
-                || AssignmentSubmission::where('student_id', $studentId)
-                    ->whereIn('status', [
-                        AssignmentSubmission::STATUS_SUBMITTED,
-                        AssignmentSubmission::STATUS_GRADED,
-                        AssignmentSubmission::STATUS_RETURNED,
-                        AssignmentSubmission::STATUS_RESUBMITTED,
-                    ])
-                    ->whereDate('submitted_at', $date)
-                    ->exists();
-
-            if ($hasActivity) {
+            if (isset($activeDays[$date])) {
                 $streak++;
             } elseif ($i > 0) {
                 // Today may still be in progress without breaking the streak.

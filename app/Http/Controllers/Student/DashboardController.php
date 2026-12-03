@@ -44,6 +44,23 @@ class DashboardController extends Controller
     {
         $studentId = auth()->id();
 
+        // The full build is expensive (live progress per course, streak,
+        // performance assessment). Cache it per student; clearCache() and the
+        // student's own activity invalidate the key, and the TTL bounds how
+        // stale instructor-side changes can look.
+        $stats = Cache::remember(
+            'student_dashboard_'.$studentId,
+            now()->addMinutes(5),
+            fn () => $this->buildDashboardStats()
+        );
+
+        return view('student.dashboard', compact('stats'));
+    }
+
+    protected function buildDashboardStats(): array
+    {
+        $studentId = auth()->id();
+
         // Get student's enrollments
         $enrollments = Enrollment::where('student_id', $studentId)
             ->with(['class.course', 'class.instructor', 'class.academicPeriod'])
@@ -89,7 +106,9 @@ class DashboardController extends Controller
             ->whereDoesntHave('submissions', function ($query) use ($studentId) {
                 $query->where('student_id', $studentId);
             })
-            ->with(['class.course', 'module.course', 'lesson.module.course'])
+            ->with(['class.course', 'module.course', 'lesson.module.course',
+                'extensions' => fn ($q) => $q->where('student_id', $studentId)->where('extended_until', '>=', now()),
+            ])
             ->get();
 
         $overdueAssignments = $allAssignments->filter(function ($assignment) use ($studentId) {
@@ -104,7 +123,9 @@ class DashboardController extends Controller
             ->whereDoesntHave('attempts', function ($query) use ($studentId) {
                 $query->where('student_id', $studentId);
             })
-            ->with(['class.course', 'module.course', 'lesson.module.course'])
+            ->with(['class.course', 'module.course', 'lesson.module.course',
+                'extensions' => fn ($q) => $q->where('student_id', $studentId)->where('extended_until', '>=', now()),
+            ])
             ->get();
 
         $overdueQuizzes = $allQuizzes->filter(function ($quiz) use ($studentId) {
@@ -122,7 +143,9 @@ class DashboardController extends Controller
             ->whereDoesntHave('attempts', function ($query) use ($studentId) {
                 $query->where('student_id', $studentId);
             })
-            ->with(['class.course'])
+            ->with(['class.course',
+                'extensions' => fn ($q) => $q->where('student_id', $studentId)->where('extended_until', '>=', now()),
+            ])
             ->get();
 
         $overdueExams = $allExams->filter(function ($exam) use ($studentId) {
@@ -190,9 +213,16 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
-        // Recent feedback
+        // Recent feedback — gradable relations eager-loaded per type so the
+        // dashboard can link each row to the work the feedback belongs to.
         $recentFeedback = Feedback::where('student_id', $studentId)
-            ->with('gradable')
+            ->with(['gradable' => fn ($morphTo) => $morphTo->morphWith([
+                Grade::class => ['item.class'],
+                AssignmentSubmission::class => ['assignment.class'],
+                QuizAttempt::class => ['quiz.class'],
+                ExamAttempt::class => ['exam.class'],
+                Quiz::class => ['class'],
+            ])])
             ->orderBy('created_at', 'desc')
             ->limit(5)
             ->get();
@@ -202,13 +232,17 @@ class DashboardController extends Controller
         $overallProgress = 0;
         $coursesWithContent = 0;
 
+        // One lookup for every enrolled class instead of a query per course.
+        $persistedProgress = CourseProgress::where('student_id', $studentId)
+            ->whereIn('class_id', $activeEnrollments->pluck('class_id'))
+            ->get()
+            ->keyBy('class_id');
+
         foreach ($activeEnrollments as $enrollment) {
             $course = $enrollment->class->course;
             if ($course) {
                 $liveProgress = $this->contentProgress->calculateCourseLiveProgress($course, $studentId, $enrollment->class_id);
-                $persisted = CourseProgress::where('student_id', $studentId)
-                    ->where('class_id', $enrollment->class_id)
-                    ->first();
+                $persisted = $persistedProgress->get($enrollment->class_id);
 
                 $courseProgressData[] = [
                     'course' => $course,
@@ -440,7 +474,7 @@ class DashboardController extends Controller
             'current_period' => $activeEnrollments->first()?->class?->academicPeriod,
         ];
 
-        return view('student.dashboard', compact('stats'));
+        return $stats;
     }
 
     protected function calculateLearningStreak(int $studentId): int
@@ -509,16 +543,39 @@ class DashboardController extends Controller
     {
         try {
             $studentId = auth()->id();
-            $stats = $this->calculateStats();
+
+            // The 30s poll only patches five tiles, so it must stay cheap:
+            // scoped counts, never the full dashboard build (live progress
+            // per course + assessment) it used to re-run.
+            $enrolledClassIds = Enrollment::where('student_id', $studentId)
+                ->where('status', 'active')
+                ->pluck('class_id');
+            $classIds = $this->contentProgress->sectionScopedClassIds($studentId, $enrolledClassIds);
+            $courseIds = ClassModel::whereIn('id', $classIds)->pluck('course_id')->filter();
+
+            $upcomingTasks = $this->upcomingTasksFor($studentId, $classIds, $courseIds);
+
+            $overdueCount = $this->contentProgress->sectionScopedAssignmentsQuery($classIds, $courseIds)
+                ->where('due_date', '<', now())
+                ->whereDoesntHave('submissions', fn ($q) => $q->where('student_id', $studentId))
+                ->count();
+
+            // Same five-row window the panel lists, so the badge cannot drift.
+            $recentGradesCount = Grade::where('student_id', $studentId)
+                ->whereHas('item', fn ($q) => $q->where('is_released', true)->whereIn('class_id', $classIds))
+                ->orderBy('graded_at', 'desc')
+                ->limit(5)
+                ->get()
+                ->count();
 
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'upcoming_tasks' => $stats['upcoming_tasks_total'],
-                    'overdue_count' => $stats['overdue_assignments_total'],
-                    'learning_streak' => $stats['learning_streak'],
-                    'recent_grades_count' => $stats['recent_grades']->count(),
-                    'my_courses' => $stats['my_courses'],
+                    'upcoming_tasks' => $upcomingTasks['total'],
+                    'overdue_count' => $overdueCount,
+                    'learning_streak' => $this->calculateLearningStreak($studentId),
+                    'recent_grades_count' => $recentGradesCount,
+                    'my_courses' => $classIds->count(),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -1043,85 +1100,6 @@ class DashboardController extends Controller
     /**
      * Lightweight stats for real-time endpoint (avoids full dashboard render)
      */
-    private function calculateStats(): array
-    {
-        $studentId = auth()->id();
-        $enrollments = Enrollment::where('student_id', $studentId)
-            ->with('class.course')
-            ->get();
-
-        // Same section scope as the rendered dashboard: the auto-refresh must
-        // not quietly put a hidden class back into the counts it patches in.
-        $activeEnrollments = $enrollments->where('status', 'active');
-        $classIds = $this->contentProgress->sectionScopedClassIds(
-            $studentId,
-            $activeEnrollments->pluck('class_id')
-        );
-        $courseIds = ClassModel::whereIn('id', $classIds)->pluck('course_id')->filter();
-        $activeEnrollments = $activeEnrollments->whereIn('class_id', $classIds)->values();
-
-        // Same shared helper as the rendered dashboard: the auto-refresh must
-        // report exactly the totals behind the To-do hint.
-        $upcomingTasks = $this->upcomingTasksFor($studentId, $classIds, $courseIds);
-        $upcomingAssignments = $upcomingTasks['assignments'];
-        $upcomingQuizzes = $upcomingTasks['quizzes'];
-        $upcomingExams = $upcomingTasks['exams'];
-
-        // The section-scoped query, matching the rendered dashboard: work in
-        // another section's module of the same course is not overdue *for this
-        // student*, so the auto-refresh must not report it either.
-        $overdueAssignments = $this->contentProgress->sectionScopedAssignmentsQuery($classIds, $courseIds)
-            ->where('due_date', '<', now())
-            ->whereDoesntHave('submissions', fn ($q) => $q->where('student_id', $studentId))
-            ->orderBy('due_date', 'desc')->get();
-        $overdueAssignmentsTotal = $overdueAssignments->count();
-        $overdueAssignments = $overdueAssignments->take(5);
-
-        $recentGrades = Grade::where('student_id', $studentId)
-            ->with('item.class.course')
-            ->whereHas('item', fn ($q) => $q->where('is_released', true)
-                ->whereIn('class_id', $classIds))
-            ->orderBy('graded_at', 'desc')->limit(5)->get();
-
-        $overallProgress = 0;
-        $courseProgressCount = 0;
-        foreach ($activeEnrollments as $enrollment) {
-            $course = $enrollment->class->course;
-            if ($course) {
-                $liveProgress = $this->contentProgress->calculateCourseLiveProgress($course, $studentId, $enrollment->class_id);
-                // Same rule as the dashboard: empty courses do not count.
-                if ($liveProgress['has_content'] ?? true) {
-                    $overallProgress += $liveProgress['overall'];
-                    $courseProgressCount++;
-                }
-            }
-        }
-        $overallProgress = $courseProgressCount > 0 ? $overallProgress / $courseProgressCount : 0;
-
-        $assessment = $this->performanceAssessment->assess(
-            $studentId,
-            $classIds,
-            $overallProgress,
-            $this->calculateLearningStreak($studentId),
-        );
-
-        return [
-            'my_courses' => $activeEnrollments->count(),
-            'upcoming_assignments' => $upcomingAssignments,
-            'upcoming_assignments_total' => $upcomingAssignments->count(),
-            'upcoming_quizzes' => $upcomingQuizzes,
-            'upcoming_quizzes_total' => $upcomingQuizzes->count(),
-            'upcoming_exams' => $upcomingExams,
-            'upcoming_exams_total' => $upcomingExams->count(),
-            'upcoming_tasks_total' => $upcomingTasks['total'],
-            'overdue_assignments' => $overdueAssignments,
-            'overdue_assignments_total' => $overdueAssignmentsTotal,
-            'recent_grades' => $recentGrades,
-            'learning_streak' => $this->calculateLearningStreak($studentId),
-            'performance_assessment' => $assessment,
-        ];
-    }
-
     /**
      * Show incomplete assignments and quizzes
      */

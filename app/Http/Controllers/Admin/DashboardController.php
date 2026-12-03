@@ -33,6 +33,18 @@ class DashboardController extends Controller
 {
     public function __invoke(AaSyncService $sync): View
     {
+        // System-wide figures change slowly; rebuild at most every 5 minutes.
+        // clearCache() and the AaSyncLog/GradeSubmission saved hooks in
+        // AppServiceProvider forget this key when something relevant changes.
+        $payload = Cache::remember('admin_dashboard', now()->addMinutes(5), function () use ($sync) {
+            return $this->buildDashboardPayload($sync);
+        });
+
+        return view('admin.dashboard', $payload);
+    }
+
+    protected function buildDashboardPayload(AaSyncService $sync): array
+    {
         $currentPeriod = AcademicPeriod::where('is_current', true)->first();
 
         $enrollment = $this->enrollmentStatusBreakdown();
@@ -170,11 +182,12 @@ class DashboardController extends Controller
 
         // Rendered server-side too, so the figures are in the HTML before any
         // script runs instead of appearing only after the chart loads.
-        return view('admin.dashboard', array_merge(compact('stats'), [
-            'enrollmentBreakdown' => $this->enrollmentStatusBreakdown(),
+        return [
+            'stats' => $stats,
+            'enrollmentBreakdown' => $enrollment,
             'lastSync' => $lastSync,
             'aaConnected' => $sync->available(),
-        ]));
+        ];
     }
 
     /**
@@ -461,11 +474,20 @@ private function enrollmentStatusBreakdown(): array
 
     protected function getCompletionByProgram(): array
     {
-        return Program::with('courses.enrollments')->get()->map(function ($program) {
+        $countable = [Enrollment::STATUS_PENDING, Enrollment::STATUS_ACTIVE, Enrollment::STATUS_COMPLETED];
+
+        // enrollments are eager-loaded above, so count in memory instead of
+        // running two COUNT queries per course.
+        return Program::with('courses.enrollments')->get()->map(function ($program) use ($countable) {
             // Dropped enrollments are not "completed" work, so they must stay
             // out of the total — otherwise a program's rate always reads low.
-            $t = $program->courses->sum(fn ($c) => $c->enrollments()->countable()->count());
-            $done = $program->courses->sum(fn ($c) => $c->enrollments()->where('enrollments.status', 'completed')->count());
+            $t = 0;
+            $done = 0;
+            foreach ($program->courses as $course) {
+                $t += $course->enrollments->whereIn('status', $countable)->count();
+                $done += $course->enrollments->where('status', Enrollment::STATUS_COMPLETED)->count();
+            }
+
             return ['name' => $program->name, 'total' => $t, 'completed' => $done, 'rate' => $t > 0 ? ($done / $t) * 100 : 0];
         })->toArray();
     }
@@ -493,11 +515,19 @@ private function enrollmentStatusBreakdown(): array
 
     protected function getDailyActiveUsers(): array
     {
+        // One grouped query over a sargable range instead of 30 whereDate
+        // COUNTs; days without logins are filled with zero below.
+        $windowStart = now()->subDays(29)->startOfDay();
+
+        $counts = User::where('last_login_at', '>=', $windowStart)
+            ->selectRaw('DATE(last_login_at) as day, COUNT(*) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
         $last30Days = collect();
         for ($i = 29; $i >= 0; $i--) {
             $date = now()->subDays($i)->format('Y-m-d');
-            $count = User::whereDate('last_login_at', $date)->count();
-            $last30Days->put($date, $count);
+            $last30Days->put($date, (int) ($counts[$date] ?? 0));
         }
 
         return $last30Days->toArray();
@@ -526,24 +556,22 @@ private function enrollmentStatusBreakdown(): array
             ];
         }
 
-        // Calculate total expected attendees and total actual attendees
-        $totalExpectedAttendees = 0;
-        $totalActualAttendees = 0;
+        // Count attendees in SQL instead of loading every attendee row.
+        $virtualClasses = VirtualClass::withCount([
+            'attendees',
+            'attendees as present_attendees_count' => fn ($q) => $q->where('attendance_status', 'present'),
+        ])->get();
 
-        $virtualClasses = VirtualClass::with('attendees')->get();
-        
-        foreach ($virtualClasses as $class) {
-            $totalExpectedAttendees += $class->attendees->count();
-            $totalActualAttendees += $class->attendees->where('attendance_status', 'present')->count();
-        }
+        $totalExpectedAttendees = (int) $virtualClasses->sum('attendees_count');
+        $totalActualAttendees = (int) $virtualClasses->sum('present_attendees_count');
 
         $averageAttendance = $totalExpectedAttendees > 0 ? ($totalActualAttendees / $totalExpectedAttendees) * 100 : 0;
-        
+
         // Calculate per-class attendance rate average
         $attendanceRates = [];
         foreach ($virtualClasses as $class) {
-            $classExpected = $class->attendees->count();
-            $classActual = $class->attendees->where('attendance_status', 'present')->count();
+            $classExpected = (int) $class->attendees_count;
+            $classActual = (int) $class->present_attendees_count;
             $attendanceRates[] = $classExpected > 0 ? ($classActual / $classExpected) * 100 : 0;
         }
         
@@ -558,14 +586,21 @@ private function enrollmentStatusBreakdown(): array
 
     protected function getGradeDistribution(): array
     {
-        $grades = Grade::whereNotNull('score_percent')->get();
+        // One conditional aggregate instead of loading every graded row.
+        $dist = Grade::whereNotNull('score_percent')
+            ->selectRaw('SUM(CASE WHEN score_percent >= 90 THEN 1 ELSE 0 END) as a')
+            ->selectRaw('SUM(CASE WHEN score_percent >= 80 AND score_percent < 90 THEN 1 ELSE 0 END) as b')
+            ->selectRaw('SUM(CASE WHEN score_percent >= 70 AND score_percent < 80 THEN 1 ELSE 0 END) as c')
+            ->selectRaw('SUM(CASE WHEN score_percent >= 60 AND score_percent < 70 THEN 1 ELSE 0 END) as d')
+            ->selectRaw('SUM(CASE WHEN score_percent < 60 THEN 1 ELSE 0 END) as f')
+            ->first();
 
         return [
-            'a' => $grades->where('score_percent', '>=', 90)->count(),
-            'b' => $grades->where('score_percent', '>=', 80)->where('score_percent', '<', 90)->count(),
-            'c' => $grades->where('score_percent', '>=', 70)->where('score_percent', '<', 80)->count(),
-            'd' => $grades->where('score_percent', '>=', 60)->where('score_percent', '<', 70)->count(),
-            'f' => $grades->where('score_percent', '<', 60)->count(),
+            'a' => (int) ($dist->a ?? 0),
+            'b' => (int) ($dist->b ?? 0),
+            'c' => (int) ($dist->c ?? 0),
+            'd' => (int) ($dist->d ?? 0),
+            'f' => (int) ($dist->f ?? 0),
         ];
     }
 
@@ -678,31 +713,33 @@ private function enrollmentStatusBreakdown(): array
 
     protected function calculateAssignmentCompletionRate(): float
     {
-        // Calculate actual assignment completion rate: (submitted assignments / total expected submissions) * 100
-        // Total expected submissions = sum of published assignments across all enrolled students
-        $publishedAssignments = Assignment::where('assignments.status', 'published')->get();
+        // (submitted assignments / total expected submissions) * 100, where
+        // expected = active enrollments per assignment's class. Batched into
+        // three queries instead of two COUNTs per published assignment.
+        $publishedAssignments = Assignment::where('assignments.status', 'published')->get(['id', 'class_id']);
 
         if ($publishedAssignments->isEmpty()) {
             return 0;
         }
 
+        $enrolledByClass = Enrollment::where('enrollments.status', 'active')
+            ->whereIn('class_id', $publishedAssignments->pluck('class_id'))
+            ->selectRaw('class_id, COUNT(*) as total')
+            ->groupBy('class_id')
+            ->pluck('total', 'class_id');
+
+        $submittedByAssignment = AssignmentSubmission::whereIn('assignment_id', $publishedAssignments->pluck('id'))
+            ->whereIn('status', ['submitted', 'graded', 'returned', 'resubmitted'])
+            ->selectRaw('assignment_id, COUNT(*) as total')
+            ->groupBy('assignment_id')
+            ->pluck('total', 'assignment_id');
+
         $totalExpectedSubmissions = 0;
         $totalActualSubmissions = 0;
 
         foreach ($publishedAssignments as $assignment) {
-            // Count enrolled students for this assignment's class/course
-            $enrolledStudents = Enrollment::where('class_id', $assignment->class_id)
-                ->where('enrollments.status', 'active')
-                ->count();
-            
-            $totalExpectedSubmissions += $enrolledStudents;
-            
-            // Count actual submissions for this assignment
-            $actualSubmissions = AssignmentSubmission::where('assignment_id', $assignment->id)
-                ->whereIn('status', ['submitted', 'graded', 'returned', 'resubmitted'])
-                ->count();
-            
-            $totalActualSubmissions += $actualSubmissions;
+            $totalExpectedSubmissions += (int) ($enrolledByClass[$assignment->class_id] ?? 0);
+            $totalActualSubmissions += (int) ($submittedByAssignment[$assignment->id] ?? 0);
         }
 
         if ($totalExpectedSubmissions === 0) {
@@ -714,32 +751,32 @@ private function enrollmentStatusBreakdown(): array
 
     protected function calculateQuizCompletionRate(): float
     {
-        // Calculate actual quiz completion rate: (quiz attempts / total expected attempts) * 100
-        // Total expected attempts = sum of published quizzes across all enrolled students
-        $publishedQuizzes = Quiz::where('quizzes.status', 'published')->get();
-        
+        // (distinct students with a finished attempt / expected attempts) * 100.
+        // Batched into three queries instead of two COUNTs per published quiz.
+        $publishedQuizzes = Quiz::where('quizzes.status', 'published')->get(['id', 'class_id']);
+
         if ($publishedQuizzes->isEmpty()) {
             return 0;
         }
+
+        $enrolledByClass = Enrollment::where('enrollments.status', 'active')
+            ->whereIn('class_id', $publishedQuizzes->pluck('class_id'))
+            ->selectRaw('class_id, COUNT(*) as total')
+            ->groupBy('class_id')
+            ->pluck('total', 'class_id');
+
+        $attemptedByQuiz = QuizAttempt::whereIn('quiz_id', $publishedQuizzes->pluck('id'))
+            ->whereIn('status', ['submitted', 'auto_submitted', 'graded'])
+            ->selectRaw('quiz_id, COUNT(DISTINCT student_id) as total')
+            ->groupBy('quiz_id')
+            ->pluck('total', 'quiz_id');
 
         $totalExpectedAttempts = 0;
         $totalActualAttempts = 0;
 
         foreach ($publishedQuizzes as $quiz) {
-            // Count enrolled students for this quiz's class/course
-            $enrolledStudents = Enrollment::where('class_id', $quiz->class_id)
-                ->where('enrollments.status', 'active')
-                ->count();
-            
-            $totalExpectedAttempts += $enrolledStudents;
-            
-            // Count actual attempts for this quiz (distinct students)
-            $actualAttempts = QuizAttempt::where('quiz_id', $quiz->id)
-                ->whereIn('status', ['submitted', 'auto_submitted', 'graded'])
-                ->distinct('student_id')
-                ->count();
-            
-            $totalActualAttempts += $actualAttempts;
+            $totalExpectedAttempts += (int) ($enrolledByClass[$quiz->class_id] ?? 0);
+            $totalActualAttempts += (int) ($attemptedByQuiz[$quiz->id] ?? 0);
         }
 
         if ($totalExpectedAttempts === 0) {

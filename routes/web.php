@@ -39,6 +39,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\DiagnosticController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\MiscController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 
@@ -48,7 +49,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 });
 
-Route::get('/files/{mediaFile}/serve', [FileController::class, 'serve'])->name('files.serve')->middleware('activity');
+Route::get('/files/{mediaFile}/serve', [FileController::class, 'serve'])->name('files.serve')->middleware(['auth', 'activity']);
 use App\Http\Controllers\Admin\ExamController as AdminExamController;
 use App\Http\Controllers\Instructor\AnnouncementController as InstructorAnnouncementController;
 use App\Http\Controllers\Instructor\AssignmentController as InstructorAssignmentController;
@@ -103,9 +104,9 @@ use App\Http\Controllers\Aa\GradeSubmissionController as AaGradeSubmissionContro
 use App\Models\Role;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('login'));
+Route::get('/', [MiscController::class, 'home']);
 
-Route::get('/refresh-csrf', fn () => response()->json(['token' => csrf_token()]))->name('refresh-csrf');
+Route::get('/refresh-csrf', [MiscController::class, 'refreshCsrf'])->middleware('auth')->name('refresh-csrf');
 
 // Operational diagnostic page. It is not public: only an authenticated
 // administrator may open it, and the token-in-the-query-string scheme was
@@ -154,7 +155,7 @@ Route::middleware(['auth', 'activity'])->group(function () {
         // Sync from AA — the only enrollment source in the Canvas-style model.
         Route::prefix('aa-sync')->name('aa-sync.')->group(function () {
             Route::get('/', [AaSyncController::class, 'index'])->name('index');
-            Route::post('/run', [AaSyncController::class, 'run'])->name('run');
+            Route::post('/run', [AaSyncController::class, 'run'])->middleware('throttle:3,1')->name('run');
         });
 
         Route::get('search', [SearchController::class, 'index'])->name('search');
@@ -819,6 +820,9 @@ Route::middleware(['auth', 'activity'])->group(function () {
                     Route::get('/', [StudentQuizController::class, 'index'])->name('index');
                     Route::get('/{quiz}', [StudentQuizController::class, 'show'])->name('show');
                     Route::get('/{quiz}/attempt', [StudentQuizController::class, 'startAttempt'])->name('attempt.start');
+                    // Start buttons POST here (CSRF-protected); it creates the
+                    // attempt and redirects to the GET route, which only resumes.
+                    Route::post('/{quiz}/attempt/begin', [StudentQuizController::class, 'beginAttempt'])->name('attempt.begin');
                     Route::post('/{quiz}/attempt', [StudentQuizController::class, 'storeAttempt'])->name('attempt.store');
                     Route::get('/{quiz}/attempts/{attempt}', [StudentQuizController::class, 'showAttempt'])->name('attempts.show');
                 });

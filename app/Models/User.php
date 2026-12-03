@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -165,9 +166,15 @@ class User extends Authenticatable
             return false;
         }
 
-        $this->loadMissing('role.permissions');
+        // Permission names per role, cached: policies call this on nearly
+        // every request. Role's pivot events forget the key on any change.
+        $names = Cache::remember(
+            'role_permissions_'.$this->role->id,
+            now()->addMinutes(10),
+            fn () => $this->role->permissions()->pluck('name')->all()
+        );
 
-        return $this->role->permissions->contains('name', $permission);
+        return in_array($permission, $names, true);
     }
 
     public function isActive(): bool

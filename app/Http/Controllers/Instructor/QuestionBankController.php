@@ -385,10 +385,16 @@ class QuestionBankController extends Controller
         $data['category_id'] = (int) ($data['category_id'] ?? 0) ?: null;
         $data['is_case_sensitive'] = $this->isTruthy($data['is_case_sensitive'] ?? null);
 
+        // These fields render as raw HTML; strip anything executable on the
+        // way in as well as on the way out (QuestionSnapshotService).
+        $sanitizer = app(\App\Services\HtmlSanitizer::class);
+        $data['question_text'] = $sanitizer->clean($data['question_text']);
+        $data['explanation'] = isset($data['explanation']) ? $sanitizer->clean($data['explanation']) : null;
+
         // Resolve the final choice set, dropping blank rows.
         $existing = [];
         foreach (($data['choice'] ?? []) as $id => $row) {
-            $text = trim((string) ($row['text'] ?? ''));
+            $text = trim($sanitizer->clean((string) ($row['text'] ?? '')));
             $existing[] = [
                 'id' => (int) $id,
                 'text' => $text,
@@ -398,7 +404,7 @@ class QuestionBankController extends Controller
 
         $new = [];
         foreach (($data['new'] ?? []) as $row) {
-            $text = trim((string) ($row['text'] ?? ''));
+            $text = trim($sanitizer->clean((string) ($row['text'] ?? '')));
             if ($text === '') {
                 continue;
             }

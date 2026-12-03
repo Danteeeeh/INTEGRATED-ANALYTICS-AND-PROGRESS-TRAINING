@@ -63,6 +63,16 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
     const uid = () => crypto?.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
 
+    function sanitizeConnectionError(message) {
+        return String(message || 'Unable to connect.')
+            .replace(/([?&]access_token=)[^&\s]+/gi, '$1[redacted]')
+            .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[token]')
+            .trim() || 'Unable to connect.';
+    }
+    function isTokenRejectionError(error, rawMessage) {
+        if (error?.status === 401) return true;
+        return /\binvalid token\b|\binvalid api key\b|\btoken (?:is )?(?:expired|not valid|rejected)\b|\bsignature\b|\bunauthorized\b/i.test(rawMessage);
+    }
     function setStatus(message, error = false) {
         el.status.innerHTML = '';
         const icon = document.createElement('i');
@@ -219,8 +229,8 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
 
     /* ── Join / reconnect ── */
     async function join() {
-        if (connecting || leaving) return; connecting = true; el.join.disabled = true;
-        if (room) { failQuietly = true; try { await room.disconnect(); } catch (_) { } room = null; }
+        if (connecting || leaving) return; connecting = true; failQuietly = false; el.join.disabled = true;
+        if (room) { failQuietly = true; try { await room.disconnect(); } catch (_) { } failQuietly = false; room = null; }
         tiles.forEach(t => t.remove()); tiles.clear(); spotlightKey = null; el.videoGrid.classList.remove('single');
         stopLobbyPreview(); setStatus('Requesting access token…');
         let data;
@@ -283,10 +293,18 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         });
         try { await room.connect(data.url, data.token, { autoSubscribe: true }); el.join.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Join classroom'; el.join.disabled = false; }
         catch (e) {
-            connecting = false; el.join.disabled = false; const raw = e?.message || 'Unable to connect.';
-            if (/invalid token|token/i.test(raw)) setStatus('Token rejected. Verify LIVEKIT_API_KEY / LIVEKIT_API_SECRET / LIVEKIT_URL in environment variables (wss:// URL), then redeploy or run "php artisan config:clear". Reconnect requests a fresh token.', true);
-            else setStatus(raw, true);
-            failQuietly = true; try { await room.disconnect(); } catch (_) { } room = null;
+            connecting = false; el.join.disabled = false;
+            const raw = e?.message || 'Unable to connect.';
+            const detail = sanitizeConnectionError(raw);
+            const statusSuffix = e?.status ? 'HTTP ' + e.status + ': ' + detail : detail;
+            if (isTokenRejectionError(e, raw)) {
+                setStatus('Token rejected (' + statusSuffix + '). Check LIVEKIT_API_KEY / LIVEKIT_API_SECRET / LIVEKIT_URL (no extra spaces or quotes) and server clock sync, then run "php artisan config:clear".', true);
+            } else {
+                setStatus('Connection failed (' + statusSuffix + ').', true);
+            }
+            failQuietly = true;
+            try { await room.disconnect(); } catch (_) { }
+            room = null;
         }
     }
 
