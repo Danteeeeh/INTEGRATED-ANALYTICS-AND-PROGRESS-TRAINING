@@ -6,6 +6,11 @@ addresses point back to the app container, where MySQL is not running.
 
 ## HostForge
 
+Before deploying, select the repository branch that contains the intended
+release. The current HostForge fixes are on `integrate-livekit`; select `main`
+only after that branch has been merged into `main`. Confirm the commit SHA in
+the HostForge deployment screen before starting the release.
+
 1. Configure the web process to bind to the platform-provided port. This
    repository includes a `Procfile` that runs `sh start.sh`; if HostForge has
    a separate **Start Command** setting that overrides the `Procfile`, set it

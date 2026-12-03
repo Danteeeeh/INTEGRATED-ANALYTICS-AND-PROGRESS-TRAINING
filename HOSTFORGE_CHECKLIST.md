@@ -6,6 +6,10 @@ Tick these in order. Full explanations live in `HOSTFORGE_DEPLOYMENT_READY.md`.
 
 ## 0. Before you deploy
 
+- [ ] HostForge source branch matches the code being deployed: use
+      `integrate-livekit` for the current deployment fixes, or merge that
+      branch into `main` before selecting `main`. Verify the target commit SHA
+      in the HostForge deployment screen.
 - [ ] PHP **8.2+**, Node **18+** (Vite 5; Node 20 LTS recommended), Composer 2 available in the build environment
 - [ ] `APP_KEY` generated once and stored as a HostForge secret:
       `php artisan key:generate --show`
