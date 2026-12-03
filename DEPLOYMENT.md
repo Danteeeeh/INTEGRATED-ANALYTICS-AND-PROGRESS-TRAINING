@@ -7,13 +7,13 @@ addresses point back to the app container, where MySQL is not running.
 ## HostForge
 
 1. Configure the web process to bind to the platform-provided port. This
-   repository includes a `Procfile` that runs `bash start.sh`; if HostForge has
+   repository includes a `Procfile` that runs `sh start.sh`; if HostForge has
    a separate **Start Command** setting that overrides the `Procfile`, set it
-   to `bash start.sh` as well. The script binds to `0.0.0.0` and uses the
+   to `sh start.sh` as well. The script binds to `0.0.0.0` and uses the
    injected `PORT` (falling back to `8080`):
 
    ```sh
-   bash start.sh
+   sh start.sh
    ```
 
    `0.0.0.0` makes the server reachable outside the container, and `PORT`
@@ -73,7 +73,7 @@ addresses point back to the app container, where MySQL is not running.
    repository script:
 
    ```sh
-   bash release.sh
+   sh release.sh
    ```
    It generates a missing key, discovers packages, creates the storage link,
    migrates and seeds, caches Laravel configuration/routes/views, and verifies

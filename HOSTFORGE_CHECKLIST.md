@@ -75,7 +75,7 @@ composer install --no-dev --optimize-autoloader && npm ci && npm run build
 ### Release command
 
 ```bash
-bash release.sh
+sh release.sh
 ```
 
 - [ ] Runs: `key:generate` (if needed) → `package:discover` → `storage:link` →
@@ -85,10 +85,10 @@ bash release.sh
 ### Start command
 
 ```bash
-bash start.sh
+sh start.sh
 ```
 
-- [ ] Or leave empty so the `Procfile` (`web: bash start.sh`) is used
+- [ ] Or leave empty so the `Procfile` (`web: sh start.sh`) is used
 - [ ] `PORT` is injected by the platform; the script falls back to `8080`
 
 ### Health check
@@ -112,7 +112,7 @@ bash start.sh
 - [ ] `LMS_STORAGE_PATH` set to that exact absolute path
 - [ ] Existing `storage/app` files copied once into the volume:
       `cp -a storage/app/. "$LMS_STORAGE_PATH"/`
-- [ ] Release command is `bash release.sh` (it creates `public`, `backups`, recreates `public/storage --force`, and runs the preflight)
+- [ ] Release command is `sh release.sh` (it creates `public`, `backups`, recreates `public/storage --force`, and runs the preflight)
 - [ ] `php artisan lms:storage-health` → uploads, public uploads and backups writable; no "inside the release directory" warning
 - [ ] `php artisan lms:storage-health --write-marker` run, then a redeploy, then `--verify-marker` passes
 - [ ] `php artisan lms:backup-restore-test` passes

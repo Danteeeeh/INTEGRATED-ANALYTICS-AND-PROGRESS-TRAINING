@@ -5,8 +5,8 @@ that assumed `vendor/` and `public/build/` were committed and that a production
 deploy seeds demo logins.
 
 - **Stack:** Laravel 12, PHP **8.2+**, Node **18+** (Vite 5; Node 20 LTS recommended), Composer 2
-- **Web process:** `bash start.sh` (`php artisan serve`, HTTP only — HostForge terminates TLS)
-- **Release process:** `bash release.sh`
+- **Web process:** `sh start.sh` (`php artisan serve`, HTTP only — HostForge terminates TLS)
+- **Release process:** `sh release.sh`
 - **Health check:** `/up` → `204 No Content`
 
 `vendor/` and `public/build/` are **gitignored**, so a fresh checkout is not
@@ -184,7 +184,7 @@ composer install --no-dev --optimize-autoloader && npm ci && npm run build
 ## 3. Release command
 
 ```bash
-bash release.sh
+sh release.sh
 ```
 
 What it does today:
@@ -209,7 +209,7 @@ demo accounts stay out of production unless explicitly enabled.
 
 ## 4. Start command and health check
 
-- Start command / Procfile: `web: bash start.sh`
+- Start command / Procfile: `web: sh start.sh`
   (falls back to port `8080` when HostForge does not inject `PORT`)
 - Health check path: **`/up`** → `204`
   It is answered in `public/index.php` **before** Laravel boots, so it stays
@@ -282,7 +282,7 @@ and assignment submissions disappear.
    LMS_STORAGE_PATH=/data/lms
    ```
 
-4. Keep the release command as `bash release.sh`. It creates
+4. Keep the release command as `sh release.sh`. It creates
    `$LMS_STORAGE_PATH/public` and `$LMS_STORAGE_PATH/backups`, recreates the
    `public/storage` link with `--force`, and runs the storage preflight.
 
