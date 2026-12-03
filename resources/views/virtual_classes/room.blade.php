@@ -25,6 +25,8 @@
      data-leave-url="{{ $leaveUrl }}"
      data-back-url="{{ $backUrl }}"
      data-display-name="{{ $displayName }}"
+     data-room-title="{{ $virtualClass->title }}"
+     data-class-code="{{ $class->code }}"
      data-instructor="{{ $isInstructor ? '1' : '0' }}"
      @if($isInstructor) data-end-url="{{ $endUrl }}" data-mute-all-url="{{ $muteAllUrl }}" @endif>
     {{-- ═══ HEADER ═══ --}}
@@ -34,6 +36,7 @@
             <div class="vc-room-meta">{{ $class->code }} · {{ $virtualClass->meeting_date->format('M j, Y') }} · {{ \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') }}–{{ \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') }}</div>
         </div>
         <div class="vc-head-right">
+            <span class="vc-head-chip vc-state-chip" id="meetingState"><i class="fa-solid fa-circle-dot"></i> Ready</span>
             <span class="vc-head-chip"><i class="fa-solid fa-users"></i> <span id="participantCount">0</span> connected</span>
             <span class="vc-head-chip" id="qualityChip" title="Connection quality">
                 <span class="vc-quality" id="qualityBars"><b></b><b></b><b></b></span>
@@ -41,8 +44,8 @@
             </span>
             <span class="vc-head-timer" id="vcTimer" hidden>00:00</span>
             <button type="button" class="vc-icon-btn" id="inviteButton" title="Copy classroom link"><i class="fa-solid fa-link"></i> Invite</button>
+            <button type="button" class="vc-icon-btn" id="infoButton" title="Meeting info"><i class="fa-solid fa-circle-info"></i> Info</button>
             @if($isInstructor)
-                <button type="button" class="vc-icon-btn instructor" id="infoButton" title="Meeting info"><i class="fa-solid fa-circle-info"></i> Info</button>
                 <button type="button" class="vc-icon-btn danger" id="endMeetingButton" title="End meeting for everyone"><i class="fa-solid fa-stop"></i> End Meeting</button>
             @endif
         </div>
@@ -68,8 +71,15 @@
                         <video id="lobbyVideo" autoplay playsinline muted hidden></video>
                         <div class="vc-avatar" id="lobbyAvatar">?</div>
                     </div>
+                    <div class="vc-lobby-profile">
+                        <div class="vc-lobby-profile-avatar">{{ IlluminateSupportStr::upper(IlluminateSupportStr::substr($displayName, 0, 1)) }}</div>
+                        <div>
+                            <strong id="lobbyDisplayName">{{ $displayName }}</strong>
+                            <span id="lobbyDeviceState">Joining with camera and microphone off</span>
+                        </div>
+                    </div>
                     <h3>Ready to join?</h3>
-                    <p>Camera and microphone are <strong>optional</strong>. You can join with both off, listen, watch, and use the chat — turn them on anytime.</p>
+                    <p>Check your preview before joining. Camera and microphone are <strong>optional</strong>; you can turn them on anytime.</p>
                     <div class="vc-lobby-actions">
                         <button type="button" class="vc-control" id="lobbyMicButton" title="Microphone" aria-label="Toggle microphone"><i class="fa-solid fa-microphone-slash"></i></button>
                         <button type="button" class="vc-control" id="lobbyCameraButton" title="Camera" aria-label="Toggle camera"><i class="fa-solid fa-video-slash"></i></button>
@@ -93,6 +103,7 @@
                 <button type="button" class="vc-control" id="chatButton" title="Chat (C)" aria-label="Toggle chat"><i class="fa-regular fa-comments"></i><span class="vc-dot"></span></button>
                 <button type="button" class="vc-control" id="peopleButton" title="Participants (P)" aria-label="Toggle participants"><i class="fa-solid fa-users"></i></button>
                 <button type="button" class="vc-control" id="spotlightButton" title="Spotlight" aria-label="Spotlight participant" disabled><i class="fa-solid fa-expand"></i></button>
+                <button type="button" class="vc-control" id="layoutButton" title="Change layout (L)" aria-label="Change layout"><i class="fa-solid fa-table-cells-large"></i></button>
                 <button type="button" class="vc-control" id="fullscreenButton" title="Fullscreen (F)" aria-label="Toggle fullscreen"><i class="fa-solid fa-expand"></i></button>
                 <button type="button" class="vc-control" id="settingsButton" title="Settings" aria-label="Settings"><i class="fa-solid fa-gear"></i></button>
                 <span class="vc-controls-sep"></span>
@@ -135,6 +146,7 @@
             <div class="vc-side-tabs">
                 <button type="button" class="vc-tab active" id="chatTabButton" aria-controls="chatPanel"><i class="fa-regular fa-comments"></i> Chat <span class="vc-unread" id="chatUnread">0</span></button>
                 <button type="button" class="vc-tab" id="peopleTabButton" aria-controls="peoplePanel"><i class="fa-solid fa-users"></i> People <span class="vc-tab-count" id="peopleCount">0</span></button>
+                <button type="button" class="vc-side-close" id="sideCloseButton" title="Close panel" aria-label="Close panel"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
             <div id="chatPanel" style="display:flex;flex-direction:column;flex:1;min-height:0">
@@ -160,6 +172,27 @@
         @else
             {{ 'Not connected. Click "Join classroom" to enter.' }}
         @endif
+    </div>
+</div>
+
+<div class="vc-dialog-backdrop" id="meetingInfoDialog" hidden role="dialog" aria-modal="true" aria-labelledby="meetingInfoTitle">
+    <div class="vc-dialog">
+        <div class="vc-dialog-head">
+            <div>
+                <span class="vc-dialog-kicker">Meeting details</span>
+                <h3 id="meetingInfoTitle">{{ $virtualClass->title }}</h3>
+            </div>
+            <button type="button" class="vc-side-close" id="closeInfoButton" title="Close" aria-label="Close meeting details"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <dl class="vc-info-list">
+            <div><dt>Class</dt><dd id="infoClassCode">{{ $class->code }}</dd></div>
+            <div><dt>Status</dt><dd id="infoMeetingState">Ready to join</dd></div>
+            <div><dt>Participants</dt><dd><span id="infoParticipantCount">0</span> connected</dd></div>
+        </dl>
+        <div class="vc-dialog-actions">
+            <button type="button" class="vc-icon-btn" id="copyMeetingLinkButton"><i class="fa-solid fa-link"></i> Copy meeting link</button>
+            <button type="button" class="vc-icon-btn" id="closeInfoAction">Done</button>
+        </div>
     </div>
 </div>
 

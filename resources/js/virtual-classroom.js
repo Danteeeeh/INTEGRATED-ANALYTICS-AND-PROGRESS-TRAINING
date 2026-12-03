@@ -50,13 +50,17 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         invite: $('inviteButton'), stage: $('vcStage'), roomBody: $('vcRoomBody'), side: $('vcSide'),
         settingsPop: $('settingsPop'), deviceCamera: $('deviceCamera'), deviceMic: $('deviceMic'), deviceSpeaker: $('deviceSpeaker'),
         instructorPop: $('instructorPop'), muteAll: $('muteAllButton'), endMeetingPop: $('endMeetingPopButton'),
-        info: $('infoButton'), endMeeting: $('endMeetingButton'),
+        info: $('infoButton'), endMeeting: $('endMeetingButton'), layout: $('layoutButton'), sideClose: $('sideCloseButton'),
+        meetingState: $('meetingState'), infoDialog: $('meetingInfoDialog'), closeInfo: $('closeInfoButton'), closeInfoAction: $('closeInfoAction'),
+        copyMeetingLink: $('copyMeetingLinkButton'), infoMeetingState: $('infoMeetingState'), infoParticipantCount: $('infoParticipantCount'),
+        lobbyDeviceState: $('lobbyDeviceState'),
     };
 
     /* ── State ── */
     let room = null, connecting = false, leaving = false, failQuietly = false;
     let micEnabled = false, cameraEnabled = false, screenEnabled = false, handRaised = false;
     let connectedAt = null, timerInterval = null, unread = 0, activePanel = 'chat', spotlightKey = null;
+    let compactLayout = false;
     let lobbyStream = null, lobbyMicOn = false, lobbyCamOn = false;
     const tiles = new Map(), seenMessages = new Set(), raisedHands = new Set();
     const AVATAR_COLOUR = (identity) => AVATAR_COLOURS[Math.abs([...String(identity)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % AVATAR_COLOURS.length];
@@ -80,9 +84,42 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         el.status.append(icon, document.createTextNode(' ' + message));
         el.status.classList.toggle('error', error);
     }
+    function setMeetingState(state, label) {
+        root.dataset.state = state;
+        if (el.meetingState) {
+            el.meetingState.className = 'vc-head-chip vc-state-chip ' + state;
+            el.meetingState.innerHTML = '<i class="fa-solid fa-circle-dot"></i> ' + label;
+        }
+        if (el.infoMeetingState) el.infoMeetingState.textContent = label;
+    }
     function toast(message) {
         const t = document.createElement('div'); t.className = 'vc-toast'; t.textContent = message;
         document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+    }
+    function setSideVisible(visible, panel = activePanel) {
+        el.side.hidden = !visible;
+        el.roomBody.classList.toggle('panel-hidden', !visible);
+        if (visible) showPanel(panel);
+        else { el.chat.classList.remove('active'); el.people.classList.remove('active'); }
+    }
+    function openInfoDialog() {
+        if (!el.infoDialog) return;
+        if (el.infoParticipantCount) el.infoParticipantCount.textContent = el.count?.textContent || '0';
+        el.infoDialog.hidden = false;
+        el.closeInfo?.focus();
+    }
+    function closeInfoDialog() {
+        if (!el.infoDialog) return;
+        el.infoDialog.hidden = true;
+        el.info?.focus();
+    }
+    function applyLayout() {
+        el.videoGrid.classList.toggle('compact-layout', compactLayout);
+        if (el.layout) {
+            el.layout.classList.toggle('active', compactLayout);
+            el.layout.title = compactLayout ? 'Use comfortable layout (L)' : 'Use compact layout (L)';
+            el.layout.setAttribute('aria-label', compactLayout ? 'Use comfortable layout' : 'Use compact layout');
+        }
     }
 
     /* ── Quality + timer ── */
@@ -110,7 +147,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     function getTile(key, name) {
         let tile = tiles.get(key);
         if (!tile) {
-            tile = document.createElement('div'); tile.className = 'vc-tile' + (key.endsWith(':screen') ? ' screen' : ''); tile.dataset.key = key;
+            tile = document.createElement('div'); tile.className = 'vc-tile' + (key.endsWith(':screen') ? ' screen' : ''); tile.dataset.key = key; tile.tabIndex = 0; tile.setAttribute('role', 'button'); tile.setAttribute('aria-label', 'Pin ' + (name || key));
             const avatar = document.createElement('div'); avatar.className = 'vc-tile-avatar';
             const disc = document.createElement('div'); disc.className = 'vc-avatar'; disc.style.background = AVATAR_COLOUR(key); disc.textContent = initials(name); avatar.appendChild(disc);
             const video = document.createElement('div'); video.className = 'vc-tile-video'; video.hidden = true;
@@ -120,6 +157,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             label.append(micOff, document.createTextNode(' ' + (name || key)));
             tile.append(avatar, video, badges, label);
             tile.addEventListener('click', () => toggleSpotlight(key));
+            tile.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleSpotlight(key); } });
             el.videoGrid.appendChild(tile); tiles.set(key, tile);
         }
         return tile;
@@ -154,8 +192,17 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         const key = tileKeyFor(track, p); const tile = tiles.get(key);
         if (tile && track.kind === Track.Kind.Video) { const h = tile.querySelector('.vc-tile-video'); h.innerHTML = ''; h.hidden = true; tile.querySelector('.vc-tile-avatar').hidden = false; }
     }
-    function removeTile(key) { const t = tiles.get(key); if (t) { t.remove(); tiles.delete(key); } if (spotlightKey === key) spotlightKey = null; }
-    function toggleSpotlight(key) { spotlightKey = spotlightKey === key ? null : key; tiles.forEach((t, k) => t.classList.toggle('single', k === spotlightKey)); el.videoGrid.classList.toggle('single', spotlightKey !== null); }
+    function removeTile(key) { const t = tiles.get(key); if (t) { t.remove(); tiles.delete(key); } if (spotlightKey === key) { spotlightKey = null; el.videoGrid.classList.remove('spotlight-mode'); tiles.forEach(tile => tile.classList.remove('spotlighted')); } }
+    function toggleSpotlight(key) {
+        spotlightKey = spotlightKey === key ? null : key;
+        tiles.forEach((t, k) => t.classList.toggle('spotlighted', k === spotlightKey));
+        el.videoGrid.classList.toggle('spotlight-mode', spotlightKey !== null);
+        if (el.spotlight) {
+            el.spotlight.classList.toggle('active', spotlightKey !== null);
+            el.spotlight.title = spotlightKey ? 'Exit spotlight (click a tile)' : 'Spotlight a participant';
+            el.spotlight.setAttribute('aria-label', spotlightKey ? 'Exit spotlight' : 'Spotlight participant');
+        }
+    }
 
     /* ── Participants ── */
     function renderParticipants() {
@@ -178,6 +225,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         // every remote — so the header matches the tiles immediately.
         const total = room.remoteParticipants.size + 1;
         el.peopleList.innerHTML = rows.join(''); el.peopleCount.textContent = String(total); el.count.textContent = String(total);
+        if (el.infoParticipantCount) el.infoParticipantCount.textContent = String(total);
         renderTileBadges();
     }
     function renderTileBadges() {
@@ -212,36 +260,46 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
 
     /* ── Lobby preview ── */
     async function startLobbyPreview() {
-        if (lobbyStream) return true; if (!navigator.mediaDevices?.getUserMedia) { el.lobbyHint.textContent = 'This browser does not expose camera/microphone controls.'; return false; }
+        const hasVideo = !!lobbyStream?.getVideoTracks().length;
+        const hasAudio = !!lobbyStream?.getAudioTracks().length;
+        if (lobbyStream && (!lobbyCamOn || hasVideo) && (!lobbyMicOn || hasAudio)) {
+            lobbyStream.getVideoTracks().forEach(t => { t.enabled = lobbyCamOn; });
+            lobbyStream.getAudioTracks().forEach(t => { t.enabled = lobbyMicOn; });
+            if (el.lobbyDeviceState) el.lobbyDeviceState.textContent = lobbyCamOn || lobbyMicOn ? 'Preview ready — join when you are ready' : 'Joining with camera and microphone off';
+            return true;
+        }
+        if (!navigator.mediaDevices?.getUserMedia) { el.lobbyHint.textContent = 'This browser does not expose camera/microphone controls.'; return false; }
+        stopLobbyPreview();
         try {
             lobbyStream = await navigator.mediaDevices.getUserMedia({ video: lobbyCamOn, audio: lobbyMicOn });
             lobbyStream.getVideoTracks().forEach(t => t.enabled = lobbyCamOn); lobbyStream.getAudioTracks().forEach(t => t.enabled = lobbyMicOn);
             el.lobbyVideo.srcObject = lobbyStream; el.lobbyVideo.hidden = !lobbyCamOn; el.lobbyAvatar.hidden = lobbyCamOn;
+            if (el.lobbyDeviceState) el.lobbyDeviceState.textContent = lobbyCamOn || lobbyMicOn ? 'Preview ready â€” join when you are ready' : 'Joining with camera and microphone off';
             el.lobbyHint.textContent = lobbyCamOn || lobbyMicOn ? 'Preview on. Leave them off to join silently.' : 'All devices off — join muted.';
             return true;
         } catch (e) { lobbyStream = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false; el.lobbyHint.textContent = 'Camera/microphone unavailable or denied — join anyway with chat.'; return false; }
     }
     function stopLobbyPreview() { if (!lobbyStream) return; lobbyStream.getTracks().forEach(t => t.stop()); lobbyStream = null; el.lobbyVideo.srcObject = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false; }
     function setLobbyControlState() { el.lobbyMic.innerHTML = lobbyMicOn ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>'; el.lobbyMic.classList.toggle('muted', !lobbyMicOn); el.lobbyCam.innerHTML = lobbyCamOn ? '<i class="fa-solid fa-video"></i>' : '<i class="fa-solid fa-video-slash"></i>'; el.lobbyCam.classList.toggle('muted', !lobbyCamOn); }
-    el.lobbyMic.addEventListener('click', async () => { lobbyMicOn = !lobbyMicOn; setLobbyControlState(); if (lobbyMicOn) await startLobbyPreview(); lobbyStream?.getAudioTracks().forEach(t => t.enabled = lobbyMicOn); });
-    el.lobbyCam.addEventListener('click', async () => { lobbyCamOn = !lobbyCamOn; setLobbyControlState(); if (lobbyCamOn) await startLobbyPreview(); lobbyStream?.getVideoTracks().forEach(t => t.enabled = lobbyCamOn); });
+    el.lobbyMic.addEventListener('click', async () => { lobbyMicOn = !lobbyMicOn; setLobbyControlState(); await startLobbyPreview(); });
+    el.lobbyCam.addEventListener('click', async () => { lobbyCamOn = !lobbyCamOn; setLobbyControlState(); await startLobbyPreview(); });
     setLobbyControlState();
 
     /* ── Join / reconnect ── */
     async function join() {
-        if (connecting || leaving) return; connecting = true; failQuietly = false; el.join.disabled = true;
+        if (connecting || leaving) return; connecting = true; failQuietly = false; el.join.disabled = true; setMeetingState('connecting', 'Joiningâ€¦');
         if (room) { failQuietly = true; try { await room.disconnect(); } catch (_) { } failQuietly = false; room = null; }
-        tiles.forEach(t => t.remove()); tiles.clear(); spotlightKey = null; el.videoGrid.classList.remove('single');
+        tiles.forEach(t => t.remove()); tiles.clear(); spotlightKey = null; el.videoGrid.classList.remove('single', 'spotlight-mode');
         stopLobbyPreview(); setStatus('Requesting access token…');
         let data;
         try {
             const r = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}', credentials: 'same-origin' });
             data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.message || ('Token failed ' + r.status)); if (!data.url || !data.token) throw new Error('No valid token returned.');
-        } catch (e) { connecting = false; el.join.disabled = false; setStatus(e.message, true); return; }
+        } catch (e) { connecting = false; el.join.disabled = false; setMeetingState('error', 'Join failed'); el.join.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again'; setStatus(e.message, true); return; }
         setStatus('Connecting to classroom…');
         room = new Room({ adaptiveStream: true, dynacast: true });
         room.on(RoomEvent.Connected, () => {
-            connecting = false; failQuietly = false; startTimer();
+            connecting = false; failQuietly = false; startTimer(); setMeetingState('connected', 'Connected');
             setStatus('Connected as ' + (data.name || currentName) + '.');
             el.lobby.hidden = true; el.videoGrid.hidden = false; el.controls.hidden = false;
             [el.mic, el.camera, el.screen, el.hand, el.react].forEach(b => b.disabled = false);
@@ -279,12 +337,14 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             // Reconnect button that can only fail.
             if (reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.ROOM_CLOSED) {
                 stopTimer();
+                setMeetingState('ready', 'Ended');
                 setStatus('The instructor ended this class. Returning to the class page…');
                 window.setTimeout(() => { window.location.href = backUrl; }, 1500);
                 return;
             }
 
             connecting = false; if (failQuietly) { failQuietly = false; return; }
+            setMeetingState('error', 'Disconnected');
             stopTimer(); micEnabled = cameraEnabled = screenEnabled = handRaised = false;
             [el.mic, el.camera, el.screen, el.hand, el.react].forEach(b => b.disabled = true);
             el.chatInput.disabled = true; el.chatSend.disabled = true; el.hand.classList.remove('active'); el.hand.innerHTML = '<i class="fa-regular fa-hand"></i>';
@@ -293,7 +353,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         });
         try { await room.connect(data.url, data.token, { autoSubscribe: true }); el.join.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Join classroom'; el.join.disabled = false; }
         catch (e) {
-            connecting = false; el.join.disabled = false;
+            connecting = false; el.join.disabled = false; setMeetingState('error', 'Connection failed'); el.join.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again';
             const raw = e?.message || 'Unable to connect.';
             const detail = sanitizeConnectionError(raw);
             const statusSuffix = e?.status ? 'HTTP ' + e.status + ': ' + detail : detail;
@@ -330,8 +390,22 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     function showPanel(name) { activePanel = name; el.chatPanel.hidden = name !== 'chat'; el.peoplePanel.hidden = name !== 'people'; el.chatTab.classList.toggle('active', name === 'chat'); el.peopleTab.classList.toggle('active', name === 'people'); el.chat.classList.toggle('active', name === 'chat' && !el.side.hidden); el.people.classList.toggle('active', name === 'people' && !el.side.hidden); if (name === 'chat') { unread = 0; el.chatUnread.classList.remove('show'); el.chat.classList.remove('has-dot'); } }
     el.chatTab.addEventListener('click', () => showPanel('chat'));
     el.peopleTab.addEventListener('click', () => showPanel('people'));
-    el.chat.addEventListener('click', () => { el.side.hidden = !el.side.hidden; el.roomBody.classList.toggle('panel-hidden', el.side.hidden); if (!el.side.hidden) showPanel('chat'); });
-    el.people.addEventListener('click', () => { el.side.hidden = !el.side.hidden; el.roomBody.classList.toggle('panel-hidden', el.side.hidden); if (!el.side.hidden) showPanel('people'); });
+    el.chat.addEventListener('click', () => setSideVisible(el.side.hidden, 'chat'));
+    el.people.addEventListener('click', () => setSideVisible(el.side.hidden, 'people'));
+    el.sideClose?.addEventListener('click', () => setSideVisible(false));
+    el.layout?.addEventListener('click', () => {
+        compactLayout = !compactLayout;
+        try { localStorage.setItem('vc-layout', compactLayout ? 'compact' : 'comfortable'); } catch (_) { }
+        applyLayout();
+    });
+    el.info?.addEventListener('click', openInfoDialog);
+    el.closeInfo?.addEventListener('click', closeInfoDialog);
+    el.closeInfoAction?.addEventListener('click', closeInfoDialog);
+    el.infoDialog?.addEventListener('click', (event) => { if (event.target === el.infoDialog) closeInfoDialog(); });
+    el.copyMeetingLink?.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(window.location.href); toast('Meeting link copied.'); }
+        catch (_) { toast('Copy the address bar link instead.'); }
+    });
     el.spotlight.addEventListener('click', () => { if (spotlightKey) { toggleSpotlight(spotlightKey); return; } const first = tiles.keys().next().value; if (first) toggleSpotlight(first); });
 
     /* ── Settings (devices) ── */
@@ -396,7 +470,18 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     window.addEventListener('pagehide', () => { if (!leaving && room) { const b = new URLSearchParams({ _token: csrf }); navigator.sendBeacon(leaveUrl, b); } });
 
     /* ── Keyboard shortcuts ── */
-    document.addEventListener('keydown', (e) => { if (e.target.matches('input,textarea,select')) return; if (!room) return; const k = e.key.toLowerCase(); if (k === 'm') el.mic.click(); else if (k === 'v') el.camera.click(); else if (k === 'h') el.hand.click(); else if (k === 'c') el.chat.click(); else if (k === 'p') el.people.click(); });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && el.infoDialog && !el.infoDialog.hidden) { closeInfoDialog(); return; }
+        if (e.key === 'Escape' && !el.side.hidden) { setSideVisible(false); return; }
+        if (e.target.matches('input,textarea,select')) return;
+        if (!room) return;
+        const k = e.key.toLowerCase();
+        if (k === 'm') el.mic.click(); else if (k === 'v') el.camera.click(); else if (k === 'h') el.hand.click(); else if (k === 'c') el.chat.click(); else if (k === 'p') el.people.click(); else if (k === 'l') el.layout?.click(); else if (k === 'f') el.fullscreen.click();
+    });
 
-    showPanel('chat'); syncDeviceButtons();
+    try { compactLayout = localStorage.getItem('vc-layout') === 'compact'; } catch (_) { compactLayout = false; }
+    applyLayout();
+    showPanel('chat');
+    if (window.matchMedia?.('(max-width: 900px)')?.matches) setSideVisible(false);
+    syncDeviceButtons();
 })();
