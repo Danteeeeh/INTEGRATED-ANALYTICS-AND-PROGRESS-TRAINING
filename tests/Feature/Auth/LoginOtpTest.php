@@ -33,7 +33,7 @@ class LoginOtpTest extends TestCase
         $response->assertRedirect(route('login.verify'));
         $this->assertGuest();
         $this->assertDatabaseHas('login_verifications', ['user_id' => $user->id, 'consumed_at' => null]);
-        Mail::assertQueued(LoginOtpMail::class, fn (LoginOtpMail $mail) => $mail->hasTo($user->email));
+        Mail::assertSent(LoginOtpMail::class, fn (LoginOtpMail $mail) => $mail->hasTo($user->email));
     }
 
     public function test_gmail_admin_account_still_requires_otp_and_reaches_admin_dashboard(): void
@@ -44,7 +44,7 @@ class LoginOtpTest extends TestCase
             ->assertRedirect(route('login.verify'));
         $this->assertGuest();
 
-        $mail = Mail::queued(LoginOtpMail::class)->first();
+        $mail = Mail::sent(LoginOtpMail::class)->first();
         $this->post(route('login.verify'), ['code' => $mail->code])
             ->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin);
@@ -59,7 +59,7 @@ class LoginOtpTest extends TestCase
 
         $this->assertAuthenticatedAs($aaStaff);
         $this->assertDatabaseCount('login_verifications', 0);
-        Mail::assertNotQueued(LoginOtpMail::class);
+        Mail::assertNotSent(LoginOtpMail::class);
     }
 
     public function test_gmail_email_normalization_still_requires_otp(): void
@@ -79,7 +79,7 @@ class LoginOtpTest extends TestCase
         $user = $this->makeUser('student', ['email' => 'otp-success@example.com', 'password' => 'password123']);
 
         $this->post(route('login'), ['email' => $user->email, 'password' => 'password123']);
-        $mail = Mail::queued(LoginOtpMail::class)->first();
+        $mail = Mail::sent(LoginOtpMail::class)->first();
 
         $response = $this->post(route('login.verify'), ['code' => $mail->code]);
 
@@ -94,7 +94,7 @@ class LoginOtpTest extends TestCase
 
         $this->post(route('login'), ['email' => $user->email, 'password' => 'password123']);
         $verification = LoginVerification::firstOrFail();
-        $mail = Mail::queued(LoginOtpMail::class)->first();
+        $mail = Mail::sent(LoginOtpMail::class)->first();
         $verification->update(['expires_at' => now()->subMinute()]);
 
         $this->post(route('login.verify'), ['code' => $mail->code])

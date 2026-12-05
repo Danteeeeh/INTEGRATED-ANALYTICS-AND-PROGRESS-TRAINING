@@ -103,7 +103,12 @@ class LoginController extends Controller
             return redirect($this->dashboardRouteFor($user->role?->slug));
         }
 
-        $this->beginOtpChallenge($request, $user, $request->boolean('remember'));
+        if (! $this->beginOtpChallenge($request, $user, $request->boolean('remember'))) {
+            return back()
+                ->withInput($request->only('email', 'remember'))
+                ->withErrors(['email' => $this->otpDeliveryFailureMessage()]);
+        }
+
         return redirect()->route('login.verify');
     }
 

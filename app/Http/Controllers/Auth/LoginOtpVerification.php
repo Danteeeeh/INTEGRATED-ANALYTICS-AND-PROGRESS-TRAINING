@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 trait LoginOtpVerification
 {
     public function verifyOtp(Request $request): RedirectResponse
@@ -37,11 +38,13 @@ trait LoginOtpVerification
         $v = LoginVerification::where('user_id', $user->id)->whereNull('consumed_at')->latest('id')->first();
         $wait = (int) config('lms.login_otp.resend_cooldown_seconds', 60);
         if ($v?->last_sent_at && $v->last_sent_at->addSeconds($wait)->isFuture()) return back()->withErrors(['code' => 'Please wait before resending.']);
-        $this->beginOtpChallenge($request, $user, (bool) ($p['remember'] ?? false));
+        if (! $this->beginOtpChallenge($request, $user, (bool) ($p['remember'] ?? false))) {
+            return redirect()->route('login')->withErrors(['email' => $this->otpDeliveryFailureMessage()]);
+        }
         return back()->with('status', 'A new verification code has been sent.');
     }
 
-    protected function beginOtpChallenge(Request $request, User $user, bool $remember): void
+    protected function beginOtpChallenge(Request $request, User $user, bool $remember): bool
     {
         LoginVerification::where('user_id', $user->id)->whereNull('consumed_at')->update(['consumed_at' => now()]);
         $length = (int) config('lms.login_otp.code_length', 6);
@@ -52,7 +55,30 @@ trait LoginOtpVerification
         // NOTE: intentionally no session()->regenerate() here. The user is still a guest, and
         // regenerating mid-flow (e.g. on every resend) makes the CSRF token in an already
         // rendered verify page stale -> 419. The real regeneration happens after Auth::login().
-        Mail::to($user->email)->send(new LoginOtpMail($user, $code, $expires));
+        try {
+            // Login must know whether the code was actually handed to the
+            // mail transport. Queueing this particular message would let an
+            // SMTP failure happen after the user has already reached the OTP
+            // screen, with no useful feedback in the request.
+            Mail::to($user->email)->sendNow(new LoginOtpMail($user, $code, $expires));
+        } catch (TransportExceptionInterface $exception) {
+            // Do not leave a code active when the mail server rejected the
+            // delivery. The next login attempt should create a fresh code.
+            LoginVerification::where('user_id', $user->id)
+                ->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
+            $this->clearPendingOtp($request);
+            report($exception);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    protected function otpDeliveryFailureMessage(): string
+    {
+        return 'We could not send the verification code. Please try again later or contact the LMS administrator.';
     }
 
     protected function pendingUser(Request $request): ?array
