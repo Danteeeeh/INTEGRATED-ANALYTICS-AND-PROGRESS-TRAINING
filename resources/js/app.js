@@ -83,22 +83,31 @@ function initMobileMenu() {
     });
 }
 
-// Notification button functionality
+// Notification button and student virtual-class popup.
 function initNotifications() {
     const notificationButton = document.querySelector('button[aria-label="Notifications"]');
-    if (!notificationButton) return;
+    if (notificationButton) {
+        notificationButton.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                notificationButton.click();
+            }
+        });
+    }
 
-    notificationButton.addEventListener('click', () => {
-        toast('Notifications will be available in Phase 6', 'info');
-    });
+    const popup = document.getElementById('studentVirtualClassPopup');
+    if (!popup) return;
 
-    // Add keyboard support
-    notificationButton.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            notificationButton.click();
-        }
-    });
+    const hidePopup = () => {
+        popup.classList.remove('visible');
+        window.setTimeout(() => popup.remove(), 220);
+    };
+
+    // The popup is intentionally delayed a little so it does not compete with
+    // the page shell while the student is still watching the page load.
+    window.setTimeout(() => popup.classList.add('visible'), 350);
+    document.getElementById('studentVirtualClassPopupClose')?.addEventListener('click', hidePopup);
+    document.getElementById('studentVirtualClassPopupLater')?.addEventListener('click', hidePopup);
 }
 
 // Placeholder sidebar items functionality

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassModel;
 use App\Models\VirtualClass;
 use App\Services\LiveKitTokenService;
+use App\Services\NotificationService;
 use App\Services\VirtualClassPresence;
 use App\Services\VirtualClassRoomTimeline;
 use App\Services\VirtualClassSessionCloser;
@@ -114,7 +115,8 @@ class VirtualClassController extends Controller
         $validated['instructor_id'] = auth()->id();
         $validated['created_by'] = auth()->id();
 
-        VirtualClass::create($validated);
+        $virtualClass = VirtualClass::create($validated);
+        app(NotificationService::class)->sendVirtualClassScheduledNotification($virtualClass);
 
         return redirect()->route('instructor.classes.virtual_classes.index', $class)
             ->with('success', 'Virtual class created successfully.');
@@ -209,6 +211,7 @@ class VirtualClassController extends Controller
         abort_unless($virtualClass->canStart(), 403, 'This virtual class cannot be started in its current state.');
 
         $virtualClass->update(['status' => VirtualClass::STATUS_ONGOING]);
+        app(NotificationService::class)->sendVirtualClassStartedNotification($virtualClass->fresh());
 
         return redirect()->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
             ->with('success', 'Virtual class started successfully.');

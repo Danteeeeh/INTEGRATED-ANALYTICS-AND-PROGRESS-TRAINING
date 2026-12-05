@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 # Release script for HostForge deployment
 # This runs after the build is complete

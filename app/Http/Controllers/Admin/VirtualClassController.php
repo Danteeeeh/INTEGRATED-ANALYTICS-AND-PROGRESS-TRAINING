@@ -108,6 +108,7 @@ class VirtualClassController extends Controller
         $validated['created_by'] = $request->user()->id;
 
         $virtualClass = VirtualClass::create($validated);
+        app(NotificationService::class)->sendVirtualClassScheduledNotification($virtualClass);
 
         session()->flash('success', 'Virtual class created successfully.');
 

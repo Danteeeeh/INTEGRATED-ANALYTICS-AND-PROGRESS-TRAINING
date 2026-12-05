@@ -93,6 +93,26 @@ class AssignmentSubmissionRulesTest extends TestCase
         return route('student.courses.assignments.submit', [$this->course, $this->assignment]);
     }
 
+    public function test_student_assignment_page_shows_saved_instructions(): void
+    {
+        $this->actingAs($this->student)
+            ->get(route('student.courses.assignments.show', [$this->course, $this->assignment]))
+            ->assertOk()
+            ->assertSee('Instructions')
+            ->assertSee('Write a short reflection.')
+            ->assertSee('assignment-instructions-copy', false);
+    }
+
+    public function test_instructor_edit_form_preserves_saved_instructions(): void
+    {
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.courses.assignments.edit', [$this->course, $this->assignment]))
+            ->assertOk()
+            ->assertSee('Student instructions')
+            ->assertSee('Write a short reflection.')
+            ->assertSee('assignment-editor-page', false);
+    }
+
     public function test_on_time_submission_is_accepted(): void
     {
         $this->actingAs($this->student)

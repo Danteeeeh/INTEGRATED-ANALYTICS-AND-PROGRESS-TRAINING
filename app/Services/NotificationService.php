@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Mail\NotificationEmail;
+use App\Models\Enrollment;
 use App\Models\Notification;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Models\VirtualClass;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -182,6 +185,109 @@ class NotificationService
                 'meeting_link' => $meetingLink,
             ],
         ]);
+    }
+
+    /**
+     * Create an in-app notification for every active student in a virtual
+     * class. This is intentionally separate from the email method below: a
+     * scheduled class should immediately appear in the student's bell/popup
+     * without forcing an email or depending on mail configuration.
+     */
+    public function sendVirtualClassScheduledNotification(VirtualClass $virtualClass): int
+    {
+        return $this->notifyVirtualClassStudents(
+            $virtualClass,
+            'Virtual class scheduled',
+            "Virtual class '{$virtualClass->title}' is scheduled for ".self::meetingTime($virtualClass).'.',
+            'scheduled'
+        );
+    }
+
+    /**
+     * Tell enrolled students when the instructor starts the room, so a
+     * student already browsing the LMS sees an actionable live-class alert.
+     */
+    public function sendVirtualClassStartedNotification(VirtualClass $virtualClass): int
+    {
+        return $this->notifyVirtualClassStudents(
+            $virtualClass,
+            'Virtual class is live',
+            "Virtual class '{$virtualClass->title}' is live now. Join from your class page.",
+            'started'
+        );
+    }
+
+    protected function notifyVirtualClassStudents(
+        VirtualClass $virtualClass,
+        string $title,
+        string $message,
+        string $event
+    ): int {
+        $studentIds = Enrollment::query()
+            ->where('status', Enrollment::STATUS_ACTIVE)
+            ->when(
+                $virtualClass->class_id,
+                fn ($query) => $query->where('class_id', $virtualClass->class_id),
+                fn ($query) => $query->whereHas('class', fn ($class) => $class->where('course_id', $virtualClass->course_id))
+            )
+            ->pluck('student_id')
+            ->unique()
+            ->values();
+
+        if ($studentIds->isEmpty()) {
+            return 0;
+        }
+
+        $link = $virtualClass->class_id
+            ? route('student.classes.virtual_classes.show', [$virtualClass->class_id, $virtualClass->getKey()])
+            : route('student.virtual-classes.index');
+        $created = 0;
+
+        DB::transaction(function () use ($studentIds, $virtualClass, $title, $message, $event, $link, &$created): void {
+            foreach ($studentIds as $studentId) {
+                $alreadySent = Notification::query()
+                    ->where('user_id', $studentId)
+                    ->where('type', 'virtual_class')
+                    ->where('title', $title)
+                    ->where('notifiable_type', VirtualClass::class)
+                    ->where('notifiable_id', $virtualClass->getKey())
+                    ->exists();
+
+                if ($alreadySent) {
+                    continue;
+                }
+
+                Notification::create([
+                    'user_id' => $studentId,
+                    'type' => 'virtual_class',
+                    'title' => $title,
+                    'body' => $message,
+                    'notifiable_type' => VirtualClass::class,
+                    'notifiable_id' => $virtualClass->getKey(),
+                    'data' => [
+                        'event' => $event,
+                        'class_id' => $virtualClass->class_id,
+                        'virtual_class_id' => $virtualClass->getKey(),
+                        'class_title' => $virtualClass->title,
+                    ],
+                    'read_at' => null,
+                    'link_url' => $link,
+                    'channel' => 'in_app',
+                    'status' => 'sent',
+                    'is_read' => false,
+                ]);
+
+                $created++;
+            }
+        });
+
+        return $created;
+    }
+
+    protected static function meetingTime(VirtualClass $virtualClass): string
+    {
+        return Carbon::parse($virtualClass->meeting_date->format('Y-m-d').' '.$virtualClass->start_time)
+            ->format('M j, Y g:i A');
     }
 
     public function sendVirtualClassNotificationWithEmail(array $userIds, string $title, string $meetingDateTime, ?string $meetingLink = null, ?string $description = null): void

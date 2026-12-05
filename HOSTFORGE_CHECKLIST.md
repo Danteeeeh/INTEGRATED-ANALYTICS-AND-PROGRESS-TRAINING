@@ -6,6 +6,10 @@ Tick these in order. Full explanations live in `HOSTFORGE_DEPLOYMENT_READY.md`.
 
 ## 0. Before you deploy
 
+- [ ] HostForge source branch matches the code being deployed: use
+      `integrate-livekit` for the current deployment fixes, or merge that
+      branch into `main` before selecting `main`. Verify the target commit SHA
+      in the HostForge deployment screen.
 - [ ] PHP **8.2+**, Node **18+** (Vite 5; Node 20 LTS recommended), Composer 2 available in the build environment
 - [ ] `APP_KEY` generated once and stored as a HostForge secret:
       `php artisan key:generate --show`
@@ -75,7 +79,7 @@ composer install --no-dev --optimize-autoloader && npm ci && npm run build
 ### Release command
 
 ```bash
-bash release.sh
+sh release.sh
 ```
 
 - [ ] Runs: `key:generate` (if needed) → `package:discover` → `storage:link` →
@@ -85,10 +89,10 @@ bash release.sh
 ### Start command
 
 ```bash
-bash start.sh
+sh start.sh
 ```
 
-- [ ] Or leave empty so the `Procfile` (`web: bash start.sh`) is used
+- [ ] Or leave empty so the `Procfile` (`web: sh start.sh`) is used
 - [ ] `PORT` is injected by the platform; the script falls back to `8080`
 
 ### Health check
@@ -112,7 +116,7 @@ bash start.sh
 - [ ] `LMS_STORAGE_PATH` set to that exact absolute path
 - [ ] Existing `storage/app` files copied once into the volume:
       `cp -a storage/app/. "$LMS_STORAGE_PATH"/`
-- [ ] Release command is `bash release.sh` (it creates `public`, `backups`, recreates `public/storage --force`, and runs the preflight)
+- [ ] Release command is `sh release.sh` (it creates `public`, `backups`, recreates `public/storage --force`, and runs the preflight)
 - [ ] `php artisan lms:storage-health` → uploads, public uploads and backups writable; no "inside the release directory" warning
 - [ ] `php artisan lms:storage-health --write-marker` run, then a redeploy, then `--verify-marker` passes
 - [ ] `php artisan lms:backup-restore-test` passes

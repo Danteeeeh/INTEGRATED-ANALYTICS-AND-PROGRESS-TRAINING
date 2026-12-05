@@ -177,13 +177,14 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 function openNotification(e, id) {
     e.preventDefault();
+    const targetUrl = e.currentTarget?.getAttribute('href') || '#';
     fetch('/notifications/' + id + '/read', {
         method: 'POST',
         headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' }
     }).then(function (res) {
-        if (res.ok) window.location.href = e.currentTarget.getAttribute('href') || '#';
+        if (res.ok) window.location.href = targetUrl;
     }).catch(function () {
-        window.location.href = e.currentTarget.getAttribute('href') || '#';
+        window.location.href = targetUrl;
     });
 }
 function markAllNotificationsRead(e) {
