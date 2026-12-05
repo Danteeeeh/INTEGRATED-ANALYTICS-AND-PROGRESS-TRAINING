@@ -8,6 +8,16 @@
     // existing submission can be replaced only when resubmission is on.
     $canSubmit = ! $isOverdue
         && (! $mySubmission || $assignment->allow_resubmission || in_array($mySubmission->status, ['draft', 'returned'], true));
+    $submissionTypeLabels = [
+        'text' => 'Text response',
+        'file' => 'File upload',
+        'multiple_files' => 'Multiple files',
+    ];
+    $studentInstructions = trim((string) ($assignment->instructions ?? ''));
+    if ($studentInstructions === '') {
+        // Older assignment records may have their prompt in description.
+        $studentInstructions = trim((string) ($assignment->description ?? ''));
+    }
 @endphp
 <div class="learning-shell">
     <x-user-page-header
@@ -47,39 +57,90 @@
         </div>
     @endif
 
-    <div class="user-panel">
-        <div class="user-panel-head"><h3><i class="fa-solid fa-info-circle"></i> Assignment</h3></div>
-        <div class="user-panel-body">
-            <div class="form-grid">
-                <div class="form-field">
-                    <label>Points</label>
-                    <div>{{ $assignment->points }}</div>
+    <div class="assignment-content-grid">
+        <section class="user-panel assignment-panel assignment-instructions-panel">
+            <div class="user-panel-head assignment-panel-head">
+                <div>
+                    <span class="assignment-panel-kicker">Read before you begin</span>
+                    <h3><i class="fa-solid fa-list-check"></i> Instructions</h3>
                 </div>
-                <div class="form-field">
-                    <label>Due Date</label>
-                    <div>{{ $assignment->due_date?->format('M j, Y g:i A') ?? 'No due date' }}</div>
-                </div>
+                <span class="assignment-panel-chip"><i class="fa-solid fa-book-open"></i> Student guide</span>
+            </div>
+            <div class="user-panel-body assignment-instructions-body">
+                @if($studentInstructions !== '')
+                    <div class="assignment-instructions-copy">{{ $studentInstructions }}</div>
+                @else
+                    <div class="assignment-instructions-empty">
+                        <i class="fa-regular fa-note-sticky"></i>
+                        <div>
+                            <strong>No additional instructions</strong>
+                            <span>Check the assignment title, description, and attached files for the requirements.</span>
+                        </div>
+                    </div>
+                @endif
+
                 @if($assignment->description)
-                    <div class="form-field full">
-                        <label>Description</label>
-                        <div style="white-space:pre-line">{{ $assignment->description }}</div>
+                    <div class="assignment-description">
+                        <span class="assignment-content-label"><i class="fa-solid fa-circle-info"></i> Overview</span>
+                        <div class="assignment-description-copy">{{ $assignment->description }}</div>
+                    </div>
+                @endif
+
+                @if($assignment->attachments && $assignment->attachments->count() > 0)
+                    <div class="assignment-attachments">
+                        <span class="assignment-content-label"><i class="fa-solid fa-paperclip"></i> Attachments</span>
+                        <div class="assignment-attachment-list">
+                            @foreach($assignment->attachments as $file)
+                                <a href="{{ $file->url ?? '#' }}" target="_blank" rel="noopener" class="assignment-attachment">
+                                    <i class="fa-solid fa-file-lines"></i>
+                                    <span>{{ $file->original_name ?? $file->name ?? 'File' }}</span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square assignment-attachment-arrow"></i>
+                                </a>
+                            @endforeach
+                        </div>
                     </div>
                 @endif
             </div>
+        </section>
 
-            @if($assignment->attachments && $assignment->attachments->count() > 0)
-                <div class="form-section">
-                    <div class="modal-section-title"><i class="fa-solid fa-paperclip"></i> Attachments</div>
-                    <div class="user-actions" style="justify-content:flex-start">
-                        @foreach($assignment->attachments as $file)
-                            <a href="{{ $file->url ?? '#' }}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
-                                <i class="fa-solid fa-file"></i> {{ $file->original_name ?? $file->name ?? 'File' }}
-                            </a>
-                        @endforeach
+        <aside class="assignment-side-column">
+            <section class="user-panel assignment-panel">
+                <div class="user-panel-head">
+                    <h3><i class="fa-solid fa-circle-info"></i> Assignment info</h3>
+                </div>
+                <div class="user-panel-body assignment-info-body">
+                    <div class="assignment-facts">
+                        <div class="assignment-fact">
+                            <span><i class="fa-solid fa-star"></i> Points</span>
+                            <strong>{{ $assignment->points ?? 0 }}</strong>
+                        </div>
+                        <div class="assignment-fact">
+                            <span><i class="fa-solid fa-upload"></i> Submission</span>
+                            <strong>{{ $submissionTypeLabels[$assignment->submission_type] ?? ucfirst($assignment->submission_type ?? 'Text') }}</strong>
+                        </div>
+                        <div class="assignment-fact">
+                            <span><i class="fa-solid fa-calendar-day"></i> Due date</span>
+                            <strong>{{ $effectiveDeadline?->format('M j, Y') ?? 'No due date' }}</strong>
+                            @if($effectiveDeadline)
+                                <small>{{ $effectiveDeadline->format('g:i A') }}</small>
+                            @endif
+                        </div>
+                        <div class="assignment-fact">
+                            <span><i class="fa-solid fa-repeat"></i> Resubmission</span>
+                            <strong>{{ $assignment->allow_resubmission ? 'Allowed' : 'Not allowed' }}</strong>
+                        </div>
                     </div>
                 </div>
-            @endif
-        </div>
+            </section>
+
+            <section class="assignment-tip-card">
+                <div class="assignment-tip-icon"><i class="fa-solid fa-lightbulb"></i></div>
+                <div>
+                    <strong>Before you submit</strong>
+                    <p>Review every instruction and make sure your file or answer is ready.</p>
+                </div>
+            </section>
+        </aside>
     </div>
 
     <div class="user-panel">

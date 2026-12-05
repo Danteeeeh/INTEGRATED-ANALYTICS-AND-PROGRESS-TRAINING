@@ -21,6 +21,7 @@
                     $sub = $assignment->submissions->first();
                     $isCompleted = $sub && in_array($sub->status, ['submitted', 'graded']);
                     $status = $sub ? $sub->status : ($assignment->due_date && $assignment->due_date->isPast() ? 'overdue' : 'open');
+                    $preview = $assignment->description ?: $assignment->instructions;
                 @endphp
                 <div class="learning-card" style="{{ $isCompleted ? 'opacity: 0.7;' : '' }}">
                     <div>
@@ -38,7 +39,7 @@
                             @endif
                         </div>
                         <h3>{{ $assignment->title }}</h3>
-                        <p>{{ Str::limit($assignment->description ?? '', 90) }}</p>
+                        <p>{{ $preview ? Str::limit($preview, 90) : 'Open this assignment to view the instructions.' }}</p>
                     </div>
                     <div>
                         <div class="user-actions" style="justify-content:space-between">
