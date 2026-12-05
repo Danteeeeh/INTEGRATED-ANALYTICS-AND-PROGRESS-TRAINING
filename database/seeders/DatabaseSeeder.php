@@ -22,6 +22,8 @@ class DatabaseSeeder extends Seeder
             // FiftyTopUpTwoSeeder::class,
             NotificationSeeder::class,
             AaSyncLogSeeder::class,
+            AiRuleSeeder::class,
+            ExamIntegrityRuleSeeder::class,
         ]);
     }
 }

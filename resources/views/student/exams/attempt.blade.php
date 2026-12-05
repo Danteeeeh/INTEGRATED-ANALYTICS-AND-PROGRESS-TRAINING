@@ -210,6 +210,31 @@
             </div>
         </div>
 
+    {{-- Transparency (Section 7): the student is told what monitoring is on
+         before they answer anything. There is no hidden monitoring. --}}
+    <div class="form-card" style="margin-bottom: 28px; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 5px solid #3b82f6; border-radius: 16px; padding: 20px 24px;">
+        <h3 style="margin: 0 0 8px; color: #1e3a8a; font-size: 1rem; font-weight: 800;">
+            <i class="fa-solid fa-circle-info" style="margin-right: 8px;"></i> Exam activity monitoring is on
+        </h3>
+        <p style="margin: 0 0 8px; color: #1e40af; font-size: 0.88rem; line-height: 1.6;">
+            To support academic integrity, this exam records the following activity with a server timestamp. Your instructor and the school can review it.
+        </p>
+        <ul style="margin: 0 0 8px; padding-left: 20px; color: #1e40af; font-size: 0.86rem; line-height: 1.7;">
+            <li>When this attempt starts, is submitted, or is auto-submitted.</li>
+            <li>How many attempts you have made for this exam.</li>
+            @if($exam->detect_tab_switch)
+                <li>Tab switches, window focus loss or regain, and leaving this exam page (that it happened, and when).</li>
+            @endif
+            @if($exam->detect_copy_paste)
+                <li>Copy, cut and paste events inside the exam — only that the event happened, never the text.</li>
+            @endif
+        </ul>
+        <p style="margin: 0; color: #1e40af; font-size: 0.84rem; line-height: 1.6;">
+            <strong>Not recorded:</strong> clipboard contents, passwords, private messages, unrelated browsing history, or the content of this page.
+            A flag is a review signal, <strong>not proof that you cheated</strong>; a person reviews the context before any decision.
+        </p>
+    </div>
+
     @if($exam->requires_proctoring || $exam->proctoring_method || $exam->proctoring_instructions || $exam->detect_tab_switch || $exam->detect_copy_paste)
         <div class="form-card" style="margin-bottom: 28px; background: #fff7ed; border: 1px solid #fed7aa; border-left: 5px solid #f97316; border-radius: 16px; padding: 22px 24px;">
             <h3 style="margin: 0 0 10px; color: #9a3412; font-size: 1.05rem; font-weight: 800;">
@@ -837,8 +862,21 @@
                     reportProctoringEvent('tab_switch');
                 }
             });
+            // Focus loss/regain are their own events so the risk rules can
+            // distinguish a tab switch from an alt-tab or an OS notification.
             window.addEventListener('blur', function () {
-                reportProctoringEvent('tab_switch');
+                reportProctoringEvent('focus_lost');
+            });
+            window.addEventListener('focus', function () {
+                reportProctoringEvent('focus_regained');
+            });
+
+            // Only a real navigation away (refresh/close/back) is reported; the
+            // submit path deliberately skips it.
+            window.addEventListener('beforeunload', function () {
+                if (! examSubmitting && ! confirmDialogOpen) {
+                    reportProctoringEvent('page_navigation');
+                }
             });
         @endif
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiUsageLog;
 use App\Models\Assignment;
 use App\Models\CourseProgress;
 use App\Models\Enrollment;
@@ -11,37 +12,91 @@ use Illuminate\Support\Collection;
 
 class AIAssistantService
 {
-    public function __construct(private StudentPerformanceAssessmentService $performanceAssessment) {}
+    public function __construct(
+        private StudentPerformanceAssessmentService $performanceAssessment,
+        private StudentAiTrainerService $trainer,
+        private AiMonitoringService $monitoring,
+    ) {}
 
     /**
-     * Answer a student's message from real LMS data, with a learning-support disclaimer.
+     * Answer a student's message from custom notes, the deterministic rule
+     * engine, or real LMS data, and log the interaction for AI monitoring.
      */
     public function respond(User $student, string $message): string
     {
         $text = mb_strtolower(trim($message));
+        $model = $this->trainer->getOrCreateModel($student);
+        $prefs = $model->study_preferences ?? [];
+        $lang = $prefs['language'] ?? 'auto';
+
+        // 1. Check the student's custom notes first (keyword rules, not ML).
+        $knowledgeMatch = $this->trainer->searchKnowledge($student, $message);
+        if ($knowledgeMatch !== null) {
+            $entry = $knowledgeMatch['entry'];
+            $confidencePct = round($knowledgeMatch['score'] * 100);
+            $header = $lang === 'taglish'
+                ? "Base sa tinuro mong notes tungkol sa \"{$entry->topic}\" ({$confidencePct}% match):"
+                : "From your study notes on \"{$entry->topic}\" ({$confidencePct}% match):";
+
+            $reply = $header."\n\n".$entry->answer;
+
+            if (! empty($prefs['custom_goal'])) {
+                $reply .= "\n\nStudy goal reminder: ".$prefs['custom_goal'];
+            }
+
+            $this->monitoring->log(
+                $student,
+                AiUsageLog::FEATURE_AI_TUTOR,
+                'chat_knowledge_rule_match',
+                $message,
+                $reply,
+                [
+                    'knowledge_id' => $entry->id,
+                    'topic' => $entry->topic,
+                    'match_score' => $knowledgeMatch['score'],
+                ]
+            );
+
+            return $reply;
+        }
 
         $classIds = $student->enrollments()
             ->where('status', 'active')
             ->pluck('class_id');
 
         if ($classIds->isEmpty()) {
-            return 'You are not enrolled in any active class yet. Enrollment is handled by the school through Academic Affairs — once your subjects are synced, I can help you plan your studies.';
+            $reply = 'You are not enrolled in any active class yet. Enrollment is handled by the school through Academic Affairs — once your subjects are synced, I can help you plan your studies. You can still teach me custom study notes in Train Your AI.';
+            $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat', $message, $reply);
+
+            return $reply;
         }
 
         if ($this->containsAny($text, ['deadline', 'due', 'due date', 'upcoming', 'takdang', 'aralin', 'naka-isked', 'schedule'])) {
-            return $this->deadlines($student, $classIds);
+            $reply = $this->deadlines($student, $classIds);
+            $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat_deadlines', $message, $reply);
+
+            return $reply;
         }
 
-        if ($this->containsAny($text, ['progress', 'status', 'percent', 'completion', 'paano na', 'kamusta', 'advance', 'bagsak', 'grade'])) {
-            return $this->progress($student, $classIds);
+        if ($this->containsAny($text, ['progress', 'status', 'percent', 'completion', 'paano na', 'kamusta', 'advance', 'bagsak', 'grade', 'predict', 'readiness', 'handa'])) {
+            $reply = $this->progress($student, $classIds, $model);
+            $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat_progress', $message, $reply);
+
+            return $reply;
         }
 
         if ($this->containsAny($text, ['ano uunahin', 'uunahin', 'prioritize', 'priority', 'ano una', 'what first', 'where to start', 'anu-una'])) {
-            return $this->prioritize($student, $classIds);
+            $reply = $this->prioritize($student, $classIds);
+            $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat_prioritize', $message, $reply);
+
+            return $reply;
         }
 
         if ($this->containsAny($text, ['paano bumawi', 'bumawi', 'recover', 'catch up', 'behind', 'habol', 'back on track', 'bawi'])) {
-            return $this->recover($student, $classIds);
+            $reply = $this->recover($student, $classIds);
+            $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat_recover', $message, $reply);
+
+            return $reply;
         }
 
         // Fallback: point the student at what's actionable right now.
@@ -54,9 +109,14 @@ class AIAssistantService
         $assessment = $this->assessment($student->id, $classIds);
 
         $parts = [
-            'I can help you with your deadlines, progress, priorities, and how to catch up.',
+            'I can help you with your deadlines, progress, priorities, how to catch up, and any custom study notes you teach me in Train Your AI.',
             'Your current status: '.($assessment['summary'] ?? 'needs more activity to assess.'),
         ];
+
+        $prediction = $this->trainer->predict($student, null, $model);
+        if ($prediction['status'] !== 'insufficient_data') {
+            $parts[] = 'Your rule-based readiness is '.$prediction['readiness_percent'].'% ('.$prediction['label'].').';
+        }
 
         if ($next) {
             $parts[] = 'Your next upcoming assignment is "'.$next->title.'" due '.$next->due_date?->format('M d, Y').'.';
@@ -64,9 +124,12 @@ class AIAssistantService
             $parts[] = 'There are no upcoming assignment deadlines right now — a great time to work through your lessons.';
         }
 
-        $parts[] = 'Try asking me: "What\'s due this week?", "How am I doing?", "What should I work on first?", or "How do I catch up?"';
+        $parts[] = 'Try asking me: "What\'s due this week?", "How am I doing?", "What should I work on first?", or ask about any note you added in Train Your AI.';
 
-        return implode(' ', $parts);
+        $reply = implode(' ', $parts);
+        $this->monitoring->log($student, AiUsageLog::FEATURE_AI_TUTOR, 'chat_fallback', $message, $reply);
+
+        return $reply;
     }
 
     protected function deadlines(User $student, Collection $classIds): string
@@ -91,10 +154,29 @@ class AIAssistantService
         return 'Here are your upcoming assignment deadlines:'."\n".$lines->implode("\n");
     }
 
-    protected function progress(User $student, Collection $classIds): string
+    protected function progress(User $student, Collection $classIds, $model = null): string
     {
         $assessment = $this->assessment($student->id, $classIds);
         $lines = ['Your learning status: '.($assessment['summary'] ?? 'Not enough activity yet.')];
+
+        $prediction = $this->trainer->predict($student, null, $model);
+        if ($prediction['status'] !== 'insufficient_data') {
+            $agreement = $prediction['accuracy'] === null
+                ? 'no check-ins yet'
+                : 'check-in agreement '.$prediction['accuracy'].'%';
+
+            $lines[] = sprintf(
+                '• Rule-based readiness: %s%% (%s, %s)',
+                $prediction['readiness_percent'],
+                $prediction['label'],
+                $agreement
+            );
+
+            if (! empty($prediction['top_gap'])) {
+                $lines[] = '• Biggest opportunity: '.$prediction['top_gap']['label']
+                    .' ('.$prediction['top_gap']['rule'].')';
+            }
+        }
 
         foreach ($assessment['signals'] ?? [] as $signal) {
             if (isset($signal['label']) && isset($signal['value'])) {

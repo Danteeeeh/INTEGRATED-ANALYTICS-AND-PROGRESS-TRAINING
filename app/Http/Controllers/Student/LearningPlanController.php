@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiUsageLog;
 use App\Models\LearningPlan;
 use App\Models\LearningPlanItem;
+use App\Services\AiMonitoringService;
 use App\Services\LearningPlanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +15,10 @@ use Illuminate\View\View;
 
 class LearningPlanController extends Controller
 {
-    public function __construct(private LearningPlanService $learningPlanService) {}
+    public function __construct(
+        private LearningPlanService $learningPlanService,
+        private AiMonitoringService $monitoring,
+    ) {}
 
     public function index(): View
     {
@@ -43,6 +48,15 @@ class LearningPlanController extends Controller
     public function generate(Request $request): RedirectResponse
     {
         $plan = $this->learningPlanService->generateForStudent($request->user());
+
+        $this->monitoring->log(
+            $request->user(),
+            AiUsageLog::FEATURE_AI_LEARNING_PLAN,
+            'generate_plan',
+            'Generated personalized learning plan',
+            $plan->title.' ('.$plan->items()->count().' items)',
+            ['learning_plan_id' => $plan->id]
+        );
 
         return redirect()
             ->route('student.learning-plans.show', $plan)

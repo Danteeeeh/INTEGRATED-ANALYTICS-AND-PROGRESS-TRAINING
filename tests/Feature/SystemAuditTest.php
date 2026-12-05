@@ -147,6 +147,23 @@ class SystemAuditTest extends TestCase
             'code' => 'AUD-C1-S1',
         ]);
 
+        // The grade-sheet page deliberately redirects to scheme setup when no
+        // active WW/PT/QA scheme exists. Seed one so the sweep audits the sheet
+        // itself instead of treating the expected redirect as a failure.
+        \App\Models\GradingScheme::create([
+            'class_id' => $class->id,
+            'academic_period_id' => $period->id,
+            'version' => 1,
+            'ww_weight' => 30,
+            'pt_weight' => 50,
+            'qa_weight' => 20,
+            'missing_score_policy' => 'incomplete',
+            'decimal_places' => 2,
+            'status' => 'active',
+            'effective_at' => now(),
+            'created_by' => $instructor->id,
+        ]);
+
         $enrollment = Enrollment::create([
             'student_id' => $student->id,
             'class_id' => $class->id,
@@ -443,7 +460,17 @@ class SystemAuditTest extends TestCase
 
             'gradeItem' => $this->lazy('gradeItem', fn () => GradeItem::firstOrCreate(
                 ['class_id' => $ids['class']->id, 'title' => 'Audit Item'],
-                ['item_type' => 'assignment', 'max_points' => 100, 'factor' => 1, 'position' => 0]
+                [
+                    'item_type' => 'assignment',
+                    'max_points' => 100,
+                    'factor' => 1,
+                    'position' => 0,
+                    // The home-based evaluation page intentionally 404s for a
+                    // normal grade item. This fixture keeps the generic GET
+                    // sweep pointed at the page it is meant to audit.
+                    'is_home_based' => true,
+                    'delivery_mode' => 'home_based',
+                ]
             )->id),
 
             // Both the instructor edit page and the student show page require

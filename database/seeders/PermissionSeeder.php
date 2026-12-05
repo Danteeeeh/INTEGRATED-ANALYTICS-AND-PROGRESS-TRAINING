@@ -49,6 +49,10 @@ class PermissionSeeder extends Seeder
             'grade_items' => ['view', 'create', 'update', 'delete'],
             'grades' => ['view', 'create', 'update', 'delete', 'override', 'release', 'history', 'export'],
             'grade_history' => ['view'],
+            'grading_scales' => ['view', 'create', 'update', 'delete'],
+            'grading_schemes' => ['view', 'create', 'update'],
+            'grade_sheets' => ['view', 'compute', 'submit', 'review', 'approve', 'return', 'publish', 'lock', 'adjust'],
+            'home_assessments' => ['view', 'create', 'submit', 'evaluate'],
             'feedback' => ['view', 'create', 'update', 'delete'],
             'progress' => ['view', 'update'],
             'course_completion' => ['view', 'update', 'requirements'],
@@ -61,6 +65,7 @@ class PermissionSeeder extends Seeder
             'notifications' => ['view', 'update', 'preferences'],
             'search' => ['view'],
             'reports' => ['view', 'export'],
+            'learning_modality' => ['view', 'export'],
             'analytics' => ['view', 'export'],
             'activity_logs' => ['view', 'export'],
             'audit_logs' => ['view', 'export'],
@@ -91,6 +96,7 @@ class PermissionSeeder extends Seeder
         $admin = Role::where('slug', Role::ADMIN)->first();
         $instructor = Role::where('slug', Role::INSTRUCTOR)->first();
         $student = Role::where('slug', Role::STUDENT)->first();
+        $aaStaff = Role::where('slug', Role::AA_STAFF)->first();
 
         // Admin: full institutional control (all permissions)
         $admin->permissions()->sync(array_values($ids));
@@ -123,6 +129,10 @@ class PermissionSeeder extends Seeder
             'grade_items.view', 'grade_items.create', 'grade_items.update',
             'grades.view', 'grades.create', 'grades.update', 'grades.release', 'grades.history',
             'grade_history.view',
+            'grading_scales.view',
+            'grading_schemes.view', 'grading_schemes.create', 'grading_schemes.update',
+            'grade_sheets.view', 'grade_sheets.compute', 'grade_sheets.submit',
+            'home_assessments.view', 'home_assessments.create', 'home_assessments.evaluate',
             'feedback.view', 'feedback.create', 'feedback.update',
             'progress.view', 'progress.update',
             'course_completion.view', 'course_completion.update',
@@ -133,6 +143,7 @@ class PermissionSeeder extends Seeder
             'notifications.view', 'notifications.update', 'notifications.preferences',
             'search.view',
             'reports.view', 'reports.export',
+            'learning_modality.view', 'learning_modality.export',
             'analytics.view', 'analytics.export',
             'documents.view',
         ];
@@ -170,8 +181,21 @@ class PermissionSeeder extends Seeder
             'search.view',
             'documents.view', 'documents.download',
             'enrollments.view',
+            'learning_modality.view',
+            'home_assessments.view', 'home_assessments.submit',
         ];
         $student->permissions()->sync($this->resolveIds($ids, $studentAllowed));
+
+        if ($aaStaff) {
+            $aaAllowed = [
+                'grading_scales.view',
+                'grading_schemes.view',
+                'grade_sheets.view', 'grade_sheets.review', 'grade_sheets.approve',
+                'grade_sheets.return', 'grade_sheets.publish', 'grade_sheets.lock',
+                'grade_sheets.adjust', 'home_assessments.view',
+            ];
+            $aaStaff->permissions()->sync($this->resolveIds($ids, $aaAllowed));
+        }
 
     }
 

@@ -36,6 +36,18 @@
                 </div>
 
                 <div class="form-field">
+                    <label>Academic Year</label>
+                    <input type="text" name="academic_year" maxlength="20" placeholder="e.g. 2025-2026" value="{{ old('academic_year', $academicPeriod->academic_year) }}">
+                    <span class="field-error">{{ $errors->first('academic_year') }}</span>
+                </div>
+
+                <div class="form-field">
+                    <label>Semester</label>
+                    <input type="text" name="semester" maxlength="40" placeholder="e.g. 1st Semester" value="{{ old('semester', $academicPeriod->semester) }}">
+                    <span class="field-error">{{ $errors->first('semester') }}</span>
+                </div>
+
+                <div class="form-field">
                     <label>Start Date <span class="req">*</span></label>
                     <input type="date" name="start_date" required value="{{ old('start_date', $academicPeriod->start_date->format('Y-m-d')) }}">
                     <span class="field-error"></span>

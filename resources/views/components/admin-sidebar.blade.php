@@ -84,10 +84,46 @@
                         <span>Grade Submissions</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'grading_schemes' ? 'active' : '' }}">
+                    <a href="{{ route('admin.grading-schemes.index') }}" class="nav-link" @if($activeNav === 'grading_schemes') aria-current="page" @endif>
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>Grading Schemes</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'grading_scales' ? 'active' : '' }}">
+                    <a href="{{ route('admin.grading-scales.index') }}" class="nav-link" @if($activeNav === 'grading_scales') aria-current="page" @endif>
+                        <i class="fa-solid fa-scale-balanced"></i>
+                        <span>Grading Scales</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'modality' ? 'active' : '' }}">
+                    <a href="{{ route('admin.modality.index') }}" class="nav-link" @if($activeNav === 'modality') aria-current="page" @endif>
+                        <i class="fa-solid fa-people-arrows"></i>
+                        <span>Learning Modality</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'audit_logs' ? 'active' : '' }}">
                     <a href="{{ route('admin.audit_logs.index') }}" class="nav-link" @if($activeNav === 'audit_logs') aria-current="page" @endif>
                         <i class="fa-solid fa-clock-rotate-left"></i>
                         <span>Audit Logs</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'ai_monitoring' ? 'active' : '' }}">
+                    <a href="{{ route('admin.ai-monitoring.index') }}" class="nav-link" @if($activeNav === 'ai_monitoring') aria-current="page" @endif>
+                        <i class="fa-solid fa-microchip"></i>
+                        <span>AI Monitoring</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'exam_integrity' ? 'active' : '' }}">
+                    <a href="{{ route('admin.exam-integrity.index') }}" class="nav-link" @if($activeNav === 'exam_integrity') aria-current="page" @endif>
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Exam Integrity</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'ai_rules' ? 'active' : '' }}">
+                    <a href="{{ route('admin.ai-rules.index') }}" class="nav-link" @if($activeNav === 'ai_rules') aria-current="page" @endif>
+                        <i class="fa-solid fa-diagram-project"></i>
+                        <span>Train Your AI</span>
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'backup' ? 'active' : '' }}">

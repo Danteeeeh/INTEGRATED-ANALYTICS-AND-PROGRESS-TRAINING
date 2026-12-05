@@ -391,14 +391,19 @@ private function assertHasQuestions(Exam $exam): bool
             return response()->noContent();
         }
 
+        // Only the allowlisted event names are accepted. The payload carries no
+        // clipboard text, page content or browsing history.
         $validated = $request->validate([
-            'event' => ['required', 'string', 'in:tab_switch,copy_paste'],
+            'event' => ['required', 'string', 'in:tab_switch,copy_paste,focus_lost,focus_regained,page_navigation'],
         ]);
 
         $event = $validated['event'];
-        $enabled = $event === 'tab_switch'
-            ? (bool) $exam->detect_tab_switch
-            : (bool) $exam->detect_copy_paste;
+
+        // Focus and navigation events belong to the tab-switch detector; the
+        // clipboard detector only ever records clipboard events.
+        $enabled = $event === 'copy_paste'
+            ? (bool) $exam->detect_copy_paste
+            : (bool) $exam->detect_tab_switch;
 
         if (! $enabled) {
             return response()->noContent();

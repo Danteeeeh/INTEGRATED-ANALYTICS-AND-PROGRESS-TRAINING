@@ -35,6 +35,10 @@
                     @error('name')<span class="field-error">{{ $message }}</span>@enderror
                 </div>
                 <div class="form-field" style="margin-bottom:16px">
+                    <label for="year_level">Year level</label>
+                    <input id="year_level" class="form-control" type="text" name="year_level" value="{{ old('year_level', $section->year_level) }}" maxlength="40" placeholder="e.g. 2nd Year">
+                </div>
+                <div class="form-field" style="margin-bottom:16px">
                     <label for="code">Code <span class="required">*</span></label>
                     <input id="code" class="form-control" type="text" name="code" value="{{ old('code', $section->code) }}" required>
                     @error('code')<span class="field-error">{{ $message }}</span>@enderror

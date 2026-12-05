@@ -44,6 +44,18 @@
         </div>
 
         <div class="nav-group">
+            <button type="button" class="nav-group-label" data-sidebar-group="grading" aria-expanded="true">Grading Review</button>
+            <ul class="nav-list">
+                <li class="nav-item {{ $activeNav === 'grading' ? 'active' : '' }}">
+                    <a href="{{ route('aa.grading.index') }}" class="nav-link" @if($activeNav === 'grading') aria-current="page" @endif>
+                        <i class="fa-solid fa-stamp"></i>
+                        <span>Grade Sheets &amp; Approval</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="nav-group">
             <button type="button" class="nav-group-label" data-sidebar-group="progress" aria-expanded="true">LMS Progress (Read-Only)</button>
             <ul class="nav-list">
                 <li class="nav-item {{ $activeNav === 'progress' ? 'active' : '' }}">

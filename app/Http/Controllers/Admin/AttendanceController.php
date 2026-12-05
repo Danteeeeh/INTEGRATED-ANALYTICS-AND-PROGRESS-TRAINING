@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\ClassModel;
 use App\Models\Course;
+use App\Models\LearningSession;
 use App\Models\User;
 use App\Models\VirtualClass;
+use App\Services\LearningSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +17,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AttendanceController extends Controller
 {
+    public function __construct(private LearningSessionService $sessions)
+    {
+    }
+
     public function index(Request $request): View
     {
         $this->authorize('viewAny', AttendanceRecord::class);
@@ -100,6 +106,7 @@ class AttendanceController extends Controller
             'attendance_date' => 'required|date',
             'week_number' => 'nullable|integer|min:1',
             'session_title' => 'nullable|string|max:255',
+            'modality' => 'nullable|in:f2f,online',
             'student_ids' => 'required|array',
             'student_ids.*' => 'exists:users,id',
             'statuses' => 'required|array',
@@ -108,25 +115,29 @@ class AttendanceController extends Controller
             'notes.*' => 'nullable|string|max:500',
         ]);
 
-        $created = 0;
-        $recordedBy = $request->user()->id;
+        $class = ClassModel::findOrFail($validated['class_id']);
+        $records = [];
 
         foreach ($validated['student_ids'] as $index => $studentId) {
-            AttendanceRecord::create([
-                'class_id' => $validated['class_id'],
-                'virtual_class_id' => $validated['virtual_class_id'],
-                'attendance_date' => $validated['attendance_date'],
-                'week_number' => $validated['week_number'] ?? null,
-                'session_title' => $validated['session_title'],
+            $records[] = [
                 'student_id' => $studentId,
                 'status' => $validated['statuses'][$index] ?? AttendanceRecord::STATUS_PRESENT,
                 'notes' => $validated['notes'][$index] ?? null,
-                'recorded_by' => $recordedBy,
-            ]);
-            $created++;
+            ];
         }
 
-        session()->flash('success', "Attendance recorded for {$created} student(s) successfully.");
+        $this->sessions->recordAttendance(
+            $class,
+            $validated['attendance_date'],
+            $validated['week_number'] ?? null,
+            $validated['session_title'] ?? null,
+            $validated['modality'] ?? LearningSession::MODALITY_F2F,
+            $records,
+            $request->user()->id,
+            $validated['virtual_class_id'] ?? null,
+        );
+
+        session()->flash('success', 'Attendance recorded for '.count($records).' student(s) successfully.');
 
         return redirect()->route('admin.attendance.index');
     }
@@ -162,6 +173,7 @@ class AttendanceController extends Controller
             'attendance_date' => 'required|date',
             'week_number' => 'nullable|integer|min:1',
             'session_title' => 'nullable|string|max:255',
+            'modality' => 'nullable|in:f2f,online',
             'student_id' => 'required|exists:users,id',
             'status' => 'required|in:present,late,absent,excused',
             'joined_at' => 'nullable|date',
@@ -170,7 +182,20 @@ class AttendanceController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
+        $previousSessionId = $attendanceRecord->learning_session_id;
         $attendanceRecord->update($validated);
+        $this->sessions->attachRecord(
+            $attendanceRecord->fresh(),
+            $validated['modality'] ?? $attendanceRecord->modality,
+            $validated['virtual_class_id'] ?? null,
+        );
+
+        if ($previousSessionId) {
+            $previous = LearningSession::find($previousSessionId);
+            if ($previous) {
+                $this->sessions->pruneIfEmpty($previous);
+            }
+        }
 
         session()->flash('success', 'Attendance record updated successfully.');
 
@@ -182,7 +207,13 @@ class AttendanceController extends Controller
         $this->authorize('delete', $attendanceRecord);
 
         try {
+            $session = LearningSession::find($attendanceRecord->learning_session_id);
             $attendanceRecord->delete();
+
+            if ($session) {
+                $this->sessions->pruneIfEmpty($session);
+            }
+
             session()->flash('success', 'Attendance record deleted successfully.');
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());

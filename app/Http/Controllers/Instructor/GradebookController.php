@@ -15,7 +15,9 @@ use App\Services\FeedbackSuggestionService;
 use App\Services\GradeBreakdownService;
 use App\Services\GradeService;
 use App\Services\StudentRiskService;
+use App\Models\AiUsageLog;
 use App\Models\GradeConfiguration;
+use App\Services\AiMonitoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,12 +119,26 @@ class GradebookController extends Controller
         return $columns;
     }
 
-    public function suggestFeedback(AssignmentSubmission $submission, FeedbackSuggestionService $feedback): JsonResponse
-    {
+    public function suggestFeedback(
+        AssignmentSubmission $submission,
+        FeedbackSuggestionService $feedback,
+        AiMonitoringService $monitoring,
+    ): JsonResponse {
         $this->authorize('view', Grade::class, ['class' => $submission->assignment?->class]);
 
+        $draft = $feedback->suggestForSubmission($submission);
+
+        $monitoring->log(
+            auth()->user(),
+            AiUsageLog::FEATURE_AI_FEEDBACK,
+            'suggest_feedback',
+            'Assignment submission #'.$submission->id,
+            $draft,
+            ['submission_id' => $submission->id, 'student_id' => $submission->student_id]
+        );
+
         return response()->json([
-            'draft' => $feedback->suggestForSubmission($submission),
+            'draft' => $draft,
         ]);
     }
 
