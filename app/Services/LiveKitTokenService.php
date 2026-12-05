@@ -217,7 +217,16 @@ class LiveKitTokenService
             return $token;
         }
 
-        if (in_array($response->status(), [401, 403, 404], true)) {
+        // A 404 from /rtc/validate normally means "requested room does not
+        // exist yet", not that the token is invalid. The first instructor
+        // joins before the room exists, so treating 404 as an auth failure
+        // made every new classroom fail even with correct credentials. The
+        // browser's WebSocket join (with roomCreate) creates the room.
+        if ($response->status() === 404) {
+            return $token;
+        }
+
+        if (in_array($response->status(), [401, 403], true)) {
             $measuredOffset = $this->extractClockOffsetFromResponse($response);
 
             if ($measuredOffset !== null && abs($measuredOffset - $offset) > 5) {

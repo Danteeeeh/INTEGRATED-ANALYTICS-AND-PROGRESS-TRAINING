@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AcademicPeriodController;
 use App\Http\Controllers\Admin\AcademicRecordController;
+use App\Http\Controllers\Admin\AiRuleController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\AssignmentController as AdminAssignmentController;
@@ -20,7 +21,10 @@ use App\Http\Controllers\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
 use App\Http\Controllers\Admin\EnrollmentController as AdminEnrollmentController;
 use App\Http\Controllers\Admin\GradebookController as AdminGradebookController;
+use App\Http\Controllers\Admin\GradingScaleController as AdminGradingScaleController;
+use App\Http\Controllers\Admin\GradingSchemeController as AdminGradingSchemeController;
 use App\Http\Controllers\Admin\InstructorController;
+use App\Http\Controllers\Admin\LearningModalityController as AdminLearningModalityController;
 use App\Http\Controllers\Admin\LessonController as AdminLessonController;
 use App\Http\Controllers\Admin\ModuleController as AdminModuleController;
 use App\Http\Controllers\Admin\NotificationController as AdminNotificationController;
@@ -61,12 +65,16 @@ use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
 use App\Http\Controllers\Instructor\EnrollmentController as InstructorEnrollmentController;
 use App\Http\Controllers\Instructor\GradebookController as InstructorGradebookController;
 use App\Http\Controllers\Instructor\GradingConfigurationController as InstructorGradingConfigController;
+use App\Http\Controllers\Instructor\GradingSchemeController as InstructorGradingSchemeController;
+use App\Http\Controllers\Instructor\GradeSheetController as InstructorGradeSheetController;
+use App\Http\Controllers\Instructor\HomeAssessmentController as InstructorHomeAssessmentController;
 use App\Http\Controllers\Instructor\LessonController as InstructorLessonController;
 use App\Http\Controllers\Instructor\ModuleController as InstructorModuleController;
 use App\Http\Controllers\Instructor\QuizController as InstructorQuizController;
 use App\Http\Controllers\Instructor\ExamController as InstructorExamController;
 use App\Http\Controllers\Instructor\RubricController as InstructorRubricController;
 use App\Http\Controllers\Instructor\VirtualClassController as InstructorVirtualClassController;
+use App\Http\Controllers\Instructor\LearningModalityController as InstructorLearningModalityController;
 use App\Http\Controllers\Instructor\LearningPlanController as InstructorLearningPlanController;
 use App\Http\Controllers\Instructor\QuestionBankController as InstructorQuestionBankController;
 use App\Http\Controllers\Instructor\QuestionCategoryController as InstructorQuestionCategoryController;
@@ -74,6 +82,7 @@ use App\Http\Controllers\Instructor\QuestionLibraryController as InstructorQuest
 use App\Http\Controllers\Instructor\QuestionStatisticsController as InstructorQuestionStatisticsController;
 use App\Http\Controllers\Instructor\StudentModuleAssignmentController;
 use App\Http\Controllers\Instructor\SectionModuleAssignmentController;
+use App\Http\Controllers\Student\AiTrainerController as StudentAiTrainerController;
 use App\Http\Controllers\Student\AnnouncementController as StudentAnnouncementController;
 use App\Http\Controllers\Student\AssignmentController as StudentAssignmentController;
 use App\Http\Controllers\Student\AssistantController as StudentAssistantController;
@@ -82,6 +91,9 @@ use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboard;
 use App\Http\Controllers\Student\EnrollmentController as StudentEnrollmentController;
 use App\Http\Controllers\Student\GradebookController as StudentGradebookController;
+use App\Http\Controllers\Student\OfficialGradeController as StudentOfficialGradeController;
+use App\Http\Controllers\Student\HomeAssessmentController as StudentHomeAssessmentController;
+use App\Http\Controllers\Student\LearningModalityController as StudentLearningModalityController;
 use App\Http\Controllers\Student\LearningPlanController as StudentLearningPlanController;
 use App\Http\Controllers\Student\LessonController as StudentLessonController;
 use App\Http\Controllers\Student\ModuleController as StudentModuleController;
@@ -97,10 +109,14 @@ use App\Http\Controllers\Aa\EnrollmentController as AaEnrollmentController;
 use App\Http\Controllers\Aa\ProgressController as AaProgressController;
 use App\Http\Controllers\Aa\ReportController as AaReportController;
 use App\Http\Controllers\Admin\AaSyncController;
+use App\Http\Controllers\Admin\AiMonitoringController;
+use App\Http\Controllers\Admin\ExamIntegrityController as AdminExamIntegrityController;
 use App\Http\Controllers\Instructor\ReportController as InstructorReportController;
 use App\Http\Controllers\Instructor\GradeSubmissionController as InstructorGradeSubmissionController;
+use App\Http\Controllers\Instructor\ExamIntegrityController as InstructorExamIntegrityController;
 use App\Http\Controllers\Admin\GradeSubmissionController as AdminGradeSubmissionController;
 use App\Http\Controllers\Aa\GradeSubmissionController as AaGradeSubmissionController;
+use App\Http\Controllers\Aa\GradingController as AaGradingController;
 use App\Models\Role;
 use Illuminate\Support\Facades\Route;
 
@@ -360,6 +376,15 @@ Route::middleware(['auth', 'activity'])->group(function () {
             Route::post('/grades/status/classes/{class}/return-for-correction', [AdminGradebookController::class, 'returnForCorrection'])->name('grades.status.return');
         });
 
+        // Administrator-configurable grading scales and transmutation tables.
+        Route::resource('grading-scales', AdminGradingScaleController::class)
+            ->except(['show'])
+            ->parameters(['grading-scales' => 'gradingScale']);
+
+        Route::get('grading-schemes', [AdminGradingSchemeController::class, 'index'])->name('grading-schemes.index');
+        Route::get('grading-schemes/{class}', [AdminGradingSchemeController::class, 'edit'])->name('grading-schemes.edit');
+        Route::post('grading-schemes/{class}', [AdminGradingSchemeController::class, 'update'])->name('grading-schemes.update');
+
         Route::prefix('competencies')->name('competencies.')->group(function () {
             Route::get('/', [AdminCompetencyController::class, 'index'])->name('index');
             Route::get('/create', [AdminCompetencyController::class, 'create'])->name('create');
@@ -424,6 +449,58 @@ Route::middleware(['auth', 'activity'])->group(function () {
             Route::get('/{auditLog}', [AuditLogController::class, 'show'])->name('show');
         });
 
+        Route::get('/ai-monitoring', [AiMonitoringController::class, 'index'])->name('ai-monitoring.index');
+
+        // Completed F2F vs Online session analytics (institution-wide).
+        Route::get('modality', [AdminLearningModalityController::class, 'index'])->name('modality.index');
+        Route::get('modality/export', [AdminLearningModalityController::class, 'export'])->name('modality.export');
+
+        /*
+         * Exam integrity monitoring. Read-oriented, plus two audited writes:
+         * a human review decision and the rule configuration. Events are
+         * written only by the student beacon and the exam service, never from
+         * these admin pages.
+         */
+        Route::prefix('exam-integrity')->name('exam-integrity.')->group(function () {
+            Route::get('/', [AdminExamIntegrityController::class, 'index'])->name('index');
+            Route::get('/activity', [AdminExamIntegrityController::class, 'activity'])->name('activity');
+            Route::get('/alerts', [AdminExamIntegrityController::class, 'alerts'])->name('alerts');
+            Route::get('/sessions', [AdminExamIntegrityController::class, 'sessions'])->name('sessions');
+            Route::get('/sessions/{session}', [AdminExamIntegrityController::class, 'showSession'])
+                ->whereNumber('session')->name('sessions.show');
+            Route::post('/sessions/{session}/review', [AdminExamIntegrityController::class, 'updateReview'])
+                ->whereNumber('session')->name('sessions.review');
+            Route::get('/rules', [AdminExamIntegrityController::class, 'rules'])->name('rules');
+            Route::put('/rules/{rule}', [AdminExamIntegrityController::class, 'updateRule'])
+                ->whereNumber('rule')->name('rules.update');
+            Route::post('/rules/{rule}/toggle', [AdminExamIntegrityController::class, 'toggleRule'])
+                ->whereNumber('rule')->name('rules.toggle');
+            Route::get('/investigations', [AdminExamIntegrityController::class, 'investigations'])->name('investigations');
+        });
+
+        /*
+         * Deterministic school-rule console. Admin-only, and every write is
+         * recorded in ai_rule_configuration_history plus the audit log.
+         */
+        Route::prefix('ai-rules')->name('ai-rules.')->group(function () {
+            Route::get('/', [AiRuleController::class, 'index'])->name('index');
+            Route::get('/create', [AiRuleController::class, 'create'])->name('create');
+            Route::post('/', [AiRuleController::class, 'store'])->name('store');
+            Route::get('/test', [AiRuleController::class, 'testForm'])->name('test');
+            Route::post('/test', [AiRuleController::class, 'runTest'])->name('test.run');
+            Route::get('/history', [AiRuleController::class, 'history'])->name('history');
+            Route::get('/history/{execution}', [AiRuleController::class, 'showHistory'])
+                ->whereNumber('execution')->name('history.show');
+            Route::get('/configuration-history', [AiRuleController::class, 'configurationHistory'])
+                ->name('configuration-history');
+            Route::get('/analytics', [AiRuleController::class, 'analytics'])->name('analytics');
+            Route::post('/run', [AiRuleController::class, 'run'])->name('run');
+            Route::get('/{aiRule}/edit', [AiRuleController::class, 'edit'])->whereNumber('aiRule')->name('edit');
+            Route::put('/{aiRule}', [AiRuleController::class, 'update'])->whereNumber('aiRule')->name('update');
+            Route::delete('/{aiRule}', [AiRuleController::class, 'destroy'])->whereNumber('aiRule')->name('destroy');
+            Route::post('/{aiRule}/toggle', [AiRuleController::class, 'toggle'])->whereNumber('aiRule')->name('toggle');
+        });
+
         // Grade submission monitoring (master prompt §2): oversight of the LMS
         // grades faculty have extracted and submitted. Read-only — no official
         // record is edited here, and AA stays the source of truth.
@@ -456,8 +533,26 @@ Route::middleware(['auth', 'activity'])->group(function () {
         Route::get('/virtual-classes', [InstructorVirtualClassController::class, 'all'])->name('virtual-classes.index');
         Route::get('/announcements', [InstructorAnnouncementController::class, 'all'])->name('announcements.index');
 
+        // WW/PT/QA grade sheets and the teacher → AA review workflow.
+        Route::get('/grading', [InstructorGradeSheetController::class, 'index'])->name('grading.index');
+
         // LMS Reports — exportable assessment/grade-reference reports (Section 5).
         Route::get('/reports', [InstructorReportController::class, 'index'])->name('reports.index');
+
+        // F2F vs Online analytics, scoped to this instructor's own classes.
+        Route::get('/modality', [InstructorLearningModalityController::class, 'index'])->name('modality.index');
+        Route::get('/modality/export', [InstructorLearningModalityController::class, 'export'])->name('modality.export');
+
+        // Exam integrity reviews for this instructor's own examinations only.
+        Route::prefix('exam-integrity')->name('exam-integrity.')->group(function () {
+            Route::get('/', [InstructorExamIntegrityController::class, 'index'])->name('index');
+            Route::get('/sessions/{session}', [InstructorExamIntegrityController::class, 'show'])
+                ->whereNumber('session')->name('show');
+            Route::post('/sessions/{session}/review', [InstructorExamIntegrityController::class, 'updateReview'])
+                ->whereNumber('session')->name('review');
+            Route::post('/sessions/{session}/notes', [InstructorExamIntegrityController::class, 'storeNote'])
+                ->whereNumber('session')->name('notes.store');
+        });
 
         // Grade extraction & submission (master prompt §4): extract → preview →
         // export → submit, with submission history. Submitting records an LMS
@@ -648,6 +743,21 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::get('/grading-config', [InstructorGradingConfigController::class, 'edit'])->name('grading-config.edit');
                 Route::post('/grading-config', [InstructorGradingConfigController::class, 'update'])->name('grading-config.update');
                 Route::delete('/grading-config', [InstructorGradingConfigController::class, 'destroy'])->name('grading-config.destroy');
+
+                // Versioned WW/PT/QA scheme and the teacher → AA workflow.
+                Route::get('/scheme', [InstructorGradingSchemeController::class, 'edit'])->name('scheme.edit');
+                Route::post('/scheme', [InstructorGradingSchemeController::class, 'update'])->name('scheme.update');
+                Route::get('/sheet', [InstructorGradeSheetController::class, 'show'])->name('sheet.show');
+                Route::post('/sheet/start', [InstructorGradeSheetController::class, 'startAssessment'])->name('sheet.start');
+                Route::post('/sheet/compute', [InstructorGradeSheetController::class, 'compute'])->name('sheet.compute');
+                Route::post('/sheet/submit', [InstructorGradeSheetController::class, 'submit'])->name('sheet.submit');
+            });
+
+            Route::prefix('{class}/grading')->name('grading.')->group(function () {
+                Route::get('/home', [InstructorHomeAssessmentController::class, 'index'])->name('home.index');
+                Route::post('/home-items', [InstructorHomeAssessmentController::class, 'store'])->name('home.store');
+                Route::get('/home-items/{gradeItem}', [InstructorHomeAssessmentController::class, 'show'])->name('home.show');
+                Route::post('/home-submissions/{submission}/evaluate', [InstructorHomeAssessmentController::class, 'evaluate'])->name('home.evaluate');
             });
 
             Route::prefix('{class}/calendar')->name('calendar.')->group(function () {
@@ -783,7 +893,20 @@ Route::middleware(['auth', 'activity'])->group(function () {
             Route::post('/', [StudentAssistantController::class, 'store'])->name('store')->middleware('throttle:20,1');
         });
 
+        Route::prefix('ai-trainer')->name('ai-trainer.')->group(function () {
+            Route::get('/', [StudentAiTrainerController::class, 'index'])->name('index');
+            Route::post('/train', [StudentAiTrainerController::class, 'train'])->name('train')->middleware('throttle:15,1');
+            Route::post('/simulate', [StudentAiTrainerController::class, 'simulate'])->name('simulate')->middleware('throttle:30,1');
+            Route::post('/samples', [StudentAiTrainerController::class, 'storeSample'])->name('samples.store');
+            Route::delete('/samples/{sample}', [StudentAiTrainerController::class, 'destroySample'])->name('samples.destroy');
+            Route::post('/knowledge', [StudentAiTrainerController::class, 'storeKnowledge'])->name('knowledge.store');
+            Route::delete('/knowledge/{knowledge}', [StudentAiTrainerController::class, 'destroyKnowledge'])->name('knowledge.destroy');
+            Route::post('/preferences', [StudentAiTrainerController::class, 'updatePreferences'])->name('preferences.update');
+        });
+
         Route::get('/progress', ProgressController::class)->name('progress');
+        Route::get('/grades', [StudentOfficialGradeController::class, 'index'])->name('grades.index');
+        Route::get('/modality', [StudentLearningModalityController::class, 'index'])->name('modality.index');
         Route::get('/calendar', [StudentClassController::class, 'calendar'])->name('calendar');
 
         Route::prefix('courses')->name('courses.')->group(function () {
@@ -861,6 +984,11 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::get('/', [StudentGradebookController::class, 'index'])->name('index');
             });
 
+            Route::prefix('{class}/grading')->name('grading.')->group(function () {
+                Route::get('/home', [StudentHomeAssessmentController::class, 'index'])->name('home.index');
+                Route::post('/home/{gradeItem}', [StudentHomeAssessmentController::class, 'submit'])->name('home.submit');
+            });
+
             Route::prefix('{class}/virtual_classes')->name('virtual_classes.')->group(function () {
                 Route::get('/', [StudentVirtualClassController::class, 'index'])->name('index');
                 Route::get('/{virtualClass}', [StudentVirtualClassController::class, 'show'])->name('show');
@@ -905,5 +1033,19 @@ Route::middleware(['auth', 'activity'])->group(function () {
 
         // LMS grade-submission statuses — read-only (master prompt §3).
         Route::get('/grade-submissions', [AaGradeSubmissionController::class, 'index'])->name('grade-submissions.index');
+
+        // Academic Affairs grading workflow: review, approve, publish, lock,
+        // and authorize corrections. Teachers cannot reach these routes.
+        Route::prefix('grading')->name('grading.')->group(function () {
+            Route::get('/', [AaGradingController::class, 'index'])->name('index');
+            Route::get('/export', [AaGradingController::class, 'export'])->name('export');
+            Route::get('/{gradeSheet}', [AaGradingController::class, 'show'])->whereNumber('gradeSheet')->name('show');
+            Route::post('/{gradeSheet}/start-review', [AaGradingController::class, 'startReview'])->whereNumber('gradeSheet')->name('start-review');
+            Route::post('/{gradeSheet}/approve', [AaGradingController::class, 'approve'])->whereNumber('gradeSheet')->name('approve');
+            Route::post('/{gradeSheet}/return', [AaGradingController::class, 'returnForCorrection'])->whereNumber('gradeSheet')->name('return');
+            Route::post('/{gradeSheet}/publish', [AaGradingController::class, 'publish'])->whereNumber('gradeSheet')->name('publish');
+            Route::post('/{gradeSheet}/lock', [AaGradingController::class, 'lock'])->whereNumber('gradeSheet')->name('lock');
+            Route::post('/records/{record}/adjust', [AaGradingController::class, 'adjust'])->whereNumber('record')->name('adjust');
+        });
     });
 });

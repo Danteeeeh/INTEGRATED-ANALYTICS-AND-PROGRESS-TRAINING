@@ -5,12 +5,18 @@ namespace App\Http\Controllers\Instructor;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\ClassModel;
+use App\Models\LearningSession;
+use App\Services\LearningSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
+    public function __construct(private LearningSessionService $sessions)
+    {
+    }
+
     public function index(Request $request, ClassModel $class): View
     {
         $this->authorize('viewAny', AttendanceRecord::class);
@@ -66,6 +72,7 @@ class AttendanceController extends Controller
             'attendance_date' => 'required|date',
             'week_number' => 'nullable|integer|min:1',
             'session_title' => 'nullable|string|max:255',
+            'modality' => 'nullable|in:f2f,online',
             'virtual_class_id' => 'nullable|exists:virtual_classes,id',
             'records' => 'required|array',
             'records.*.student_id' => 'required|exists:users,id',
@@ -73,19 +80,16 @@ class AttendanceController extends Controller
             'records.*.notes' => 'nullable|string',
         ]);
 
-        foreach ($validated['records'] as $record) {
-            AttendanceRecord::create([
-                'class_id' => $class->id,
-                'virtual_class_id' => $validated['virtual_class_id'] ?? null,
-                'attendance_date' => $validated['attendance_date'],
-                'week_number' => $validated['week_number'] ?? null,
-                'session_title' => $validated['session_title'] ?? null,
-                'student_id' => $record['student_id'],
-                'status' => $record['status'],
-                'notes' => $record['notes'] ?? null,
-                'recorded_by' => auth()->id(),
-            ]);
-        }
+        $this->sessions->recordAttendance(
+            $class,
+            $validated['attendance_date'],
+            $validated['week_number'] ?? null,
+            $validated['session_title'] ?? null,
+            $validated['modality'] ?? LearningSession::MODALITY_F2F,
+            $validated['records'],
+            auth()->id(),
+            $validated['virtual_class_id'] ?? null,
+        );
 
         return redirect()->route('instructor.classes.attendance.index', $class)
             ->with('success', 'Attendance recorded successfully.');
@@ -147,37 +151,70 @@ class AttendanceController extends Controller
             'attendance_date' => 'required|date',
             'week_number' => 'nullable|integer|min:1',
             'session_title' => 'nullable|string|max:255',
+            'modality' => 'nullable|in:f2f,online',
             'virtual_class_id' => 'nullable|exists:virtual_classes,id',
-            'records' => 'required|array',
+            'student_id' => 'nullable|exists:users,id',
+            'status' => 'nullable|in:present,late,absent,excused',
+            'notes' => 'nullable|string',
+            'records' => 'nullable|array',
             'records.*.id' => 'nullable|exists:attendance_records,id',
             'records.*.student_id' => 'required|exists:users,id',
             'records.*.status' => 'required|string|in:present,late,absent,excused',
             'records.*.notes' => 'nullable|string',
         ]);
 
-        foreach ($validated['records'] as $record) {
-            if (isset($record['id'])) {
-                AttendanceRecord::where('id', $record['id'])
-                    ->where('class_id', $class->id)
-                    ->update([
+        $previousSessionId = $attendance->learning_session_id;
+        $modality = $validated['modality'] ?? $attendance->modality ?? LearningSession::MODALITY_F2F;
+
+        if (! empty($validated['records'])) {
+            foreach ($validated['records'] as $record) {
+                $model = isset($record['id'])
+                    ? AttendanceRecord::where('id', $record['id'])->where('class_id', $class->id)->first()
+                    : null;
+
+                if ($model) {
+                    $model->update([
                         'attendance_date' => $validated['attendance_date'],
                         'week_number' => $validated['week_number'] ?? null,
                         'session_title' => $validated['session_title'] ?? null,
+                        'modality' => $modality,
                         'status' => $record['status'],
                         'notes' => $record['notes'] ?? null,
                     ]);
-            } else {
-                AttendanceRecord::create([
-                    'class_id' => $class->id,
-                    'virtual_class_id' => $validated['virtual_class_id'] ?? null,
-                    'attendance_date' => $validated['attendance_date'],
-                    'week_number' => $validated['week_number'] ?? null,
-                    'session_title' => $validated['session_title'] ?? null,
-                    'student_id' => $record['student_id'],
-                    'status' => $record['status'],
-                    'notes' => $record['notes'] ?? null,
-                    'recorded_by' => auth()->id(),
-                ]);
+                } else {
+                    $model = AttendanceRecord::create([
+                        'class_id' => $class->id,
+                        'virtual_class_id' => $validated['virtual_class_id'] ?? null,
+                        'attendance_date' => $validated['attendance_date'],
+                        'week_number' => $validated['week_number'] ?? null,
+                        'session_title' => $validated['session_title'] ?? null,
+                        'modality' => $modality,
+                        'student_id' => $record['student_id'],
+                        'status' => $record['status'],
+                        'notes' => $record['notes'] ?? null,
+                        'recorded_by' => auth()->id(),
+                    ]);
+                }
+
+                $this->sessions->attachRecord($model->fresh(), $modality, $validated['virtual_class_id'] ?? null);
+            }
+        } else {
+            $attendance->update([
+                'attendance_date' => $validated['attendance_date'],
+                'week_number' => $validated['week_number'] ?? null,
+                'session_title' => $validated['session_title'] ?? null,
+                'modality' => $modality,
+                'status' => $validated['status'] ?? $attendance->status,
+                'notes' => $validated['notes'] ?? $attendance->notes,
+            ]);
+
+            $this->sessions->attachRecord($attendance->fresh(), $modality, $validated['virtual_class_id'] ?? null);
+        }
+
+        if ($previousSessionId) {
+            $previous = LearningSession::find($previousSessionId);
+            if ($previous) {
+                $this->sessions->pruneIfEmpty($previous);
             }
         }
 

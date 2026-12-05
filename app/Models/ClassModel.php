@@ -140,6 +140,11 @@ class ClassModel extends Model
         return $this->hasMany(VirtualClass::class, 'class_id');
     }
 
+    public function learningSessions(): HasMany
+    {
+        return $this->hasMany(LearningSession::class, 'class_id');
+    }
+
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class, 'class_id');
@@ -183,6 +188,24 @@ class ClassModel extends Model
     public function gradeConfiguration(): HasOne
     {
         return $this->hasOne(GradeConfiguration::class, 'class_id');
+    }
+
+    public function gradingSchemes(): HasMany
+    {
+        return $this->hasMany(GradingScheme::class, 'class_id');
+    }
+
+    public function activeGradingScheme(): ?GradingScheme
+    {
+        return $this->gradingSchemes()
+            ->where('status', GradingScheme::STATUS_ACTIVE)
+            ->latest('version')
+            ->first();
+    }
+
+    public function gradeSheets(): HasMany
+    {
+        return $this->hasMany(GradeSheet::class, 'class_id');
     }
 
     /**

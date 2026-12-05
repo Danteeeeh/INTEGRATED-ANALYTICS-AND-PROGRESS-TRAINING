@@ -102,6 +102,35 @@
             </div>
         @endif
 
+        {{-- Transparency (Section 7): monitoring is disclosed before the exam
+             starts, including exactly which events are recorded in one
+             attempt. No hidden monitoring and no clipboard contents. --}}
+        <div class="bg-blue-50 border border-blue-200 p-5 rounded-lg mb-6">
+            <div class="flex items-start">
+                <i class="fa-solid fa-circle-info text-blue-600 mr-3 mt-1 text-xl"></i>
+                <div>
+                    <div class="font-semibold text-blue-900 text-lg">Exam activity monitoring is enabled for this exam</div>
+                    <p class="text-sm text-blue-800 mt-1">
+                        Your attempt is monitored so the school can review exam integrity. Recorded events use server timestamps and are visible to your instructor and the school.
+                    </p>
+                    <ul class="text-sm text-blue-800 mt-2 space-y-1">
+                        <li>• When the attempt starts, is submitted, or is auto-submitted</li>
+                        <li>• The attempt number for this exam</li>
+                        @if($exam->detect_tab_switch)
+                            <li>• Tab switches, window focus loss/regain, and leaving the exam page</li>
+                        @endif
+                        @if($exam->detect_copy_paste)
+                            <li>• Copy, cut and paste events — only that the event happened, never the copied text</li>
+                        @endif
+                    </ul>
+                    <p class="text-sm text-blue-800 mt-2">
+                        <strong>Not recorded:</strong> clipboard contents, passwords, private messages, unrelated browsing history, or page content.
+                        A flag is a review signal, <strong>not proof of cheating</strong>, and is reviewed by a person.
+                    </p>
+                </div>
+            </div>
+        </div>
+
         <div class="bg-red-50 border border-red-200 p-4 rounded-lg mb-6">
             <div class="flex items-start">
                 <i class="fa-solid fa-exclamation-circle text-red-600 mr-2 mt-1"></i>

@@ -63,6 +63,15 @@
                         <input type="text" name="session_title" value="{{ old('session_title') }}" placeholder="e.g. Week 3 lecture">
                         <span class="field-error">{{ $errors->first('session_title') }}</span>
                     </div>
+
+                    <div class="form-field">
+                        <label>Learning Modality <span class="required">*</span></label>
+                        <select name="modality" required>
+                            <option value="f2f" @selected(old('modality', 'f2f') === 'f2f')>Face-to-Face (F2F)</option>
+                            <option value="online" @selected(old('modality') === 'online')>Online</option>
+                        </select>
+                        <span class="field-error">{{ $errors->first('modality') }}</span>
+                    </div>
                 </div>
 
                 <div class="form-section">

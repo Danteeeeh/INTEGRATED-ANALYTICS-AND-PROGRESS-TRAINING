@@ -126,11 +126,23 @@
                         <span>My Progress</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'modality' ? 'active' : '' }}">
+                    <a href="{{ route('student.modality.index') }}" class="nav-link" @if($activeNav === 'modality') aria-current="page" @endif>
+                        <i class="fa-solid fa-people-arrows"></i>
+                        <span>Learning Modality</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'gradebook' ? 'active' : '' }}">
                     <a href="{{ route('student.classes.index') }}" class="nav-link" @if($activeNav === 'gradebook') aria-current="page" @endif>
                         <i class="fa-solid fa-graduation-cap"></i>
                         <span>My Grades</span>
                         <span class="link-hint">Pick class</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'official_grades' ? 'active' : '' }}">
+                    <a href="{{ route('student.grades.index') }}" class="nav-link" @if($activeNav === 'official_grades') aria-current="page" @endif>
+                        <i class="fa-solid fa-certificate"></i>
+                        <span>Official Grades</span>
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'learning_plans' ? 'active' : '' }}">
@@ -145,6 +157,12 @@
         <div class="nav-group">
             <button type="button" class="nav-group-label" data-sidebar-group="ai" aria-expanded="true">AI Assistant</button>
             <ul class="nav-list">
+                <li class="nav-item {{ $activeNav === 'ai_trainer' ? 'active' : '' }}">
+                    <a href="{{ route('student.ai-trainer.index') }}" class="nav-link" @if($activeNav === 'ai_trainer') aria-current="page" @endif>
+                        <i class="fa-solid fa-sliders"></i>
+                        <span>Train Your AI</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'assistant' ? 'active' : '' }}">
                     <a href="{{ route('student.assistant.index') }}" class="nav-link" @if($activeNav === 'assistant') aria-current="page" @endif>
                         <i class="fa-solid fa-robot"></i>

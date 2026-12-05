@@ -16,8 +16,13 @@ use App\Models\Enrollment;
 use App\Models\ExamAttempt;
 use App\Models\Grade;
 use App\Models\GradeHistory;
+use App\Models\GradeSheet;
 use App\Models\GradeSubmission;
+use App\Models\GradingScale;
+use App\Models\HomeBasedSubmission;
+use App\Models\StudentGradeRecord;
 use App\Models\LearningPlan;
+use App\Models\LearningSession;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\MediaFile;
@@ -28,9 +33,13 @@ use App\Models\QuestionBank;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\Rubric;
+use App\Models\StudentAiKnowledge;
+use App\Models\StudentAiModel;
+use App\Models\StudentAiTrainingSample;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Models\VirtualClass;
+use App\Observers\VirtualClassObserver;
 use App\Policies\AcademicPeriodPolicy;
 use App\Policies\AnnouncementPolicy;
 use App\Policies\AssignmentPolicy;
@@ -43,7 +52,12 @@ use App\Policies\CoursePolicy;
 use App\Policies\EnrollmentPolicy;
 use App\Policies\GradeHistoryPolicy;
 use App\Policies\GradePolicy;
+use App\Policies\GradeSheetPolicy;
+use App\Policies\GradingScalePolicy;
+use App\Policies\HomeBasedSubmissionPolicy;
+use App\Policies\StudentGradeRecordPolicy;
 use App\Policies\LearningPlanPolicy;
+use App\Policies\LearningSessionPolicy;
 use App\Policies\LessonPolicy;
 use App\Policies\MediaFilePolicy;
 use App\Policies\ModulePolicy;
@@ -197,10 +211,15 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AttendanceRecord::class, AttendanceRecordPolicy::class);
         Gate::policy(Grade::class, GradePolicy::class);
         Gate::policy(GradeHistory::class, GradeHistoryPolicy::class);
+        Gate::policy(GradingScale::class, GradingScalePolicy::class);
+        Gate::policy(GradeSheet::class, GradeSheetPolicy::class);
+        Gate::policy(StudentGradeRecord::class, StudentGradeRecordPolicy::class);
+        Gate::policy(HomeBasedSubmission::class, HomeBasedSubmissionPolicy::class);
         Gate::policy(MediaFile::class, MediaFilePolicy::class);
         Gate::policy(Notification::class, NotificationPolicy::class);
         Gate::policy(Competency::class, CompetencyPolicy::class);
         Gate::policy(LearningPlan::class, LearningPlanPolicy::class);
+        Gate::policy(LearningSession::class, LearningSessionPolicy::class);
         Gate::policy(UserPreference::class, UserPreferencePolicy::class);
 
         Gate::define('viewAuditLogs', function (User $user): bool {
@@ -218,8 +237,16 @@ class AppServiceProvider extends ServiceProvider
         // The student dashboard is cached per user; any new submission,
         // attempt, lesson progress or released grade must bust that key so
         // the student sees their own work immediately.
-        foreach ([AssignmentSubmission::class, QuizAttempt::class, ExamAttempt::class, LessonProgress::class, Grade::class] as $studentActivityModel) {
+        foreach ([AssignmentSubmission::class, QuizAttempt::class, ExamAttempt::class, LessonProgress::class, Grade::class, StudentAiModel::class, StudentAiTrainingSample::class, StudentAiKnowledge::class] as $studentActivityModel) {
             $studentActivityModel::saved(function ($record) {
+                if (! empty($record->student_id)) {
+                    Cache::forget('student_dashboard_'.$record->student_id);
+                }
+            });
+        }
+
+        foreach ([StudentAiModel::class, StudentAiTrainingSample::class, StudentAiKnowledge::class] as $studentAiModel) {
+            $studentAiModel::deleted(function ($record) {
                 if (! empty($record->student_id)) {
                     Cache::forget('student_dashboard_'.$record->student_id);
                 }
@@ -231,6 +258,11 @@ class AppServiceProvider extends ServiceProvider
         foreach ([AaSyncLog::class, GradeSubmission::class] as $adminActivityModel) {
             $adminActivityModel::saved(fn () => Cache::forget('admin_dashboard'));
         }
+
+        // The learning-session ledger is derived from both attendance entry
+        // and virtual-class lifecycle changes. Observing the model keeps those
+        // two paths from drifting apart.
+        VirtualClass::observe(VirtualClassObserver::class);
 
         RateLimiter::for('login', function (Request $request) {
             $max = (int) config('lms.login_max_attempts', 5);

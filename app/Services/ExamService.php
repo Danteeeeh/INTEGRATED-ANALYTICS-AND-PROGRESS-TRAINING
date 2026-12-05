@@ -23,7 +23,10 @@ use Illuminate\Validation\ValidationException;
 
 class ExamService
 {
-    public function __construct(private QuestionGrader $grader) {}
+    public function __construct(
+        private QuestionGrader $grader,
+        private ExamIntegrityService $integrity,
+    ) {}
 
     public function createExam(array $data): Exam
     {
@@ -491,6 +494,10 @@ class ExamService
 
             $this->snapshotPaper($exam, $attempt);
 
+            // Create the monitoring profile and evaluate the attempt-number
+            // rule. This is a review signal only; it never changes grading.
+            $this->integrity->startSession($attempt);
+
             return $attempt;
         });
     }
@@ -635,6 +642,17 @@ class ExamService
             ]);
 
             $exam = $attempt->exam;
+
+            // Record the submission pattern after grading the paper. The
+            // engine stores the elapsed percentage and evaluates the rapid
+            // submission rule; it never alters the score.
+            $answered = collect($answers)
+                ->filter(fn ($value) => $value !== null && $value !== '' && $value !== [])
+                ->count();
+            $this->integrity->recordSubmission($attempt, [
+                'answered' => $answered,
+                'total_questions' => $rows->count(),
+            ]);
 
             // Only a fully marked attempt may move the student's course grade;
             // a half-marked one would report a score that ignores the essays.
@@ -865,6 +883,10 @@ class ExamService
             }
 
             $locked->update($updates);
+
+            // Every allowlisted event also lands in the per-event monitoring
+            // log, where the deterministic rule book can explain a flag.
+            $this->integrity->recordActivity($locked, $eventType, $data);
 
             return $locked->fresh();
         });

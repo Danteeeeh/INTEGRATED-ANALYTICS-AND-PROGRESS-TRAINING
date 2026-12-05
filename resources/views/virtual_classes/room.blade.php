@@ -1,4 +1,4 @@
-@extends($layout)
+@extends('layouts.virtual-room')
 
 @section('title', $virtualClass->title.' — Virtual Classroom')
 

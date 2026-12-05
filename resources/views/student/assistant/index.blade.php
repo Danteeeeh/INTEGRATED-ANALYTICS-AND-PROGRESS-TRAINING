@@ -2,7 +2,12 @@
 @section('title', 'Study Assistant')
 @php($activeNav='assistant')
 @section('page-title-bar')
-<div class="page-title-bar"><h2 class="page-title"><i class="fa-solid fa-robot"></i> Study Assistant</h2><div class="page-actions"><span style="font-size:0.85rem;color:#64748b">AI study support</span></div></div>
+<div class="page-title-bar">
+    <h2 class="page-title"><i class="fa-solid fa-robot"></i> Study Assistant</h2>
+    <div class="page-actions" style="display:flex;align-items:center;gap:10px;">
+        <a href="{{ route('student.ai-trainer.index') }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-sliders"></i> Train Your AI</a>
+    </div>
+</div>
 @endsection
 @section('content')
 <div class="crud-card">

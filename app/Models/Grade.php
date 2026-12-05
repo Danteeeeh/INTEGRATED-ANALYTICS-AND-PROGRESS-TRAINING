@@ -16,6 +16,7 @@ class Grade extends Model
         'student_id',
         'points',
         'score_percent',
+        'status',
         'letter_grade',
         'override_note',
         'is_override',
@@ -29,6 +30,7 @@ class Grade extends Model
         return [
             'points' => 'decimal:2',
             'score_percent' => 'decimal:2',
+            'status' => 'string',
             'is_override' => 'boolean',
             'graded_at' => 'datetime',
         ];

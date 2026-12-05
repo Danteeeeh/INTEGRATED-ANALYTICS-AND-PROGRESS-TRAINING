@@ -35,6 +35,10 @@ class GradeItem extends Model
         'max_points',
         'factor',
         'item_type',
+        'component',
+        'delivery_mode',
+        'is_home_based',
+        'home_instructions',
         'related_type',
         'related_id',
         'due_date',
@@ -51,6 +55,7 @@ class GradeItem extends Model
             'due_date' => 'datetime',
             'position' => 'integer',
             'is_released' => 'boolean',
+            'is_home_based' => 'boolean',
             'released_at' => 'timestamp',
         ];
     }
@@ -90,5 +95,15 @@ class GradeItem extends Model
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class);
+    }
+
+    public function homeSubmissions(): HasMany
+    {
+        return $this->hasMany(HomeBasedSubmission::class);
+    }
+
+    public function scopeHomeBased($query)
+    {
+        return $query->where('is_home_based', true);
     }
 }

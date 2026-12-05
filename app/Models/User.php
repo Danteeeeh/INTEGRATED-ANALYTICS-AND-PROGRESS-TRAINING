@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -100,6 +101,26 @@ class User extends Authenticatable
         return $this->hasMany(LearningPlan::class, 'student_id');
     }
 
+    public function aiModel(): HasOne
+    {
+        return $this->hasOne(StudentAiModel::class, 'student_id');
+    }
+
+    public function aiTrainingSamples(): HasMany
+    {
+        return $this->hasMany(StudentAiTrainingSample::class, 'student_id');
+    }
+
+    public function aiKnowledge(): HasMany
+    {
+        return $this->hasMany(StudentAiKnowledge::class, 'student_id');
+    }
+
+    public function aiUsageLogs(): HasMany
+    {
+        return $this->hasMany(AiUsageLog::class, 'user_id');
+    }
+
     public function submissions(): HasMany
     {
         return $this->hasMany(AssignmentSubmission::class, 'student_id');
@@ -108,6 +129,16 @@ class User extends Authenticatable
     public function grades(): HasMany
     {
         return $this->hasMany(Grade::class, 'student_id');
+    }
+
+    public function officialGradeRecords(): HasMany
+    {
+        return $this->hasMany(StudentGradeRecord::class, 'student_id');
+    }
+
+    public function homeBasedSubmissions(): HasMany
+    {
+        return $this->hasMany(HomeBasedSubmission::class, 'student_id');
     }
 
     public function enrolledClasses(): BelongsToMany

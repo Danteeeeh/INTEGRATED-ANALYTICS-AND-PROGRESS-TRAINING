@@ -38,6 +38,7 @@ class SectionController extends Controller
             'program_id' => ['nullable', 'exists:programs,id'],
             'academic_period_id' => ['nullable', 'exists:academic_periods,id'],
             'name' => ['required', 'string', 'max:255'],
+            'year_level' => ['nullable', 'string', 'max:40'],
             'code' => ['required', 'string', 'max:20', 'unique:sections,code'],
             'max_students' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
@@ -81,6 +82,7 @@ class SectionController extends Controller
             'program_id' => ['nullable', 'exists:programs,id'],
             'academic_period_id' => ['nullable', 'exists:academic_periods,id'],
             'name' => ['required', 'string', 'max:255'],
+            'year_level' => ['nullable', 'string', 'max:40'],
             'code' => ['required', 'string', 'max:20', 'unique:sections,code,'.$section->id],
             'max_students' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);

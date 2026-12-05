@@ -12,7 +12,7 @@ class Section extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['program_id', 'academic_period_id', 'name', 'code', 'max_students'];
+    protected $fillable = ['program_id', 'academic_period_id', 'name', 'year_level', 'code', 'max_students'];
 
     protected $casts = [
         'max_students' => 'integer',

@@ -1,5 +1,59 @@
 # LMS Agent Notes
 
+## Admin "Train Your AI" — Deterministic Rule Engine
+
+Walang ML, walang model training, walang external AI API. Ang "AI" dito ay isang
+transparent na rule book: numeric thresholds laban sa live LMS records, may
+priority at conflict groups, at may nakaimbak na explanation sa bawat decision.
+
+### Ano ang nasa admin panel (`admin/ai-rules`, sidebar "Train Your AI")
+
+| Page | Route | Ginagawa |
+|---|---|---|
+| Rule Management | `admin.ai-rules.index` | Listahan ng rules (search/category/status filter), enable/disable toggle, edit, archive, run-all, recent executions + configuration history |
+| Rule Builder | `create` / `{rule}/edit` | Name/code/category/priority/logic (AND/OR)/conflict group/action/outcome/recommendation + dynamic condition rows (signal, operator, threshold, upper threshold para sa `between`) |
+| Test Rules | `admin.ai-rules.test` (+ `POST test.run`) | Sandbox: sample signal values → matched/applied per rule + exact condition text. **Walang isinusulat sa DB** |
+| Execution History | `history` / `history/{id}` | Run header stats + per-rule/per-student decisions, stored context, condition details, per-rule totals |
+| Configuration History | `admin.ai-rules.configuration-history` | Paged audit trail (search + action filter) ng bawat create/update/enable/disable/archive, may before → after diff per field |
+| Performance Analytics | `analytics` | Match rate, apply rate, rules by category, applied outcomes, per-rule performance |
+
+### Data model (5 tables, `2026_12_05_100000_create_ai_rule_engine_tables.php`)
+
+- `ai_rules` — rule header (code unique, category, logic_operator, priority, enabled, action_type, outcome_label/message, recommendation, conflict_group, created_by/updated_by, soft deletes)
+- `ai_rule_conditions` — field, operator, value, value2, sort_order (rule_id FK cascade)
+- `ai_rule_executions` — run header (scope, status, students_evaluated, rules_evaluated, rules_matched, rules_applied, duration_ms, summary JSON, error_message, triggered_by, student_id)
+- `ai_rule_evaluation_results` — per rule per student (matched, applied, suppressed_by, explanation, context JSON, condition_results JSON, outcome_label)
+- `ai_rule_configuration_history` — **table name is singular** (`ai_rule_configuration_history`), action created/updated/enabled/disabled/deleted + before/after `changes` JSON
+
+### Engine (`app/Services/RuleEngineService.php`)
+
+- **Signals** (`FIELDS`, may min/max/step/unit/source/group): `quiz_score`, `assignment_rate`, `lesson_progress`, `attendance_rate`, `study_streak`, `study_hours`, `missing_assignments`, `overdue_assignments`, `absent_count`, `late_count`, `active_classes`. Live source: `StudentAiTrainerService::extractFeatureState()` (dinagdagan ng assignment/attendance evidence counts).
+- **Operators**: `gt`, `gte`, `lt`, `lte`, `eq`, `neq`, `between` — exact float comparisons, walang tolerance.
+- **Missing data**: `null` ang context value kapag walang record. AND rule → hindi mag-mamatch (condition skipped, explanation says so); OR rule → puwedeng mag-match mula sa available passing conditions. **Missing data never becomes a false match.**
+- **Order**: `priority DESC, id ASC` (deterministic tie-break).
+- **Conflicts**: `conflict_group` — only the highest-priority matched rule per group is `applied`; the rest stay `matched` with `suppressed_by` + explanation.
+- **`run()`** — active students only (`role.slug = student`), disabled rules excluded; writes header + results; failures are recorded as a failed execution (zeros, error_message), hindi nagta-throw.
+
+### Admin-only + audit
+
+- `AiRuleRequest::authorize()` → admin lang; routes nasa `role:admin` group.
+- Bawat write → `AiRuleConfigurationHistory` **at** `AuditService`/`AuditLog` (`ai_rule_created|updated|deleted|enabled|disabled|executed`).
+- Archive = soft delete; execution history at config history nananatili.
+
+### Seed (`database/seeders/AiRuleSeeder.php`, registered sa `DatabaseSeeder`)
+
+6 default rules (idempotent `firstOrCreate` by code, 9 conditions): critical attendance follow-up (prio 140), academic risk classification OR (120), attendance follow-up (90), assignment completion gap (85), academic performance watch (80), on-track recommendation (50). I-edit ang thresholds sa UI — hindi kailangang i-redeploy.
+
+### Tests (`tests/Feature/AiRuleEngineTest.php`, 15 tests / 158 assertions)
+
+Every operator, AND/OR, missing-data skip, priority + conflict group suppression, 75-row equivalent determinism (same context+rule → same explanation), invalid config (empty conditions, bad operator/field, `between` without upper, out-of-bounds), CRUD + history + audit, non-admin 403 for student/instructor/AA staff, persisted reproducible run, page renders, sandbox writes nothing, seeder idempotence.
+
+Run: `$env:APP_ENV='testing'; vendor\bin\phpunit --filter=AiRuleEngineTest`
+
+### Student-facing AI ay hindi ginalaw
+
+`StudentAiTrainerService` six-signal readiness rule book, learning plans, feedback suggestions, study assistant, check-ins — deterministic pa rin at walang binagong weights/bands. Ang admin layer ay hiwalay na school-rule book; hindi nito ginagalaw ang student readiness score.
+
 ## Canvas-Style Role Model (4 Roles) — Dashboard Enhancements
 
 ### Role Model Direction (agreed design)
@@ -379,3 +433,25 @@ Later note: the suite *has* now been run for real. Toolchain installed on the ma
 ### Remaining known-red test (intentionally left alone)
 
 `SystemAuditTest::test_every_get_route_renders_for_its_role` is **by design a report rather than a gate**: it asserts `assertSame(["SHOW-ME"], $failures)` — a sentinel picked so that a failure prints the whole list. It probes every GET route as `[any]` and flags any 4xx/5xx, so it stays red for routes that legitimately require a query parameter (`*/dashboard/search`, `*/dashboard/analytics`, `admin/attendance/export`), that bind to fixture rows which do not exist (`files/1`, `admin/backup/download/...`, `*/virtual_classes/1/room`, `*/attempts/1`), or that are role-gated but probed without the right actor (all 9 `aa/*` routes). AA-panel coverage is provided by `FullAppFunctionAuditTest`, which does pass using a real AA Staff actor. Making it green would mean either changing correct app behaviour or encoding those as expected failures — i.e. weakening it — so it is left as-is for the author to decide.
+
+## AI Usage + Exam Integrity Monitoring (deterministic)
+
+Two linked monitoring modules. No ML, no external detection API, no text-based AI detection claim.
+
+### AI usage monitoring (`admin.exam-integrity` is separate; AI page is `admin.ai-monitoring.index`)
+
+- Reuses the existing `ai_usage_logs` table (extended by `2026_12_05_200000_create_exam_integrity_monitoring_tables.php` with source/provider/model/status/http_status/tokens/cost/duration/error). No second log table.
+- `AiMonitoringService`: `log()` / `recordFeatureExecution()` write `source=local_feature` only when a deterministic feature actually ran (all existing AI features already call `log()`); `recordApiRequest()` / `recordApiFailure()` write `source=external_api` and must only be called after a real provider HTTP call. Costs come from `config/ai_usage.php` rates; null when no rate is configured.
+- `Admin\AiMonitoringController@index` aggregates totals, API vs feature executions, failures, tokens, estimated cost, per-module/user/date, status/source breakdown, and the history table with search/feature/source/status/user/date filters.
+- If `AI_API_PROVIDER` + `AI_API_KEY` are absent the page states **"No AI API integration detected."** No usage rows are generated from configuration alone.
+
+### Exam integrity
+
+- Tables (same migration): `exam_monitoring_sessions` (1:1 with `exam_attempts`), `exam_activity_logs`, `exam_integrity_rules`, `exam_integrity_alerts`, `exam_investigation_notes`. Seeded rules in `ExamIntegrityRuleSeeder`: repeated tab switching, clipboard activity, multiple attempts, suspicious-event burst, rapid submission.
+- `ExamIntegrityService`: sessions are attempts; events stored with server timestamps; metadata allowlist in `config/exam_monitoring.php` (clipboard text can never be stored); rules evaluated in priority order; one alert per session+rule; risk = capped sum of active alerts; every alert stores an explanation that says a flag is not proof of cheating; `flag_review` mirrors onto `exam_attempts.flagged_for_review` without clearing grading flags.
+- Student beacon (`student/exams/attempt.proctor`): `tab_switch`, `focus_lost`, `focus_regained`, `copy_paste`, `page_navigation` only, and only when the matching exam detector is enabled. Unknown events 422. There are no update/delete routes for events.
+- Transparency: both `student/exams/confirm` and `student/exams/attempt` disclose what is recorded and what is never recorded before/while the exam runs.
+- Admin console: overview + risk analytics, activity log, suspicious activity alerts, sessions, session timeline/review, rule configuration (audited), investigation history — all filtered by student/exam/date/event type/risk level/review status.
+- Faculty console (`instructor.exam-integrity.*`): only sessions for exams in their own classes (403 otherwise); timeline, explanations, notes, resolve/dismiss. Reviews are audited and never change a score.
+- Retention: `php artisan monitoring:prune` (scheduled 02:30) prunes raw events/AI logs by `EXAM_MONITORING_RETENTION_DAYS` / `AI_USAGE_RETENTION_DAYS`; sessions/alerts/notes are kept.
+- Tests: `tests/Feature/AiUsageMonitoringTest.php` (9) and `tests/Feature/ExamIntegrityMonitoringTest.php` (18). Run: `php artisan test --filter=AiUsageMonitoringTest` and `--filter=ExamIntegrityMonitoringTest` (or `vendor/bin/phpunit tests/Feature/AiUsageMonitoringTest.php tests/Feature/ExamIntegrityMonitoringTest.php`).

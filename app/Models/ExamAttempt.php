@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ExamAttempt extends Model
@@ -105,6 +106,15 @@ class ExamAttempt extends Model
         // id keeps that order explicit after shuffle_questions, instead of
         // relying on a database's incidental row order.
         return $this->hasMany(ExamAnswer::class)->orderBy('id');
+    }
+
+    /**
+     * 1:1 monitoring profile. The attempt remains the exam session; this row
+     * carries the rule-based risk score and review state for it.
+     */
+    public function monitoringSession(): HasOne
+    {
+        return $this->hasOne(ExamMonitoringSession::class, 'exam_attempt_id');
     }
 
     public function allStudentGrades(): HasMany

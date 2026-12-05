@@ -21,8 +21,10 @@ class AttendanceRecord extends Model
     protected $fillable = [
         'class_id',
         'virtual_class_id',
+        'learning_session_id',
         'attendance_date',
         'session_title',
+        'modality',
         'week_number',
         'student_id',
         'status',
@@ -52,6 +54,11 @@ class AttendanceRecord extends Model
     public function virtualClass(): BelongsTo
     {
         return $this->belongsTo(VirtualClass::class);
+    }
+
+    public function learningSession(): BelongsTo
+    {
+        return $this->belongsTo(LearningSession::class);
     }
 
     public function student(): BelongsTo

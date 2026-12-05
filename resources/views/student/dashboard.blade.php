@@ -359,6 +359,59 @@
         </section>
     @endif
 
+    {{-- ═══ TRAIN YOUR AI — deterministic rule-based readiness ═══ --}}
+    @php
+        $aiPanel = $stats['ai_trainer'] ?? null;
+        $aiPrediction = $aiPanel['prediction'] ?? null;
+        $aiDrivers = collect($aiPrediction['drivers'] ?? [])->where('available', true)->take(3);
+        $aiRecommendation = collect($aiPrediction['recommendations'] ?? [])->first();
+        $aiReadiness = (float) ($aiPrediction['readiness_percent'] ?? 0);
+        $aiCoverage = (int) ($aiPrediction['data_coverage'] ?? 0);
+        $aiStatus = $aiPrediction['status'] ?? 'insufficient_data';
+    @endphp
+    @if($aiPrediction)
+        <section class="train-ai-panel train-ai-{{ $aiStatus }}" aria-labelledby="train-ai-title">
+            <div class="train-ai-head">
+                <div class="train-ai-copy">
+                    <span class="train-ai-eyebrow"><i class="fa-solid fa-microchip" aria-hidden="true"></i> Rule-based personal AI · no ML training</span>
+                    <h2 id="train-ai-title">Train Your AI</h2>
+                    <p>{{ $aiPrediction['summary'] }}</p>
+                </div>
+                <div class="train-ai-score" role="img" aria-label="{{ $aiStatus === 'insufficient_data' ? 'Not enough signals to score readiness yet' : 'Readiness '.$aiReadiness.' percent' }}">
+                    <strong>{{ $aiStatus === 'insufficient_data' ? '—' : number_format($aiReadiness, 1).'%' }}</strong>
+                    <span>{{ $aiPrediction['label'] }}</span>
+                    <small>{{ $aiCoverage }}% signal coverage · live LMS data</small>
+                </div>
+            </div>
+            <div class="train-ai-body">
+                <div class="train-ai-bars" aria-label="Top rule drivers">
+                    @forelse($aiDrivers as $driver)
+                        <div class="train-ai-bar">
+                            <span>{{ $driver['label'] }}</span>
+                            <div class="train-ai-track"><i style="width: {{ max(0, min(100, (float) $driver['ratio_percent'])) }}%"></i></div>
+                            <b>{{ number_format((float) $driver['awarded'], 1) }}/{{ number_format((float) $driver['weight'], 0) }}</b>
+                        </div>
+                    @empty
+                        <p class="train-ai-empty">No LMS signals yet. Add a check-in or complete a lesson, quiz, or assignment to activate the rules.</p>
+                    @endforelse
+                </div>
+                <div class="train-ai-foot">
+                    <div class="train-ai-tip">
+                        <i class="fa-solid {{ $aiRecommendation['icon'] ?? 'fa-lightbulb' }}" aria-hidden="true"></i>
+                        <div>
+                            <strong>{{ $aiRecommendation['title'] ?? 'Add your first check-in' }}</strong>
+                            <span>{{ $aiRecommendation['detail'] ?? 'Record a study snapshot so the rules have more evidence.' }}</span>
+                        </div>
+                    </div>
+                    <div class="train-ai-actions">
+                        <a href="{{ route('student.ai-trainer.index') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-sliders"></i> Open workspace</a>
+                        <a href="{{ route('student.assistant.index') }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-robot"></i> Ask assistant</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    @endif
+
     {{-- ═══ OVERDUE WARNING ═══ --}}
     @if($overdueCount > 0)
         <div class="overdue-strip">
@@ -1587,6 +1640,50 @@
         body.light-mode .student-assessment { box-shadow:0 14px 34px rgba(31,52,88,.10); }
         body.light-mode .student-signal,.light-mode .student-recommendation { background:rgba(36,73,198,.035); }
         .student-assessment:focus-within { border-color:var(--assessment-accent); }
+
+        /* Train Your AI — deterministic readiness panel */
+        .train-ai-panel {
+            margin:0; overflow:hidden;
+            border:1px solid var(--dash-line, rgba(153,174,214,.18));
+            border-radius:18px;
+            background:linear-gradient(130deg, rgba(77,143,240,.11), transparent 58%), var(--dash-surface, #151c2c);
+            box-shadow:0 14px 34px rgba(3,8,20,.16);
+        }
+        .train-ai-on_track { --ai-accent:#34d399; }
+        .train-ai-watch { --ai-accent:#fbbf24; }
+        .train-ai-at_risk { --ai-accent:#fb7185; }
+        .train-ai-insufficient_data { --ai-accent:#62c9f5; }
+        .train-ai-head { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding:18px 22px; border-bottom:1px solid var(--dash-line, rgba(153,174,214,.18)); }
+        .train-ai-copy { min-width:0; }
+        .train-ai-eyebrow { display:inline-flex; align-items:center; gap:6px; color:var(--ai-accent, #62c9f5); font-size:.6rem; font-weight:850; letter-spacing:.11em; text-transform:uppercase; }
+        .train-ai-copy h2 { margin:4px 0 0; color:var(--dash-text, #eef4ff); font-size:1.05rem; letter-spacing:-.02em; }
+        .train-ai-copy p { max-width:720px; margin:6px 0 0; color:var(--dash-muted, #98a7c4); font-size:.76rem; line-height:1.55; }
+        .train-ai-score { display:flex; flex:0 0 auto; flex-direction:column; align-items:flex-end; gap:2px; text-align:right; }
+        .train-ai-score strong { color:var(--ai-accent, #62c9f5); font-size:1.6rem; line-height:1; }
+        .train-ai-score span { color:var(--dash-text, #eef4ff); font-size:.64rem; font-weight:850; letter-spacing:.07em; }
+        .train-ai-score small { color:var(--dash-muted, #98a7c4); font-size:.6rem; }
+        .train-ai-body { padding:14px 22px 18px; }
+        .train-ai-bars { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+        .train-ai-bar { display:grid; grid-template-columns:1fr auto; gap:3px 8px; padding:9px 10px; border:1px solid var(--dash-line, rgba(153,174,214,.18)); border-radius:10px; background:rgba(77,143,240,.035); }
+        .train-ai-bar > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dash-muted, #98a7c4); font-size:.62rem; font-weight:750; }
+        .train-ai-bar > b { color:var(--dash-text, #eef4ff); font-size:.62rem; white-space:nowrap; }
+        .train-ai-track { grid-column:1 / -1; height:5px; overflow:hidden; border-radius:999px; background:rgba(153,174,214,.14); }
+        .train-ai-track i { display:block; height:100%; border-radius:inherit; background:var(--ai-accent, #62c9f5); }
+        .train-ai-empty { grid-column:1 / -1; margin:0; padding:10px 2px; color:var(--dash-muted, #98a7c4); font-size:.68rem; line-height:1.5; }
+        .train-ai-foot { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:12px; }
+        .train-ai-tip { display:flex; align-items:flex-start; gap:9px; min-width:0; }
+        .train-ai-tip > i { margin-top:2px; color:var(--ai-accent, #62c9f5); }
+        .train-ai-tip div { display:flex; min-width:0; flex-direction:column; gap:2px; }
+        .train-ai-tip strong { color:var(--dash-text, #eef4ff); font-size:.7rem; }
+        .train-ai-tip span { color:var(--dash-muted, #98a7c4); font-size:.64rem; line-height:1.4; }
+        .train-ai-actions { display:flex; flex:0 0 auto; gap:7px; }
+        body.light-mode .train-ai-panel { box-shadow:0 14px 34px rgba(31,52,88,.10); }
+        @media (max-width:900px) { .train-ai-bars { grid-template-columns:1fr; } }
+        @media (max-width:720px) {
+            .train-ai-head, .train-ai-foot { align-items:flex-start; flex-direction:column; }
+            .train-ai-score { align-items:flex-start; text-align:left; }
+            .train-ai-actions { flex-wrap:wrap; }
+        }
 
         /* Analytics shell, cards, charts and KPI tiles live in resources/css/charts.css. */
         .analytics-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

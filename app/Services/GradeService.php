@@ -36,13 +36,15 @@ class GradeService
                 ? round(($points / $gradeItem->max_points) * 100, 2)
                 : 0;
 
+            $actorId = $data['changed_by'] ?? auth()->id();
+
             $grade = Grade::create([
                 'grade_item_id' => $gradeItem->id,
                 'student_id' => $data['student_id'],
                 'points' => $points,
                 'score_percent' => $scorePercent,
                 'letter_grade' => $data['letter_grade'] ?? $this->percentageToLetter($scorePercent),
-                'graded_by' => auth()->id(),
+                'graded_by' => $actorId,
                 'graded_at' => now(),
                 'feedback' => $data['feedback'] ?? null,
                 'is_override' => $data['is_override'] ?? false,
@@ -60,13 +62,13 @@ class GradeService
                 'new_percent' => $scorePercent,
                 'previous_letter' => null,
                 'new_letter' => $grade->letter_grade,
-                'changed_by' => auth()->id(),
+                'changed_by' => $actorId,
                 'change_reason' => 'Initial grade created',
                 'changed_at' => now(),
             ]);
 
             AuditLog::create([
-                'user_id' => auth()->id(),
+                'user_id' => $actorId,
                 'action' => 'create',
                 'resource_type' => \App\Models\Grade::class,
                 'resource_id' => $grade->id,
@@ -84,6 +86,7 @@ class GradeService
     {
         return DB::transaction(function () use ($grade, $data) {
             $oldPercent = $grade->score_percent;
+            $actorId = $data['changed_by'] ?? auth()->id();
 
             $points = (float) ($data['points'] ?? $grade->points);
             $scorePercent = $grade->item->max_points > 0
@@ -97,7 +100,7 @@ class GradeService
                 'feedback' => $data['feedback'] ?? $grade->feedback,
                 'is_override' => $data['is_override'] ?? $grade->is_override,
                 'override_note' => $data['override_note'] ?? $grade->override_note,
-                'graded_by' => auth()->id(),
+                'graded_by' => $actorId,
                 'graded_at' => now(),
             ]);
 
@@ -113,14 +116,14 @@ class GradeService
                     'new_percent' => $scorePercent,
                     'previous_letter' => $grade->letter_grade,
                     'new_letter' => $grade->letter_grade,
-                    'changed_by' => auth()->id(),
+                    'changed_by' => $actorId,
                     'change_reason' => $data['reason'] ?? 'Grade updated',
                     'changed_at' => now(),
                 ]);
             }
 
             AuditLog::create([
-                'user_id' => auth()->id(),
+                'user_id' => $actorId,
                 'action' => 'update',
                 'resource_type' => \App\Models\Grade::class,
                 'resource_id' => $grade->id,

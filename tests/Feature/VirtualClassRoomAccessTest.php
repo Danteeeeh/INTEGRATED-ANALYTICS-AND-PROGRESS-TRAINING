@@ -1028,6 +1028,37 @@ class VirtualClassRoomAccessTest extends TestCase
             ->assertJsonStructure(['url', 'token', 'identity', 'name']);
     }
 
+    public function test_token_endpoint_accepts_a_404_for_a_room_that_does_not_exist_yet(): void
+    {
+        // LiveKit /rtc/validate answers 404 "requested room does not exist"
+        // for a valid token to a room nobody has joined. The first instructor
+        // creates the room with its WebSocket join, so rejecting this 404
+        // blocked every brand-new classroom even with correct API keys.
+        Cache::flush();
+        $this->configureLiveKit();
+        config(['services.livekit.verify_in_tests' => true]);
+
+        Http::fake([
+            'https://test-project.livekit.cloud/rtc/validate*' => Http::response(
+                'requested room does not exist',
+                404
+            ),
+        ]);
+
+        $room = $this->makeRoom();
+
+        $this->actingAs($this->enrolledStudent)
+            ->postJson(route('student.classes.virtual_classes.token', [$this->class, $room]))
+            ->assertOk()
+            ->assertJsonStructure(['url', 'token', 'identity', 'name']);
+
+        $this->assertDatabaseHas('virtual_class_attendees', [
+            'virtual_class_id' => $room->id,
+            'user_id' => $this->enrolledStudent->id,
+            'attendance_status' => 'present',
+        ]);
+    }
+
     public function test_room_client_redacts_tokens_and_avoids_overbroad_token_error_matching(): void
     {
         $client = (string) file_get_contents(base_path('resources/js/virtual-classroom.js'));

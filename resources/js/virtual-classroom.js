@@ -181,10 +181,16 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     function attachTrack(track, p) {
         if (!track || !p) return;
         const key = tileKeyFor(track, p); const tile = getTile(key, tileNameFor(track, p));
+        // A track can arrive from TrackSubscribed and again from the Connected
+        // snapshot. Without detaching first, the browser gets two <video>
+        // elements stacked in one tile and two <audio> elements playing the
+        // same participant (echo/double audio).
+        track.detach().forEach(node => node.remove());
         const element = track.attach(); element.autoplay = true; element.playsInline = true;
+        element.dataset.vcTrack = track.sid || '';
         element.style.width = '100%'; element.style.height = '100%';
         element.style.objectFit = track.source === Track.Source.ScreenShare ? 'contain' : 'cover'; element.style.background = '#020617';
-        if (track.kind === Track.Kind.Video) { const h = tile.querySelector('.vc-tile-video'); h.appendChild(element); h.hidden = false; tile.querySelector('.vc-tile-avatar').hidden = true; }
+        if (track.kind === Track.Kind.Video) { const h = tile.querySelector('.vc-tile-video'); h.replaceChildren(element); h.hidden = false; tile.querySelector('.vc-tile-avatar').hidden = true; }
         else el.audioRoot.appendChild(element);
     }
     function detachTrack(track, p) {
@@ -318,8 +324,16 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         room.on(RoomEvent.TrackUnsubscribed, (t, pub, p) => detachTrack(t, p));
         room.on(RoomEvent.TrackMuted, (pub, p) => { if (pub.source === Track.Source.Camera) syncTileCamera(p); });
         room.on(RoomEvent.TrackUnmuted, (pub, p) => { if (pub.source === Track.Source.Camera) syncTileCamera(p); });
-        room.on(RoomEvent.LocalTrackPublished, (pub) => { if (pub.track) attachTrack(pub.track, room.localParticipant); });
-        room.on(RoomEvent.LocalTrackUnpublished, (pub) => { if (pub?.track) detachTrack(pub.track, room.localParticipant); syncDeviceButtons(); });
+        room.on(RoomEvent.LocalTrackPublished, (pub) => {
+            if (pub?.source === Track.Source.ScreenShare) screenEnabled = true;
+            if (pub.track) attachTrack(pub.track, room.localParticipant);
+            syncDeviceButtons();
+        });
+        room.on(RoomEvent.LocalTrackUnpublished, (pub) => {
+            if (pub?.source === Track.Source.ScreenShare) screenEnabled = false;
+            if (pub?.track) detachTrack(pub.track, room.localParticipant);
+            syncDeviceButtons();
+        });
         room.on(RoomEvent.ActiveSpeakersChanged, () => renderTileBadges());
         room.on(RoomEvent.DataReceived, (payload, p) => {
             let m; try { m = JSON.parse(new TextDecoder().decode(payload)); } catch (_) { return; } if (!m || typeof m !== 'object') return;

@@ -42,4 +42,15 @@ return [
         'verify_token' => env('LIVEKIT_VERIFY_TOKEN', true),
     ],
 
+    /*
+     * No external AI provider ships with this LMS. The keys exist only so the
+     * monitoring dashboard can report whether an API integration was actually
+     * configured; empty values keep the "No AI API integration detected" state.
+     */
+    'ai' => [
+        'provider' => env('AI_PROVIDER'),
+        'api_key' => env('AI_API_KEY'),
+        'model' => env('AI_MODEL'),
+    ],
+
 ];

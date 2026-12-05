@@ -101,6 +101,12 @@
                         <span class="link-hint">Choose course</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'exam_integrity' ? 'active' : '' }}">
+                    <a href="{{ route('instructor.exam-integrity.index') }}" class="nav-link" @if($activeNav === 'exam_integrity') aria-current="page" @endif>
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Exam Integrity</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'question_banks' ? 'active' : '' }}">
                     <a href="{{ route('instructor.question_banks.index') }}" class="nav-link" @if($activeNav === 'question_banks') aria-current="page" @endif>
                         <i class="fa-solid fa-database"></i>
@@ -160,6 +166,12 @@
                         <span class="link-hint">Choose class</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'grading' ? 'active' : '' }}">
+                    <a href="{{ route('instructor.grading.index') }}" class="nav-link" @if($activeNav === 'grading') aria-current="page" @endif>
+                        <i class="fa-solid fa-table-list"></i>
+                        <span>WW / PT / QA Grade Sheets</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'learning_plans' ? 'active' : '' }}">
                     <a href="{{ route('instructor.classes.index', ['feature' => 'learning_plans']) }}" class="nav-link" @if($activeNav === 'learning_plans') aria-current="page" @endif>
                         <i class="fa-solid fa-route"></i>
@@ -185,6 +197,12 @@
                     <a href="{{ route('instructor.reports.index') }}" class="nav-link" @if($activeNav === 'reports') aria-current="page" @endif>
                         <i class="fa-solid fa-file-lines"></i>
                         <span>LMS Reports</span>
+                    </a>
+                </li>
+                <li class="nav-item {{ $activeNav === 'modality' ? 'active' : '' }}">
+                    <a href="{{ route('instructor.modality.index') }}" class="nav-link" @if($activeNav === 'modality') aria-current="page" @endif>
+                        <i class="fa-solid fa-people-arrows"></i>
+                        <span>Modality Report</span>
                     </a>
                 </li>
             </ul>

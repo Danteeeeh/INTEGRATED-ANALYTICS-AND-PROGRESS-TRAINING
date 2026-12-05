@@ -286,6 +286,17 @@
                         @error('name')<span class="field-error">{{ $message }}</span>@enderror
                     </div>
                     <div class="period-field">
+                        <label for="academic_year">Academic year</label>
+                        <input id="academic_year" type="text" name="academic_year" value="{{ old('academic_year') }}" maxlength="20" placeholder="e.g. 2025-2026">
+                        <span class="field-help">Used by the F2F vs Online report filter.</span>
+                        @error('academic_year')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="period-field">
+                        <label for="semester">Semester</label>
+                        <input id="semester" type="text" name="semester" value="{{ old('semester') }}" maxlength="40" placeholder="e.g. 1st Semester">
+                        @error('semester')<span class="field-error">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="period-field">
                         <label for="start_date">Start date <span class="required">*</span></label>
                         <input id="start_date" type="date" name="start_date" value="{{ old('start_date') }}" required>
                         @error('start_date')<span class="field-error">{{ $message }}</span>@enderror
