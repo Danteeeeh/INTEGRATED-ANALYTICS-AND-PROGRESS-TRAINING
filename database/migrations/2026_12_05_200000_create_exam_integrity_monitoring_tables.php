@@ -14,22 +14,40 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('ai_usage_logs', function (Blueprint $table) {
-            $table->string('source', 20)->default('local_feature')->after('feature');
-            $table->string('provider', 40)->nullable()->after('source');
-            $table->string('model', 80)->nullable()->after('provider');
-            $table->string('status', 20)->default('success')->after('action');
-            $table->unsignedSmallInteger('http_status')->nullable()->after('status');
-            $table->unsignedInteger('prompt_tokens')->nullable();
-            $table->unsignedInteger('completion_tokens')->nullable();
-            $table->unsignedInteger('total_tokens')->nullable();
-            $table->decimal('estimated_cost', 12, 6)->nullable();
-            $table->unsignedInteger('duration_ms')->nullable();
-            $table->text('error_message')->nullable();
+        // MariaDB/MySQL DDL is not transactional, so a failure part-way through
+        // this migration leaves the tables it already created behind. They are
+        // brand new and only used by this migration, so clear any partial build
+        // before recreating them (a no-op on a clean database).
+        foreach ([
+            'exam_investigation_notes',
+            'exam_integrity_alerts',
+            'exam_integrity_rules',
+            'exam_activity_logs',
+            'exam_monitoring_sessions',
+        ] as $table) {
+            Schema::dropIfExists($table);
+        }
 
-            $table->index(['source', 'created_at']);
-            $table->index(['status', 'created_at']);
-        });
+        // The ai_usage_logs columns may already exist if an earlier run of this
+        // migration failed after this block committed.
+        if (! Schema::hasColumn('ai_usage_logs', 'source')) {
+            Schema::table('ai_usage_logs', function (Blueprint $table) {
+                $table->string('source', 20)->default('local_feature')->after('feature');
+                $table->string('provider', 40)->nullable()->after('source');
+                $table->string('model', 80)->nullable()->after('provider');
+                $table->string('status', 20)->default('success')->after('action');
+                $table->unsignedSmallInteger('http_status')->nullable()->after('status');
+                $table->unsignedInteger('prompt_tokens')->nullable();
+                $table->unsignedInteger('completion_tokens')->nullable();
+                $table->unsignedInteger('total_tokens')->nullable();
+                $table->decimal('estimated_cost', 12, 6)->nullable();
+                $table->unsignedInteger('duration_ms')->nullable();
+                $table->text('error_message')->nullable();
+
+                $table->index(['source', 'created_at']);
+                $table->index(['status', 'created_at']);
+            });
+        }
 
         Schema::create('exam_monitoring_sessions', function (Blueprint $table) {
             $table->id();
@@ -68,7 +86,9 @@ return new class extends Migration
             $table->string('user_agent', 255)->nullable();
             $table->timestamps();
 
-            $table->index(['exam_monitoring_session_id', 'occurred_at']);
+            // Explicit name: the generated one is 63 chars, one under MariaDB's
+            // 64 char identifier limit.
+            $table->index(['exam_monitoring_session_id', 'occurred_at'], 'exam_activity_logs_session_occurred_index');
             $table->index(['exam_id', 'event_type', 'occurred_at']);
             $table->index(['student_id', 'occurred_at']);
             $table->index(['event_type', 'occurred_at']);
@@ -111,7 +131,9 @@ return new class extends Migration
             $table->timestamp('reviewed_at')->nullable();
             $table->timestamps();
 
-            $table->unique(['exam_monitoring_session_id', 'rule_id']);
+            // Explicit name: the generated name is 63 chars, too close to
+            // MariaDB's 64 char identifier limit.
+            $table->unique(['exam_monitoring_session_id', 'rule_id'], 'exam_alert_session_rule_unique');
             $table->index(['exam_id', 'status']);
             $table->index(['student_id', 'status']);
             $table->index(['status', 'created_at']);
@@ -125,8 +147,10 @@ return new class extends Migration
             $table->text('note');
             $table->timestamps();
 
-            $table->index(['exam_monitoring_session_id', 'created_at']);
-            $table->index(['user_id', 'created_at']);
+            // Explicit name: the generated name is 68 chars and MariaDB rejects
+            // identifiers longer than 64.
+            $table->index(['exam_monitoring_session_id', 'created_at'], 'exam_investigation_session_created_index');
+            $table->index(['user_id', 'created_at'], 'exam_investigation_user_created_index');
         });
     }
 
