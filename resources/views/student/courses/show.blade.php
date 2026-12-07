@@ -18,6 +18,8 @@
     $courseTitle = $course->name ?? $course->title ?? 'Course Details';
     $courseDescription = trim((string) ($course->description ?? ''));
     $courseClass = $courseClass ?? null;
+    $releasedGradesCount = (int) ($releasedGradesCount ?? 0);
+    $currentLmsGrade = $currentLmsGrade ?? null;
     $virtualClassesCount = (int) ($virtualClassesCount ?? 0);
     $upcomingVirtualClassesCount = (int) ($upcomingVirtualClassesCount ?? 0);
     $liveVirtualClass = $liveVirtualClass ?? null;
@@ -53,6 +55,18 @@
             <h1 id="course-detail-title">{{ $courseTitle }}</h1>
             <p>{{ $courseDescription !== '' ? $courseDescription : 'Build your progress through modules, assignments, and quizzes.' }}</p>
             <div class="course-detail-meta" aria-label="Course summary">
+                @if($courseClass)
+                    <span><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> {{ $courseClass->code }}</span>
+                    @if($courseClass->instructor?->full_name)
+                        <span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> {{ $courseClass->instructor->full_name }}</span>
+                    @endif
+                    @if($courseClass->schedule)
+                        <span><i class="fa-solid fa-calendar-week" aria-hidden="true"></i> {{ $courseClass->schedule }}</span>
+                    @endif
+                    @if($courseClass->room)
+                        <span><i class="fa-solid fa-door-open" aria-hidden="true"></i> {{ $courseClass->room }}</span>
+                    @endif
+                @endif
                 @if($course->credits)
                     <span><i class="fa-solid fa-award" aria-hidden="true"></i> {{ $course->credits }} credits</span>
                 @endif
@@ -228,6 +242,27 @@
                 <span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
             </span>
         </a>
+
+        <a href="{{ $courseClass ? route('student.classes.gradebook.index', $courseClass) : route('student.classes.index', ['feature' => 'gradebook']) }}" class="course-content-card course-content-card-indigo" aria-label="Open class gradebook">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i></span>
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Scores</span>
+                <strong>Gradebook</strong>
+                <small>
+                    @if($releasedGradesCount > 0)
+                        {{ $releasedGradesCount }} released {{ \Illuminate\Support\Str::plural('item', $releasedGradesCount) }} · {{ number_format($currentLmsGrade, 1) }}% LMS avg.
+                    @else
+                        Review your released assessment scores and instructor feedback.
+                    @endif
+                </small>
+            </span>
+            <span class="course-content-footer">
+                <span>{{ $currentLmsGrade !== null ? number_format($currentLmsGrade, 1).'% LMS avg' : 'View released scores' }}</span>
+                <span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </span>
+        </a>
     </div>
 
     {{-- ═══ INCOMPLETE ITEMS ═══ --}}
@@ -299,7 +334,7 @@
 
 @push('styles')
 <style>
-    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); --course-cyan:#0ea5e9; --course-cyan-soft:rgba(14,165,233,.14); }
+    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); --course-cyan:#0ea5e9; --course-cyan-soft:rgba(14,165,233,.14); --course-indigo:#3b82f6; --course-indigo-soft:rgba(59,130,246,.14); }
     .course-detail-hero { position:relative; display:flex; justify-content:space-between; gap:24px; overflow:hidden; padding:28px; border:1px solid rgba(98,201,245,.22); border-radius:20px; background:linear-gradient(135deg,rgba(16,43,103,.98),rgba(20,67,104,.96) 56%,rgba(4,120,87,.90)); box-shadow:0 22px 52px rgba(3,8,20,.26); color:#fff; }
     .course-detail-hero::after { content:""; position:absolute; right:-8%; bottom:-70%; width:46%; height:220%; border-radius:50%; background:radial-gradient(circle,rgba(110,231,183,.22),transparent 65%); pointer-events:none; }
     .course-detail-hero-main { position:relative; z-index:1; min-width:0; }
@@ -341,6 +376,7 @@
     .course-content-card-violet { --card-accent:var(--course-violet); --card-soft:var(--course-violet-soft); }
     .course-content-card-rose { --card-accent:var(--course-rose); --card-soft:var(--course-rose-soft); }
     .course-content-card-cyan { --card-accent:var(--course-cyan); --card-soft:var(--course-cyan-soft); }
+    .course-content-card-indigo { --card-accent:var(--course-indigo); --card-soft:var(--course-indigo-soft); }
     .course-content-card-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
     .course-content-card.has-new-notif { border-color:var(--card-accent); box-shadow:0 0 0 1px var(--card-soft), 0 14px 30px rgba(3,8,20,.16); }
     .course-card-notif-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.64rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--card-accent); box-shadow:0 4px 12px rgba(0,0,0,.18); }

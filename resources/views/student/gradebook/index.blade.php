@@ -14,7 +14,9 @@
             <span class="user-status active">{{ number_format($overallPercent, 1) }}&percnt; overall</span>
         </x-slot>
         <x-slot name="actions">
-            <a href="{{ route('student.classes.show', $class) }}" class="btn btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            <a href="{{ $class->course ? route('student.courses.show', $class->course) : route('student.classes.index', ['feature' => 'gradebook']) }}" class="btn btn-secondary">
+                <i class="fa-solid fa-arrow-left"></i> Back to Course
+            </a>
         </x-slot>
     </x-user-page-header>
 

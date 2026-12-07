@@ -94,9 +94,9 @@
                                        class="btn {{ $isGradebookFeature ? 'btn-primary' : 'btn-secondary' }} btn-sm">
                                         <i class="fa-solid fa-chart-bar"></i> View Grades
                                     </a>
-                                    <a href="{{ route('student.classes.show', $class) }}"
+                                    <a href="{{ $class->course ? route('student.courses.show', $class->course) : route('student.classes.show', $class) }}"
                                        class="btn {{ (!$isVirtualFeature && !$isGradebookFeature) ? 'btn-primary' : 'btn-secondary' }} btn-sm">
-                                        <i class="fa-solid fa-eye"></i> Open
+                                        <i class="fa-solid fa-book-open"></i> Open Course
                                     </a>
                                 </div>
                             </div>

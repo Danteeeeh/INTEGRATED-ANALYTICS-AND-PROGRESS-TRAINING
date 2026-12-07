@@ -7,6 +7,7 @@ use App\Models\AssignmentSubmission;
 use App\Models\ClassModel;
 use App\Models\Course;
 use App\Models\ExamAttempt;
+use App\Models\Grade;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\QuizAttempt;
@@ -151,8 +152,22 @@ class CourseController extends Controller
             ->get();
 
         $courseClass = $classIds->isNotEmpty()
-            ? ClassModel::whereIn('id', $classIds)->orderBy('code')->first()
+            ? ClassModel::whereIn('id', $classIds)
+                ->with(['instructor', 'academicPeriod', 'section'])
+                ->orderBy('code')
+                ->first()
             : null;
+
+        $releasedGrades = $courseClass
+            ? Grade::where('student_id', $student->id)
+                ->whereHas('item', function ($q) use ($courseClass) {
+                    $q->where('class_id', $courseClass->id)
+                        ->where('is_released', true);
+                })
+                ->get()
+            : collect();
+        $releasedGradesCount = $releasedGrades->count();
+        $currentLmsGrade = $releasedGradesCount > 0 ? round((float) $releasedGrades->avg('score_percent'), 1) : null;
 
         $courseVirtualClasses = $classIds->isNotEmpty()
             ? VirtualClass::whereIn('class_id', $classIds)
@@ -175,6 +190,8 @@ class CourseController extends Controller
         return view('student.courses.show', compact(
             'course',
             'courseClass',
+            'releasedGradesCount',
+            'currentLmsGrade',
             'virtualClassesCount',
             'upcomingVirtualClassesCount',
             'liveVirtualClass',
