@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\AssignmentSubmission;
+use App\Models\ClassModel;
 use App\Models\Course;
 use App\Models\ExamAttempt;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\QuizAttempt;
+use App\Models\VirtualClass;
 use App\Services\ContentProgressService;
 use App\Services\CourseService;
 use Illuminate\View\View;
@@ -139,8 +141,32 @@ class CourseController extends Controller
             ->limit(5)
             ->get();
 
+        $courseClass = $classIds->isNotEmpty()
+            ? ClassModel::whereIn('id', $classIds)->orderBy('code')->first()
+            : null;
+
+        $courseVirtualClasses = $classIds->isNotEmpty()
+            ? VirtualClass::whereIn('class_id', $classIds)
+                ->orderBy('meeting_date', 'asc')
+                ->orderBy('start_time', 'asc')
+                ->get()
+            : collect();
+        $courseVirtualClasses->each->syncStatus();
+
+        $virtualClassesCount = $courseVirtualClasses->count();
+        $upcomingVirtualClassesCount = $courseVirtualClasses
+            ->whereIn('status', [VirtualClass::STATUS_SCHEDULED, VirtualClass::STATUS_ONGOING])
+            ->count();
+        $liveVirtualClass = $courseVirtualClasses->first(
+            fn (VirtualClass $vc) => $vc->studentCanJoin()
+        );
+
         return view('student.courses.show', compact(
             'course',
+            'courseClass',
+            'virtualClassesCount',
+            'upcomingVirtualClassesCount',
+            'liveVirtualClass',
             'modulesCount',
             'assignmentsCount',
             'quizzesCount',

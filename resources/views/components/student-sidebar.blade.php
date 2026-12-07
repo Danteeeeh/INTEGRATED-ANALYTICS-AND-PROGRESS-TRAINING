@@ -95,10 +95,9 @@
             <button type="button" class="nav-group-label" data-sidebar-group="classroom" aria-expanded="true">Classroom</button>
             <ul class="nav-list">
                 <li class="nav-item {{ $activeNav === 'virtual_classes' ? 'active' : '' }}">
-                    <a href="{{ route('student.classes.index') }}" class="nav-link" @if($activeNav === 'virtual_classes') aria-current="page" @endif>
+                    <a href="{{ route('student.classes.index', ['feature' => 'virtual_classes']) }}" class="nav-link" @if($activeNav === 'virtual_classes') aria-current="page" @endif>
                         <i class="fa-solid fa-video"></i>
                         <span>Virtual Classes</span>
-                        <span class="link-hint">Pick class</span>
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'announcements' ? 'active' : '' }}">
@@ -133,10 +132,9 @@
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'gradebook' ? 'active' : '' }}">
-                    <a href="{{ route('student.classes.index') }}" class="nav-link" @if($activeNav === 'gradebook') aria-current="page" @endif>
+                    <a href="{{ route('student.classes.index', ['feature' => 'gradebook']) }}" class="nav-link" @if($activeNav === 'gradebook') aria-current="page" @endif>
                         <i class="fa-solid fa-graduation-cap"></i>
                         <span>My Grades</span>
-                        <span class="link-hint">Pick class</span>
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'official_grades' ? 'active' : '' }}">

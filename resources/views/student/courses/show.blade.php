@@ -17,6 +17,13 @@
     $overallProgress = (int) round(($modulesProgress + $assignmentsProgress + $quizzesProgress + $examsProgress) / 4);
     $courseTitle = $course->name ?? $course->title ?? 'Course Details';
     $courseDescription = trim((string) ($course->description ?? ''));
+    $courseClass = $courseClass ?? null;
+    $virtualClassesCount = (int) ($virtualClassesCount ?? 0);
+    $upcomingVirtualClassesCount = (int) ($upcomingVirtualClassesCount ?? 0);
+    $liveVirtualClass = $liveVirtualClass ?? null;
+    $virtualClassUrl = $courseClass
+        ? route('student.classes.virtual_classes.index', $courseClass)
+        : route('student.classes.index', ['feature' => 'virtual_classes']);
 @endphp
 
 @section('content')
@@ -130,6 +137,27 @@
             <span class="course-content-copy"><span class="course-content-label">Major</span><strong>Exams</strong><small>{{ $examsCount }} exams - midterm, final, etc.</small></span>
             <span class="course-content-footer"><span>{{ $examsProgress }}&percnt; completed</span><span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></span>
         </a>
+
+        <a href="{{ $virtualClassUrl }}" class="course-content-card course-content-card-cyan" aria-label="Open virtual classes">
+            <span class="course-content-icon"><i class="fa-solid fa-video" aria-hidden="true"></i></span>
+            <span class="course-content-copy">
+                <span class="course-content-label">{{ $liveVirtualClass ? 'Live Now' : 'Classroom' }}</span>
+                <strong>Virtual Classes</strong>
+                <small>
+                    @if($liveVirtualClass)
+                        Live session ongoing: {{ $liveVirtualClass->title }}
+                    @elseif($upcomingVirtualClassesCount > 0)
+                        {{ $upcomingVirtualClassesCount }} upcoming {{ \Illuminate\Support\Str::plural('session', $upcomingVirtualClassesCount) }} ready to view.
+                    @else
+                        {{ $virtualClassesCount }} virtual {{ \Illuminate\Support\Str::plural('session', $virtualClassesCount) }} in this course.
+                    @endif
+                </small>
+            </span>
+            <span class="course-content-footer">
+                <span>{{ $liveVirtualClass ? 'Join live room' : 'Open virtual class' }}</span>
+                <span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </span>
+        </a>
     </div>
 
     {{-- ═══ INCOMPLETE ITEMS ═══ --}}
@@ -201,7 +229,7 @@
 
 @push('styles')
 <style>
-    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); }
+    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); --course-cyan:#0ea5e9; --course-cyan-soft:rgba(14,165,233,.14); }
     .course-detail-hero { position:relative; display:flex; justify-content:space-between; gap:24px; overflow:hidden; padding:28px; border:1px solid rgba(98,201,245,.22); border-radius:20px; background:linear-gradient(135deg,rgba(16,43,103,.98),rgba(20,67,104,.96) 56%,rgba(4,120,87,.90)); box-shadow:0 22px 52px rgba(3,8,20,.26); color:#fff; }
     .course-detail-hero::after { content:""; position:absolute; right:-8%; bottom:-70%; width:46%; height:220%; border-radius:50%; background:radial-gradient(circle,rgba(110,231,183,.22),transparent 65%); pointer-events:none; }
     .course-detail-hero-main { position:relative; z-index:1; min-width:0; }
@@ -242,6 +270,7 @@
     .course-content-card-amber { --card-accent:var(--course-amber); --card-soft:var(--course-amber-soft); }
     .course-content-card-violet { --card-accent:var(--course-violet); --card-soft:var(--course-violet-soft); }
     .course-content-card-rose { --card-accent:var(--course-rose); --card-soft:var(--course-rose-soft); }
+    .course-content-card-cyan { --card-accent:var(--course-cyan); --card-soft:var(--course-cyan-soft); }
     .course-content-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; color:var(--card-accent); background:var(--card-soft); }
     .course-content-copy { display:flex; min-width:0; flex:1; flex-direction:column; }
     .course-content-label { color:var(--card-accent); font-size:.61rem; font-weight:850; letter-spacing:.11em; text-transform:uppercase; }
