@@ -15,6 +15,9 @@
         icon="fa-chart-bar"
     >
         <x-slot name="actions">
+            <a href="{{ route('instructor.classes.grading.f2f.index', $class) }}" class="btn btn-secondary">
+                <i class="fa-solid fa-chalkboard-user"></i> F2F Manual Grading
+            </a>
             <button type="button" onclick="exportGrades()" class="btn btn-secondary">
                 <i class="fa-solid fa-download"></i> Export
             </button>
@@ -115,7 +118,10 @@
                         @foreach($gradeItems as $item)
                             <th>
                                 <div style="font-size:0.85rem;font-weight:600">{{ $item->title }}</div>
-                                <div class="user-email">{{ $item->max_points }} pts</div>
+                                <div class="user-email">
+                                    {{ $item->max_points }} pts
+                                    · <span>{{ $item->isFaceToFace() ? 'F2F' : ($item->is_home_based ? 'Home' : 'Online') }}</span>
+                                </div>
                             </th>
                         @endforeach
                         <th title="Earned points out of possible points across released, graded items">

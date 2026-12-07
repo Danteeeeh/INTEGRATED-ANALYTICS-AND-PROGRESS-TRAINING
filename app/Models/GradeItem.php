@@ -28,6 +28,14 @@ class GradeItem extends Model
 
     public const TYPE_OTHER = 'other';
 
+    public const DELIVERY_IN_PERSON = 'in_person';
+
+    public const DELIVERY_ONLINE = 'online';
+
+    public const DELIVERY_HOME_BASED = 'home_based';
+
+    public const DELIVERY_ALTERNATIVE = 'alternative';
+
     protected $fillable = [
         'class_id',
         'title',
@@ -105,5 +113,33 @@ class GradeItem extends Model
     public function scopeHomeBased($query)
     {
         return $query->where('is_home_based', true);
+    }
+
+    public function scopeFaceToFace($query)
+    {
+        return $query
+            ->where('is_home_based', false)
+            ->where('delivery_mode', self::DELIVERY_IN_PERSON)
+            ->whereNull('related_type');
+    }
+
+    public function isFaceToFace(): bool
+    {
+        return ! $this->is_home_based
+            && $this->delivery_mode === self::DELIVERY_IN_PERSON
+            && $this->related_type === null;
+    }
+
+    public function modalityBucket(): string
+    {
+        if ($this->is_home_based || $this->delivery_mode === self::DELIVERY_HOME_BASED) {
+            return 'home_based';
+        }
+
+        if ($this->isFaceToFace()) {
+            return 'f2f';
+        }
+
+        return 'online';
     }
 }

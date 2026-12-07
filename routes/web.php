@@ -64,6 +64,7 @@ use App\Http\Controllers\Instructor\ClassController as InstructorClassController
 use App\Http\Controllers\Instructor\CourseController as InstructorCourseController;
 use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
 use App\Http\Controllers\Instructor\EnrollmentController as InstructorEnrollmentController;
+use App\Http\Controllers\Instructor\F2fGradingController as InstructorF2fGradingController;
 use App\Http\Controllers\Instructor\GradebookController as InstructorGradebookController;
 use App\Http\Controllers\Instructor\GradingConfigurationController as InstructorGradingConfigController;
 use App\Http\Controllers\Instructor\GradingSchemeController as InstructorGradingSchemeController;
@@ -777,6 +778,18 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::post('/home-items', [InstructorHomeAssessmentController::class, 'store'])->name('home.store');
                 Route::get('/home-items/{gradeItem}', [InstructorHomeAssessmentController::class, 'show'])->name('home.show');
                 Route::post('/home-submissions/{submission}/evaluate', [InstructorHomeAssessmentController::class, 'evaluate'])->name('home.evaluate');
+
+                // Manual Face-to-Face (F2F) assessment items & spreadsheet score encoding
+                Route::prefix('f2f')->name('f2f.')->group(function () {
+                    Route::get('/', [InstructorF2fGradingController::class, 'index'])->name('index');
+                    Route::post('/items', [InstructorF2fGradingController::class, 'storeItem'])->name('items.store');
+                    Route::put('/items/{gradeItem}', [InstructorF2fGradingController::class, 'updateItem'])
+                        ->whereNumber('gradeItem')->name('items.update');
+                    Route::delete('/items/{gradeItem}', [InstructorF2fGradingController::class, 'destroyItem'])
+                        ->whereNumber('gradeItem')->name('items.destroy');
+                    Route::post('/scores', [InstructorF2fGradingController::class, 'saveScores'])->name('scores.save');
+                    Route::get('/export', [InstructorF2fGradingController::class, 'exportCsv'])->name('export');
+                });
             });
 
             Route::prefix('{class}/calendar')->name('calendar.')->group(function () {

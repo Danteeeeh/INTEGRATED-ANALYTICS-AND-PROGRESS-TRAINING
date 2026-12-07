@@ -8,6 +8,7 @@
     <div class="page-title-bar">
         <h2 class="page-title"><i class="fa-solid fa-table-list"></i> Grade Sheet — {{ $class->code }}</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a href="{{ route('instructor.classes.grading.f2f.index', $class) }}" class="btn btn-primary"><i class="fa-solid fa-chalkboard-user"></i> F2F Manual Grading</a>
             <a href="{{ route('instructor.classes.gradebook.scheme.edit', $class) }}" class="btn btn-secondary">Grading Scheme</a>
             <a href="{{ route('instructor.classes.grading.home.index', $class) }}" class="btn btn-secondary">Home-Based Assessments</a>
         </div>
@@ -60,14 +61,21 @@
             <table class="crud-table">
                 <thead>
                     <tr>
-                        <th>Student</th><th>WW %</th><th>PT %</th><th>QA %</th>
+                        <th>Student</th><th>F2F %</th><th>Online %</th><th>WW %</th><th>PT %</th><th>QA %</th>
                         <th>Initial</th><th>Final</th><th>Remarks</th><th>Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($records as $record)
+                        @php
+                            $modality = $record->calculation_payload['modality_breakdown'] ?? [];
+                            $f2fPct = $modality['f2f']['percent'] ?? null;
+                            $onlinePct = $modality['online']['percent'] ?? null;
+                        @endphp
                         <tr>
                             <td>{{ $record->student?->name }}<div class="text-muted" style="font-size:.72rem">{{ $record->student?->identifier }}</div></td>
+                            <td>{{ $f2fPct !== null ? number_format((float) $f2fPct, 2).'%' : '—' }}</td>
+                            <td>{{ $onlinePct !== null ? number_format((float) $onlinePct, 2).'%' : '—' }}</td>
                             <td>{{ $record->ww_percent !== null ? number_format($record->ww_percent, 2) : '—' }}</td>
                             <td>{{ $record->pt_percent !== null ? number_format($record->pt_percent, 2) : '—' }}</td>
                             <td>{{ $record->qa_percent !== null ? number_format($record->qa_percent, 2) : '—' }}</td>
@@ -77,7 +85,7 @@
                             <td>{{ ucfirst($record->status) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" style="text-align:center;padding:20px">No records yet. Compute after encoding scores.</td></tr>
+                        <tr><td colspan="10" style="text-align:center;padding:20px">No records yet. Compute after encoding scores.</td></tr>
                     @endforelse
                 </tbody>
             </table>
