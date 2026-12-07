@@ -160,10 +160,10 @@
             <div class="modal-row"><span>URL:</span><span><a href="{{ $virtualClass->meeting_url }}" target="_blank" style="color:#2563eb;">{{ $virtualClass->meeting_url }}</a></span></div>
         @endif
         @if($virtualClass->meeting_id)
-            <div class="modal-row"><span>Meeting ID:</span><span><code style="background:#f1f5f9; padding:2px 8px; border-radius:4px;">{{ $virtualClass->meeting_id }}</code></span></div>
+            <div class="modal-row"><span>Meeting ID:</span><span><code>{{ $virtualClass->meeting_id }}</code></span></div>
         @endif
         @if($virtualClass->meeting_password)
-            <div class="modal-row"><span>Password:</span><span><code style="background:#f1f5f9; padding:2px 8px; border-radius:4px;">{{ $virtualClass->meeting_password }}</code></span></div>
+            <div class="modal-row"><span>Password:</span><span><code>{{ $virtualClass->meeting_password }}</code></span></div>
         @endif
 
         @if($virtualClass->description)
