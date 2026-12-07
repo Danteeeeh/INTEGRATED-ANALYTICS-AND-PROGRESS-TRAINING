@@ -38,7 +38,7 @@ class AnnouncementController extends Controller
             ->orderBy('is_pinned', 'desc')
             ->orderBy('publish_at', 'desc')
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('student.announcements.all', compact('announcements'));
     }

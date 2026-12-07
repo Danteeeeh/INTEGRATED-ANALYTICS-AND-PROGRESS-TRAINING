@@ -42,7 +42,7 @@ public function index(Course $course, ?Module $module = null): View
             ->with('module', 'materials')
             ->orderBy('module_id')
             ->orderBy('position', 'asc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.modules.lessons.index', compact('course', 'module', 'lessons'));
     }

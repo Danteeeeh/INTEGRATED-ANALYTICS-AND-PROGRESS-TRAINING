@@ -54,7 +54,7 @@ class NotificationController extends Controller
             });
         }
 
-        $notifications = $query->orderByDesc('created_at')->paginate(20);
+        $notifications = $query->orderByDesc('created_at')->paginate(10);
         $users = User::orderBy('last_name')->orderBy('first_name')->get(['id', 'first_name', 'last_name', 'email']);
 
         $unreadCount = Notification::unread()->count();

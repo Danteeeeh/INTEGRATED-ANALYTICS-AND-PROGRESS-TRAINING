@@ -22,7 +22,7 @@ class SectionModuleAssignmentController extends Controller
             ->where('section_id', $class->section_id)
             ->with(['section', 'module'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         $modules = Module::where('course_id', $class->course_id)
             ->published()

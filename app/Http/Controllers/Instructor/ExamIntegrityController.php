@@ -47,7 +47,7 @@ class ExamIntegrityController extends Controller
             'sessions' => $query->orderByDesc('flagged_for_review')
                 ->orderByDesc('risk_score')
                 ->latest('id')
-                ->paginate(25)
+                ->paginate(10)
                 ->withQueryString(),
             'stats' => $stats,
             'exams' => $this->scopedExams(),

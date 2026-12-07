@@ -52,7 +52,7 @@ class VirtualClassController extends Controller
             });
         }
 
-        $virtualClasses = $query->orderBy('meeting_date')->orderBy('start_time')->paginate(15);
+        $virtualClasses = $query->orderBy('meeting_date')->orderBy('start_time')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
         $instructors = User::whereHas('role', function ($q) {

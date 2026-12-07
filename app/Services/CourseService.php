@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class CourseService
 {
-    public function getAllCourses(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getAllCourses(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = Course::with(['academicPeriod', 'creator', 'department', 'program']);
 
@@ -42,7 +42,7 @@ class CourseService
             });
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate(min(10, max(1, $perPage)));
     }
 
     public function getCourseById(int $id): Course
@@ -144,7 +144,7 @@ class CourseService
         });
     }
 
-    public function getCoursesByInstructor(User $instructor, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getCoursesByInstructor(User $instructor, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $courseIds = $instructor->classesInstructing()->pluck('course_id');
 
@@ -168,10 +168,10 @@ class CourseService
             });
         }
 
-        return $query->orderBy('code')->paginate($perPage);
+        return $query->orderBy('code')->paginate(min(10, max(1, $perPage)));
     }
 
-    public function getCoursesByStudent(User $student, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getCoursesByStudent(User $student, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = $student->enrolledClasses()
             ->with('course')
@@ -185,6 +185,6 @@ class CourseService
             });
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate(min(10, max(1, $perPage)));
     }
 }

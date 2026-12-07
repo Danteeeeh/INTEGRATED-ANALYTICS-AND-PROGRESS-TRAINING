@@ -51,7 +51,7 @@ class CalendarController extends Controller
             });
         }
 
-        $calendarEvents = $query->orderBy('start_at')->paginate(15);
+        $calendarEvents = $query->orderBy('start_at')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
 

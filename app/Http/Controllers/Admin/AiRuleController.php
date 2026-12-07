@@ -52,7 +52,7 @@ class AiRuleController extends Controller
                 : $query->where('enabled', false);
         }
 
-        $rules = $query->orderByDesc('priority')->orderBy('id')->paginate(15)->withQueryString();
+        $rules = $query->orderByDesc('priority')->orderBy('id')->paginate(10)->withQueryString();
 
         $stats = [
             'total_rules' => AiRule::count(),
@@ -306,7 +306,7 @@ class AiRuleController extends Controller
             });
         }
 
-        $executions = $query->latest('id')->paginate(20)->withQueryString();
+        $executions = $query->latest('id')->paginate(10)->withQueryString();
 
         return view('admin.ai-rules.history', [
             'executions' => $executions,
@@ -333,7 +333,7 @@ class AiRuleController extends Controller
             });
         }
 
-        $history = $query->latest('id')->paginate(25)->withQueryString();
+        $history = $query->latest('id')->paginate(10)->withQueryString();
 
         $stats = [
             'total' => AiRuleConfigurationHistory::count(),

@@ -42,7 +42,7 @@ class EnrollmentController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $enrollments = $query->orderBy('enrolled_at', 'desc')->paginate(20);
+        $enrollments = $query->orderBy('enrolled_at', 'desc')->paginate(10);
         $classes = ClassModel::where('instructor_id', $instructorId)->with('course')->orderBy('code')->get();
 
         $gradeSummaries = app(GradeService::class)->computeSummariesForEnrollments($enrollments);

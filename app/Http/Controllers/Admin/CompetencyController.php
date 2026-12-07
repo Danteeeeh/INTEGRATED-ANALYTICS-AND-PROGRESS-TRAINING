@@ -34,7 +34,7 @@ class CompetencyController extends Controller
             });
         }
 
-        $competencies = $query->orderBy('framework_id')->orderBy('position')->orderBy('id')->paginate(15);
+        $competencies = $query->orderBy('framework_id')->orderBy('position')->orderBy('id')->paginate(10);
         $frameworks = CompetencyFramework::orderBy('name')->get(['id', 'name']);
 
         return view('admin.competencies.index', compact('competencies', 'frameworks'));

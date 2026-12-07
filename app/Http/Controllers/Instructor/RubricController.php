@@ -29,7 +29,7 @@ class RubricController extends Controller
             })
             ->with(['course', 'class', 'criteria.levels'])
             ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.rubrics.index', compact('course', 'rubrics'));
     }

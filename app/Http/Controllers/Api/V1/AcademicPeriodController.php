@@ -27,7 +27,7 @@ class AcademicPeriodController extends Controller
             $query->where('is_current', $request->status === 'current');
         }
 
-        $periods = $query->latest()->paginate($request->input('per_page', 15));
+        $periods = $query->latest()->paginate(min(10, max(1, (int) $request->input('per_page', 10))));
 
         return AcademicPeriodResource::collection($periods);
     }

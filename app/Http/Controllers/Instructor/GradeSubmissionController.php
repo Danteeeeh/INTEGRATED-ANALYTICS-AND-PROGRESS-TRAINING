@@ -39,7 +39,7 @@ class GradeSubmissionController extends Controller
         $submissions = GradeSubmission::where('instructor_id', auth()->id())
             ->with(['class.course'])
             ->latest('id')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.grade-submissions.index', compact('classes', 'submissions'));
     }

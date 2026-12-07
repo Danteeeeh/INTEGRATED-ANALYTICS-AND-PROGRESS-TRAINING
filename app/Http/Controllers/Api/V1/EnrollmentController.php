@@ -33,7 +33,7 @@ class EnrollmentController extends Controller
             $query->where('status', $request->status);
         }
 
-        $enrollments = $query->latest()->paginate($request->input('per_page', 15));
+        $enrollments = $query->latest()->paginate(min(10, max(1, (int) $request->input('per_page', 10))));
 
         return EnrollmentResource::collection($enrollments);
     }

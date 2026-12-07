@@ -33,7 +33,7 @@ class CourseController extends Controller
             $query->where('academic_period_id', $request->academic_period_id);
         }
 
-        $courses = $query->latest()->paginate($request->input('per_page', 15));
+        $courses = $query->latest()->paginate(min(10, max(1, (int) $request->input('per_page', 10))));
 
         return CourseResource::collection($courses);
     }

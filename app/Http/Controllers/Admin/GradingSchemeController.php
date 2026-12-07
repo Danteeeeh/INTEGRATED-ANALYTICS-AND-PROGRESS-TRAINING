@@ -24,7 +24,7 @@ class GradingSchemeController extends Controller
     {
         $classes = ClassModel::with(['course', 'academicPeriod', 'gradingSchemes' => fn ($query) => $query->latest('version')])
             ->orderBy('code')
-            ->paginate(25);
+            ->paginate(10);
 
         return view('admin.grading-schemes.index', compact('classes'));
     }

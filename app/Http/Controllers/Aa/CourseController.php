@@ -23,7 +23,7 @@ class CourseController extends Controller
                 });
             })
             ->orderBy('title')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('aa.courses.index', compact('courses'));

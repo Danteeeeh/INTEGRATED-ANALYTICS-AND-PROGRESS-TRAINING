@@ -84,7 +84,7 @@ class ReportController extends Controller
             });
         }
 
-        $students = $query->orderByDesc('created_at')->paginate(20);
+        $students = $query->orderByDesc('created_at')->paginate(10);
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get(['id', 'name', 'code']);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
 
@@ -112,7 +112,7 @@ class ReportController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $completions = $query->orderByDesc('completed_at')->paginate(20);
+        $completions = $query->orderByDesc('completed_at')->paginate(10);
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get(['id', 'name', 'code']);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
 
@@ -144,7 +144,7 @@ class ReportController extends Controller
             });
         }
 
-        $students = $query->orderBy('first_name')->orderBy('last_name')->paginate(20);
+        $students = $query->orderBy('first_name')->orderBy('last_name')->paginate(10);
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get(['id', 'name', 'code']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
 
@@ -171,7 +171,7 @@ class ReportController extends Controller
             });
         }
 
-        $instructors = $query->orderBy('first_name')->orderBy('last_name')->paginate(20);
+        $instructors = $query->orderBy('first_name')->orderBy('last_name')->paginate(10);
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get(['id', 'name', 'code']);
 
         return view('admin.reports.instructor_performance', compact('instructors', 'academicPeriods'));
@@ -214,7 +214,7 @@ class ReportController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $attendanceRecords = $query->orderBy('attendance_date', 'desc')->orderBy('created_at', 'desc')->paginate(30);
+        $attendanceRecords = $query->orderBy('attendance_date', 'desc')->orderBy('created_at', 'desc')->paginate(10);
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get(['id', 'name', 'code']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
         $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))
@@ -254,7 +254,7 @@ class ReportController extends Controller
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
-        $grades = $query->orderByDesc('graded_at')->paginate(30);
+        $grades = $query->orderByDesc('graded_at')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
         $students = User::whereHas('role', fn ($q) => $q->where('slug', Role::STUDENT))

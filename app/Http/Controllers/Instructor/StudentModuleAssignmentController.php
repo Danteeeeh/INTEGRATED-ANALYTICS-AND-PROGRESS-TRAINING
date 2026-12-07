@@ -20,7 +20,7 @@ class StudentModuleAssignmentController extends Controller
         $moduleAssignments = StudentModuleAssignment::where('class_id', $class->id)
             ->with(['student', 'module'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         $students = User::whereHas('enrollments', function ($q) use ($class) {
             $q->where('class_id', $class->id)->where('status', 'active');

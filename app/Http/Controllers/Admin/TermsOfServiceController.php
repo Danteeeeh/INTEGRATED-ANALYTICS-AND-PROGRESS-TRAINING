@@ -16,7 +16,7 @@ class TermsOfServiceController extends Controller
 
         $termsList = TermsOfService::with('creator')
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('admin.terms-of-service.index', compact('termsList'));
     }

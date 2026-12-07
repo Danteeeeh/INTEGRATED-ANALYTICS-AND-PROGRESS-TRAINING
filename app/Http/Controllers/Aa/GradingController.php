@@ -40,7 +40,7 @@ class GradingController extends Controller
             $query->where('class_id', $request->integer('class_id'));
         }
 
-        $sheets = $query->latest('id')->paginate(20)->withQueryString();
+        $sheets = $query->latest('id')->paginate(10)->withQueryString();
 
         $stats = [
             'total' => GradeSheet::count(),

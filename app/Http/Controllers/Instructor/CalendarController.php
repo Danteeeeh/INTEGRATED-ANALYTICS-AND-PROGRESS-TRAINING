@@ -31,7 +31,7 @@ class CalendarController extends Controller
             })
             ->with(['course', 'class', 'subject'])
             ->orderBy('start_at', 'asc')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('instructor.calendar.index', compact('class', 'events'));
     }

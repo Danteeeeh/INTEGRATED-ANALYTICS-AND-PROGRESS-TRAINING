@@ -26,7 +26,7 @@ class EnrollmentController extends Controller
                     ->orWhere('email', 'like', "%{$search}%"));
             })
             ->orderByDesc('created_at')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('aa.enrollments.index', compact('enrollments'));

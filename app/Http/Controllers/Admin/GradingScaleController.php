@@ -16,7 +16,7 @@ class GradingScaleController extends Controller
     {
         $this->authorize('viewAny', GradingScale::class);
 
-        $scales = GradingScale::withCount('schemes')->orderBy('name')->paginate(20);
+        $scales = GradingScale::withCount('schemes')->orderBy('name')->paginate(10);
 
         return view('admin.grading-scales.index', compact('scales'));
     }

@@ -55,7 +55,7 @@ class EnrollmentController extends Controller
             });
         }
 
-        $enrollments = $query->orderBy('enrolled_at', 'desc')->paginate(20)->withQueryString();
+        $enrollments = $query->orderBy('enrolled_at', 'desc')->paginate(10)->withQueryString();
 
         // Let the page say how many rows are being hidden, so a short list never
         // looks like data was lost.

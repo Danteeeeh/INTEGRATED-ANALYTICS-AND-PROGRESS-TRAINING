@@ -41,7 +41,7 @@ class AuditLogController extends Controller
             });
         }
 
-        $auditLogs = $query->paginate(20);
+        $auditLogs = $query->paginate(10);
         $users = User::orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'email']);
 
         return view('admin.audit_logs.index', compact('auditLogs', 'users'));

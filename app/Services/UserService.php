@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class UserService
 {
-    public function getAllUsers(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getAllUsers(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         // This is the query behind the admin Users page, so the retired registrar
         // account has to be excluded here — not just from the export.
@@ -50,7 +50,7 @@ class UserService
             default => $query->orderByDesc('created_at'),
         };
 
-        return $query->paginate($perPage);
+        return $query->paginate(min(10, max(1, $perPage)));
     }
 
     public function getUserById(int $id): User
@@ -165,17 +165,17 @@ class UserService
         return $user->fresh();
     }
 
-    public function getStudents(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getStudents(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         return $this->getAllUsers(array_merge($filters, ['role_slug' => 'student']), $perPage);
     }
 
-    public function getInstructors(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getInstructors(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         return $this->getAllUsers(array_merge($filters, ['role_slug' => 'instructor']), $perPage);
     }
 
-    public function getAdmins(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getAdmins(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         return $this->getAllUsers(array_merge($filters, ['role_slug' => 'admin']), $perPage);
     }

@@ -37,7 +37,7 @@ class SubjectService
         $this->scopeToUser($query, $user);
         $this->applyFilters($query, $filters);
 
-        $rows = $query->paginate($perPage)->withQueryString();
+        $rows = $query->paginate(min(10, max(1, $perPage)))->withQueryString();
 
         // Hydrate the derived columns after pagination so we never run a query
         // per row on the whole table.

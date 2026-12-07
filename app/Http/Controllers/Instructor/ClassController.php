@@ -46,7 +46,7 @@ class ClassController extends Controller
         $enrollments = $class->enrollments()
             ->with('student')
             ->orderBy('enrolled_at', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         $stats = [
             'total' => $class->enrollments()->count(),

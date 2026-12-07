@@ -38,7 +38,7 @@ class QuestionController extends Controller
             });
         }
 
-        $questions = $query->orderByDesc('created_at')->paginate(15);
+        $questions = $query->orderByDesc('created_at')->paginate(10);
         $questionBanks = QuestionBank::active()->orderBy('title')->get(['id', 'title']);
 
         return view('admin.questions.index', compact('questions', 'questionBanks'));

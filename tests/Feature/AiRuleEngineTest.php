@@ -472,7 +472,7 @@ class AiRuleEngineTest extends TestCase
 
         $history = $response->viewData('history');
         $this->assertSame(31, $history->total());
-        $this->assertCount(25, $history->items());
+        $this->assertCount(10, $history->items());
 
         $filtered = $this->actingAs($admin)->get(route('admin.ai-rules.configuration-history', ['action' => 'created']));
         $filtered->assertOk();

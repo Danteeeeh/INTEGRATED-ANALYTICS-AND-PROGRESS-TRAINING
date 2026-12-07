@@ -54,7 +54,7 @@ class ExamController extends Controller
             });
         }
 
-        $exams = $query->orderByDesc('created_at')->paginate(15);
+        $exams = $query->orderByDesc('created_at')->paginate(10);
         $courses = Course::whereHas('classes', function ($q) use ($instructorId) {
             $q->where('instructor_id', $instructorId);
         })->orderBy('code')->get(['id', 'code', 'title']);

@@ -102,7 +102,7 @@ class ExamIntegrityController extends Controller
             ->with(['exam', 'student', 'session'])
             ->latest('occurred_at')
             ->latest('id')
-            ->paginate(40)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.exam-integrity.activity', [
@@ -131,7 +131,7 @@ class ExamIntegrityController extends Controller
             ->when($request->filled('from'), fn (Builder $q) => $q->whereDate('created_at', '>=', $request->date('from')->toDateString()))
             ->when($request->filled('to'), fn (Builder $q) => $q->whereDate('created_at', '<=', $request->date('to')->toDateString()))
             ->latest('id')
-            ->paginate(30)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.exam-integrity.alerts', [
@@ -153,7 +153,7 @@ class ExamIntegrityController extends Controller
             ->withCount(['activityLogs', 'alerts'])
             ->orderByDesc('risk_score')
             ->latest('id')
-            ->paginate(30)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.exam-integrity.sessions', [
@@ -323,7 +323,7 @@ class ExamIntegrityController extends Controller
             ->when($request->filled('to'), fn (Builder $q) => $q->whereDate('created_at', '<=', $request->date('to')->toDateString()))
             ->when($request->filled('search'), fn (Builder $q) => $q->where('note', 'like', '%'.trim($request->string('search')->toString()).'%'))
             ->latest('id')
-            ->paginate(30)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.exam-integrity.investigations', [

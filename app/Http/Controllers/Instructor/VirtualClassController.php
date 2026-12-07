@@ -31,7 +31,7 @@ class VirtualClassController extends Controller
             ->with(['course', 'class', 'instructor', 'attendees'])
             ->orderByDesc('meeting_date')
             ->orderByDesc('start_time')
-            ->paginate(20);
+            ->paginate(10);
 
         $virtualClasses->getCollection()->each->syncStatus();
 
@@ -52,7 +52,7 @@ class VirtualClassController extends Controller
             ->with(['course', 'class', 'instructor', 'attendees'])
             ->orderBy('meeting_date', 'desc')
             ->orderBy('start_time', 'asc')
-            ->paginate(15);
+            ->paginate(10);
 
         // Meetings whose end time has passed close themselves on view.
         $virtualClasses->getCollection()->each->syncStatus();

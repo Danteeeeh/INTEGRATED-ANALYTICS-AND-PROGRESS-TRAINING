@@ -43,7 +43,7 @@ class AnnouncementController extends Controller
             });
         }
 
-        $announcements = $query->orderByRaw('is_pinned DESC, created_at DESC')->paginate(15);
+        $announcements = $query->orderByRaw('is_pinned DESC, created_at DESC')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
         $roles = Role::orderBy('name')->get(['id', 'name']);

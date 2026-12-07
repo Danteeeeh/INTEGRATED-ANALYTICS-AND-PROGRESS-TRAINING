@@ -29,7 +29,7 @@ class AnnouncementController extends Controller
             ->with(['course', 'class.course', 'attachment', 'views'])
             ->orderByDesc('is_pinned')
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('instructor.announcements.index', compact('announcements'));
     }
@@ -50,7 +50,7 @@ class AnnouncementController extends Controller
             ->with(['course', 'class', 'attachment', 'views'])
             ->orderByDesc('is_pinned')
             ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.announcements.index', compact('course', 'announcements'));
     }
