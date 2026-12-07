@@ -8,8 +8,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | By default, no external model is called until an administrator configures
-    | AI_API_PROVIDER and AI_API_KEY (or sets them in Admin -> Chatbot Training).
-    | Supported providers: openai, gemini, groq, openrouter, ollama, custom.
+    | AI_API_PROVIDER and AI_API_KEY (or connects a Free AI API directly inside
+    | Super Admin -> AI Monitoring).
     |
     | No usage row is ever written from these values alone. Rows are written by
     | AiMonitoringService only when a feature actually executes, or when code
@@ -29,45 +29,80 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Supported LLM provider presets
+    | Supported LLM provider presets (Free-tier first)
     |--------------------------------------------------------------------------
     */
 
     'providers' => [
+        'gemini' => [
+            'label' => 'Google Gemini (Free Tier)',
+            'protocol' => 'gemini',
+            'default_base_url' => 'https://generativelanguage.googleapis.com/v1beta',
+            'default_model' => 'gemini-2.5-flash',
+            'requires_key' => true,
+            'free_tier' => true,
+            'free_note' => 'Free API key via Google AI Studio — generous daily quota, great Taglish/English tutor.',
+            'key_url' => 'https://aistudio.google.com/apikey',
+        ],
+        'groq' => [
+            'label' => 'Groq (Free Tier · Llama 3.3 70B)',
+            'protocol' => 'openai_compatible',
+            'default_base_url' => 'https://api.groq.com/openai/v1',
+            'default_model' => 'llama-3.3-70b-versatile',
+            'requires_key' => true,
+            'free_tier' => true,
+            'free_note' => 'Ultra-fast free tier with Llama 3.3 70B — no credit card required.',
+            'key_url' => 'https://console.groq.com/keys',
+        ],
+        'openrouter' => [
+            'label' => 'OpenRouter (Free :free Models)',
+            'protocol' => 'openai_compatible',
+            'default_base_url' => 'https://openrouter.ai/api/v1',
+            'default_model' => 'meta-llama/llama-3.3-70b-instruct:free',
+            'requires_key' => true,
+            'free_tier' => true,
+            'free_note' => 'Access multiple free models ending in :free (Llama, Mistral, Gemma, DeepSeek).',
+            'key_url' => 'https://openrouter.ai/keys',
+        ],
+        'cerebras' => [
+            'label' => 'Cerebras (Free Tier · Fast Llama)',
+            'protocol' => 'openai_compatible',
+            'default_base_url' => 'https://api.cerebras.ai/v1',
+            'default_model' => 'llama3.1-8b',
+            'requires_key' => true,
+            'free_tier' => true,
+            'free_note' => 'High-speed free inference tier for Llama models.',
+            'key_url' => 'https://cloud.cerebras.ai/',
+        ],
+        'huggingface' => [
+            'label' => 'Hugging Face Router (Free Tier)',
+            'protocol' => 'openai_compatible',
+            'default_base_url' => 'https://router.huggingface.co/v1',
+            'default_model' => 'meta-llama/Llama-3.3-70B-Instruct',
+            'requires_key' => true,
+            'free_tier' => true,
+            'free_note' => 'Free monthly inference credits using a Hugging Face access token.',
+            'key_url' => 'https://huggingface.co/settings/tokens',
+        ],
+        'ollama' => [
+            'label' => 'Ollama (100% Free Local · No Key)',
+            'protocol' => 'openai_compatible',
+            'default_base_url' => 'http://127.0.0.1:11434/v1',
+            'default_model' => 'llama3.2',
+            'requires_key' => false,
+            'free_tier' => true,
+            'free_note' => 'Runs completely free on your own server or localhost — no API key needed.',
+            'key_url' => 'https://ollama.com/download',
+        ],
         'openai' => [
             'label' => 'OpenAI (ChatGPT)',
             'protocol' => 'openai_compatible',
             'default_base_url' => 'https://api.openai.com/v1',
             'default_model' => 'gpt-4o-mini',
             'requires_key' => true,
-        ],
-        'gemini' => [
-            'label' => 'Google Gemini',
-            'protocol' => 'gemini',
-            'default_base_url' => 'https://generativelanguage.googleapis.com/v1beta',
-            'default_model' => 'gemini-2.5-flash',
-            'requires_key' => true,
-        ],
-        'groq' => [
-            'label' => 'Groq (Fast Llama / Mixtral)',
-            'protocol' => 'openai_compatible',
-            'default_base_url' => 'https://api.groq.com/openai/v1',
-            'default_model' => 'llama-3.3-70b-versatile',
-            'requires_key' => true,
-        ],
-        'openrouter' => [
-            'label' => 'OpenRouter (Multi-Model)',
-            'protocol' => 'openai_compatible',
-            'default_base_url' => 'https://openrouter.ai/api/v1',
-            'default_model' => 'openai/gpt-4o-mini',
-            'requires_key' => true,
-        ],
-        'ollama' => [
-            'label' => 'Ollama (Self-Hosted / Local)',
-            'protocol' => 'openai_compatible',
-            'default_base_url' => 'http://127.0.0.1:11434/v1',
-            'default_model' => 'llama3.2',
-            'requires_key' => false,
+            'free_tier' => false,
+            'free_note' => 'Official ChatGPT API (requires funded OpenAI API account).',
+            'key_url' => 'https://platform.openai.com/api-keys',
         ],
         'custom' => [
             'label' => 'Custom OpenAI-Compatible API',
@@ -75,6 +110,9 @@ return [
             'default_base_url' => '',
             'default_model' => 'gpt-4o-mini',
             'requires_key' => true,
+            'free_tier' => false,
+            'free_note' => 'Connect any OpenAI-compatible /chat/completions endpoint.',
+            'key_url' => null,
         ],
     ],
 

@@ -39,10 +39,134 @@
             <i class="fa-solid fa-plug-circle-check" aria-hidden="true"></i>
             <div>
                 <strong>External AI integration is configured.</strong>
-                API rows appear only when a feature actually performs a provider request. Token counts come from the provider response; costs are estimates from the configured rate card.
+                Active provider: <strong>{{ $llmConfig['provider_label'] ?? 'Configured' }}</strong>
+                @if(! empty($llmConfig['model']))
+                    (<code>{{ $llmConfig['model'] }}</code>)
+                @endif
+                — API rows appear only when a feature actually performs a provider request. Token counts come from the provider response; costs are estimates from the configured rate card.
             </div>
         </div>
     @endif
+
+    @if(session('success'))
+        <div class="alert alert-success" role="status" style="margin-bottom:14px;">
+            <i class="fa-solid fa-circle-check"></i> {{ session('success') }}
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert" style="margin-bottom:14px;">
+            <ul style="margin:0 0 0 18px;">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- Free AI API Quick-Setup & Connection Panel --}}
+    <div class="user-panel" id="free-ai-apis" style="margin-bottom:16px;">
+        <div class="user-panel-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <h3><i class="fa-solid fa-plug"></i> Free AI API Providers (Student AI Tutor)</h3>
+            <button type="button" id="aiMonitorTestBtn" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-bolt"></i> Test Connection
+            </button>
+        </div>
+        <div class="user-panel-body">
+            <p style="margin:0 0 12px;font-size:.82rem;color:var(--dash-muted,#98a7c4);">
+                Click any <strong>Free-Tier AI API</strong> below to pre-fill its endpoint and recommended free model, paste your free API key (stored encrypted), and save — takes effect immediately without redeploying.
+            </p>
+
+            <div class="ai-free-grid">
+                @foreach($providers as $pKey => $pMeta)
+                    @continue(empty($pMeta['free_tier']))
+                    <button type="button"
+                            class="ai-free-card {{ ($llmConfig['provider'] ?? '') === $pKey ? 'is-selected' : '' }}"
+                            data-preset-provider="{{ $pKey }}"
+                            data-preset-model="{{ $pMeta['default_model'] ?? '' }}"
+                            data-preset-url="{{ $pMeta['default_base_url'] ?? '' }}"
+                            data-preset-requires-key="{{ ! empty($pMeta['requires_key']) ? '1' : '0' }}">
+                        <div class="ai-free-card-top">
+                            <strong>{{ $pMeta['label'] }}</strong>
+                            <span class="ai-free-badge">FREE</span>
+                        </div>
+                        <div class="ai-free-card-model"><code>{{ $pMeta['default_model'] ?? '' }}</code></div>
+                        <p class="ai-free-card-note">{{ $pMeta['free_note'] ?? '' }}</p>
+                        @if(! empty($pMeta['key_url']))
+                            <a href="{{ $pMeta['key_url'] }}" target="_blank" rel="noopener noreferrer" class="ai-free-key-link" onclick="event.stopPropagation();">
+                                {{ empty($pMeta['requires_key']) ? 'Download / Setup' : 'Get Free API Key' }} <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        @endif
+                    </button>
+                @endforeach
+            </div>
+
+            <div id="aiMonitorTestOut" style="display:none;margin:12px 0;padding:10px 14px;border-radius:10px;font-size:.82rem;"></div>
+
+            <form method="POST" action="{{ route('admin.ai-monitoring.provider.update') }}" style="margin-top:14px;">
+                @csrf
+                @method('PUT')
+
+                <div class="ai-free-form-grid">
+                    <div class="form-group">
+                        <label for="ai_provider_select">AI Provider</label>
+                        <select id="ai_provider_select" name="provider" class="form-control">
+                            <option value="">Use .env default ({{ config('ai_usage.integration.provider') ?: 'none' }})</option>
+                            @foreach($providers as $pKey => $pMeta)
+                                <option value="{{ $pKey }}"
+                                        data-model="{{ $pMeta['default_model'] ?? '' }}"
+                                        data-url="{{ $pMeta['default_base_url'] ?? '' }}"
+                                        @selected(old('provider', $chatbotSetting->provider) === $pKey)>
+                                    {{ $pMeta['label'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ai_model_input">Model</label>
+                        <input id="ai_model_input" name="model" type="text" class="form-control" maxlength="120"
+                               value="{{ old('model', $chatbotSetting->model) }}"
+                               placeholder="e.g. gemini-2.5-flash, llama-3.3-70b-versatile">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ai_base_url_input">Base URL (optional)</label>
+                        <input id="ai_base_url_input" name="base_url" type="url" class="form-control" maxlength="255"
+                               value="{{ old('base_url', $chatbotSetting->base_url) }}"
+                               placeholder="Auto-filled per provider">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ai_api_key_input">
+                            API Key (encrypted)
+                            @if($chatbotSetting->hasStoredApiKey())
+                                <span style="color:#10b981;font-weight:700;font-size:.72rem;margin-left:5px;">
+                                    <i class="fa-solid fa-lock"></i> Saved
+                                </span>
+                            @endif
+                        </label>
+                        <input id="ai_api_key_input" name="api_key" type="password" autocomplete="new-password" class="form-control"
+                               placeholder="{{ $chatbotSetting->hasStoredApiKey() ? '•••••••••••• (leave blank to keep)' : 'Paste your free API key (optional for Ollama)' }}">
+                    </div>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:12px;">
+                    <div>
+                        @if($chatbotSetting->provider || $chatbotSetting->hasStoredApiKey())
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:.78rem;cursor:pointer;color:#f59e0b;">
+                                <input type="checkbox" name="clear_provider_override" value="1">
+                                Disconnect / clear saved DB API key
+                            </label>
+                        @endif
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="fa-solid fa-plug-circle-check"></i> Save &amp; Connect AI API
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <div class="user-stat-grid">
         <x-user-stat-card label="AI-assisted requests" :value="$summary['total_events']" icon="fa-wave-square" trend="All recorded activity" />
@@ -348,5 +472,109 @@
     .ai-log-details summary { cursor:pointer; color:#62c9f5; font-size:.64rem; }
     .ai-log-details pre { margin:7px 0 0; max-width:300px; max-height:180px; overflow:auto; padding:8px; border-radius:8px; background:rgba(9,13,24,.55); color:#dce6f8; font-size:.58rem; white-space:pre-wrap; overflow-wrap:anywhere; }
     body.light-mode .ai-log-details pre { background:#f1f5fb; color:#273b5c; }
+
+    .ai-free-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
+    .ai-free-card {
+        display:flex; flex-direction:column; align-items:flex-start; gap:5px; text-align:left;
+        padding:12px 13px; border-radius:12px; cursor:pointer;
+        border:1px solid var(--dash-line, rgba(153,174,214,.2));
+        background:var(--dash-surface-raised, rgba(15,23,42,.35));
+        color:var(--dash-text, #eef4ff);
+        transition:border-color .16s ease, transform .14s ease, background .16s ease;
+    }
+    .ai-free-card:hover { border-color:#3b82f6; transform:translateY(-1px); }
+    .ai-free-card.is-selected { border-color:#10b981; background:rgba(16,185,129,.10); }
+    body.light-mode .ai-free-card { background:#f8fafc; color:#0f172a; border-color:#e2e8f0; }
+    body.light-mode .ai-free-card.is-selected { background:#ecfdf5; border-color:#10b981; }
+    .ai-free-card-top { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.8rem; }
+    .ai-free-badge { padding:2px 7px; border-radius:999px; font-size:.62rem; font-weight:800; background:rgba(16,185,129,.16); color:#10b981; }
+    .ai-free-card-model { font-size:.7rem; opacity:.85; }
+    .ai-free-card-note { margin:0; font-size:.72rem; line-height:1.4; color:var(--dash-muted, #98a7c4); }
+    .ai-free-key-link { margin-top:auto; padding-top:4px; font-size:.72rem; font-weight:600; color:#60a5fa; text-decoration:none; }
+    .ai-free-key-link:hover { text-decoration:underline; }
+    body.light-mode .ai-free-key-link { color:#2563eb; }
+    .ai-free-form-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px; }
+    @media (max-width: 1000px) { .ai-free-form-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .ai-free-form-grid { grid-template-columns:1fr; } }
 </style>
+
+<script>
+(function () {
+    const select = document.getElementById('ai_provider_select');
+    const modelInput = document.getElementById('ai_model_input');
+    const urlInput = document.getElementById('ai_base_url_input');
+    const keyInput = document.getElementById('ai_api_key_input');
+    const testBtn = document.getElementById('aiMonitorTestBtn');
+    const testOut = document.getElementById('aiMonitorTestOut');
+
+    function csrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    document.querySelectorAll('.ai-free-card[data-preset-provider]').forEach(function (card) {
+        card.addEventListener('click', function () {
+            document.querySelectorAll('.ai-free-card').forEach(function (c) { c.classList.remove('is-selected'); });
+            card.classList.add('is-selected');
+            if (select) select.value = card.dataset.presetProvider || '';
+            if (modelInput) modelInput.value = card.dataset.presetModel || '';
+            if (urlInput) urlInput.value = card.dataset.presetUrl || '';
+            if (keyInput) {
+                keyInput.placeholder = card.dataset.presetRequiresKey === '0'
+                    ? 'Not required for Ollama (leave blank)'
+                    : 'Paste your free ' + (card.dataset.presetProvider || '') + ' API key';
+                if (card.dataset.presetRequiresKey === '1') keyInput.focus();
+            }
+        });
+    });
+
+    if (select) {
+        select.addEventListener('change', function () {
+            const opt = select.options[select.selectedIndex];
+            if (!opt) return;
+            if (opt.dataset.model && modelInput) modelInput.value = opt.dataset.model;
+            if (opt.dataset.url && urlInput) urlInput.value = opt.dataset.url;
+        });
+    }
+
+    if (testBtn && testOut) {
+        testBtn.addEventListener('click', function () {
+            testBtn.disabled = true;
+            testOut.style.display = 'block';
+            testOut.style.background = 'rgba(59,130,246,.12)';
+            testOut.style.color = '#60a5fa';
+            testOut.textContent = 'Testing connection to configured AI API...';
+
+            fetch('{{ route('admin.ai-monitoring.provider.test') }}', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'Accept': 'application/json',
+                },
+            })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (res) {
+                if (res.ok && res.data.ok) {
+                    testOut.style.background = 'rgba(16,185,129,.14)';
+                    testOut.style.color = '#10b981';
+                    testOut.textContent = 'Connected to ' + res.data.provider + ' (' + res.data.model + ') in ' + res.data.duration_ms + 'ms. Reply: "' + res.data.reply + '"';
+                } else {
+                    testOut.style.background = 'rgba(239,68,68,.14)';
+                    testOut.style.color = '#f87171';
+                    testOut.textContent = 'Connection failed: ' + ((res.data && res.data.error) || 'No AI API configured yet.');
+                }
+            })
+            .catch(function (err) {
+                testOut.style.background = 'rgba(239,68,68,.14)';
+                testOut.style.color = '#f87171';
+                testOut.textContent = 'Request failed: ' + err.message;
+            })
+            .finally(function () {
+                testBtn.disabled = false;
+            });
+        });
+    }
+})();
+</script>
 @endsection

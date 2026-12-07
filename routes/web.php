@@ -454,6 +454,9 @@ Route::middleware(['auth', 'activity'])->group(function () {
         });
 
         Route::get('/ai-monitoring', [AiMonitoringController::class, 'index'])->name('ai-monitoring.index');
+        Route::put('/ai-monitoring/provider', [AiMonitoringController::class, 'updateProvider'])->name('ai-monitoring.provider.update');
+        Route::post('/ai-monitoring/provider/test', [AiMonitoringController::class, 'testProvider'])
+            ->name('ai-monitoring.provider.test')->middleware('throttle:10,1');
 
         Route::prefix('chatbot-training')->name('chatbot-training.')->group(function () {
             Route::get('/', [ChatbotTrainingController::class, 'index'])->name('index');
