@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\ClassModel;
 use App\Models\Course;
 use App\Models\Enrollment;
+use App\Models\LearningSession;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\VirtualClass;
+use Illuminate\Support\Facades\DB;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,5 +113,54 @@ class VirtualClassNavigationTest extends TestCase
         $response->assertSee(route('instructor.classes.virtual_classes.index', $this->class), false);
         $response->assertSee(route('instructor.classes.virtual_classes.create', $this->class), false);
         $response->assertSee('Schedule Session', false);
+    }
+
+    public function test_backfilled_learning_session_without_virtual_class_id_does_not_500_on_show_or_start(): void
+    {
+        $vc = VirtualClass::create([
+            'course_id' => $this->course->id,
+            'class_id' => $this->class->id,
+            'instructor_id' => $this->instructor->id,
+            'created_by' => $this->instructor->id,
+            'title' => 'Backfilled Legacy Session',
+            'meeting_date' => now()->toDateString(),
+            'start_time' => now()->subMinutes(10)->format('H:i'),
+            'end_time' => now()->addMinutes(50)->format('H:i'),
+            'meeting_provider' => VirtualClass::PROVIDER_LIVEKIT,
+            'livekit_room_name' => 'lms-class-'.$this->class->id.'-backfillroom123',
+            'status' => VirtualClass::STATUS_SCHEDULED,
+        ]);
+
+        // Reproduce the exact HostForge backfill state: dedupe_key exists while
+        // virtual_class_id was left NULL.
+        DB::table('learning_sessions')
+            ->where('dedupe_key', 'virtual_class:'.$vc->id)
+            ->update(['virtual_class_id' => null]);
+
+        // Show page renders 200 with Start & Join Classroom option.
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.virtual_classes.show', [$this->class, $vc]))
+            ->assertOk()
+            ->assertSee('Start &amp; Join Classroom', false);
+
+        // Starting with join=1 succeeds (no 500 duplicate dedupe_key) and goes straight to the room.
+        $this->actingAs($this->instructor)
+            ->post(route('instructor.classes.virtual_classes.start', [$this->class, $vc]), ['join' => 1])
+            ->assertRedirect(route('instructor.classes.virtual_classes.room', [$this->class, $vc]));
+
+        // The learning_sessions row was healed in place instead of duplicated.
+        $this->assertSame(1, LearningSession::where('dedupe_key', 'virtual_class:'.$vc->id)->count());
+        $this->assertSame($vc->id, LearningSession::where('dedupe_key', 'virtual_class:'.$vc->id)->value('virtual_class_id'));
+
+        // Once ongoing, show & index both display the Join Classroom button.
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.virtual_classes.show', [$this->class, $vc]))
+            ->assertOk()
+            ->assertSee('Join Virtual Classroom', false);
+
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.virtual_classes.index', $this->class))
+            ->assertOk()
+            ->assertSee('Join Classroom', false);
     }
 }

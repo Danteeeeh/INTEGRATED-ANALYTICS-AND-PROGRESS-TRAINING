@@ -25,8 +25,18 @@
     <div class="form-card">
         <h3>Virtual Class Details</h3>
 
-        <div style="margin-bottom: 16px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <div style="margin-bottom: 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             @if($virtualClass->canStart())
+                @if($virtualClass->isLiveKit())
+                    <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$class, $virtualClass]) }}">
+                        @csrf
+                        <input type="hidden" name="join" value="1">
+                        <button type="submit" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-video"></i>
+                            Start &amp; Join Classroom
+                        </button>
+                    </form>
+                @endif
                 <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$class, $virtualClass]) }}" onsubmit="return confirm('Start this virtual class now? This will change status to Ongoing.');">
                     @csrf
                     <button type="submit" class="btn-submit" style="display: inline-flex; align-items: center; gap: 8px;">
@@ -38,7 +48,7 @@
 
             {{-- Built-in Virtual Classroom: once ongoing, the instructor enters the room directly from the LMS. --}}
             @if($virtualClass->meeting_provider === \App\Models\VirtualClass::PROVIDER_LIVEKIT && $virtualClass->status === 'ongoing' && ! $virtualClass->hasEnded())
-                <a href="{{ route('instructor.classes.virtual_classes.room', [$class, $virtualClass]) }}" class="btn-add" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; background:#2563eb; border-color:#2563eb; color:#fff;">
+                <a href="{{ route('instructor.classes.virtual_classes.room', [$class, $virtualClass]) }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
                     <i class="fa-solid fa-video"></i>
                     Join Virtual Classroom
                 </a>
@@ -83,14 +93,19 @@
                     <i class="fa-solid fa-clock"></i>
                     Auto-closed at {{ $virtualClass->endsAt()?->format('g:i A') }}
                 </span>
+            @elseif($virtualClass->status === \App\Models\VirtualClass::STATUS_COMPLETED)
+                <a href="{{ route('instructor.classes.virtual_classes.create', $class) }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
+                    <i class="fa-solid fa-plus"></i>
+                    Schedule New Session
+                </a>
             @endif
         </div>
 
         <div class="modal-section-title"><i class="fa-solid fa-info-circle"></i> Basic Information</div>
         <div class="modal-row"><span>Title:</span><span>{{ $virtualClass->title }}</span></div>
         <div class="modal-row"><span>Class:</span><span>{{ $class->code }} &mdash; {{ $class->name }}</span></div>
-        <div class="modal-row"><span>Course:</span><span>{{ $virtualClass->course->code ?? '-' }} &mdash; {{ ($virtualClass->course->name ?? '-') }}</span></div>
-        <div class="modal-row"><span>Instructor:</span><span>{{ $virtualClass->instructor->full_name ?? '-' }}</span></div>
+        <div class="modal-row"><span>Course:</span><span>{{ $virtualClass->course?->code ?? '-' }} &mdash; {{ $virtualClass->course?->title ?? $virtualClass->course?->name ?? '-' }}</span></div>
+        <div class="modal-row"><span>Instructor:</span><span>{{ $virtualClass->instructor?->full_name ?? '-' }}</span></div>
         <div class="modal-row">
             <span>Status:</span>
             <span>
@@ -105,8 +120,8 @@
         </div>
 
         <div class="modal-section-title" style="margin-top:14px;"><i class="fa-solid fa-calendar-clock"></i> Schedule</div>
-        <div class="modal-row"><span>Date:</span><span>{{ $virtualClass->meeting_date->format('l, F j, Y') }}</span></div>
-        <div class="modal-row"><span>Time:</span><span>{{ \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') }}</span></div>
+        <div class="modal-row"><span>Date:</span><span>{{ $virtualClass->meeting_date?->format('l, F j, Y') ?? 'TBD' }}</span></div>
+        <div class="modal-row"><span>Time:</span><span>{{ $virtualClass->start_time ? \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') : 'TBD' }} &ndash; {{ $virtualClass->end_time ? \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') : 'TBD' }}</span></div>
         <div class="modal-row">
             <span>Auto-close:</span>
             <span>
@@ -175,8 +190,8 @@
                 @if($virtualClass->attendees->count() > 0)
                     @foreach($virtualClass->attendees as $attendee)
                         <tr>
-                            <td>{{ $attendee->student->full_name ?? 'User #' . $attendee->user_id }}</td>
-                            <td>{{ $attendee->student->email ?? '-' }}</td>
+                            <td>{{ $attendee->student?->full_name ?? 'User #' . $attendee->user_id }}</td>
+                            <td>{{ $attendee->student?->email ?? '-' }}</td>
                             <td>{{ $attendee->joined_at ? $attendee->joined_at->format('M d, Y g:i A') : '-' }}</td>
                             <td>
                                 @php

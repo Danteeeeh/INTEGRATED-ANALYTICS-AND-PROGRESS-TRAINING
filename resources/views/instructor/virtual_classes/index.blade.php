@@ -42,8 +42,8 @@
                             <tr>
                                 <td>{{ $vc->title }}</td>
                                 <td>
-                                    {{ $vc->meeting_date->format('M d, Y') }}
-                                    <div class="table-sub">{{ \Carbon\Carbon::parse($vc->start_time)->format('g:i A') }} &ndash; {{ \Carbon\Carbon::parse($vc->end_time)->format('g:i A') }}</div>
+                                    {{ $vc->meeting_date?->format('M d, Y') ?? 'TBD' }}
+                                    <div class="table-sub">{{ $vc->start_time ? \Carbon\Carbon::parse($vc->start_time)->format('g:i A') : 'TBD' }} &ndash; {{ $vc->end_time ? \Carbon\Carbon::parse($vc->end_time)->format('g:i A') : 'TBD' }}</div>
                                 </td>
                                 <td>
                                     @switch($vc->meeting_provider)
@@ -73,33 +73,45 @@
                                     @endif
                                 </td>
                                 <td class="actions-cell">
-                                    @if($vc->status === 'scheduled')
-                                        <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Start this virtual class?');">
-                                            @csrf
-                                            <button type="submit" class="btn-icon btn-edit" title="Start">
-                                                <i class="fa-solid fa-play"></i>
-                                            </button>
-                                        </form>
-                                        <a href="{{ route('instructor.classes.virtual_classes.edit', [$class, $vc]) }}" class="btn-icon btn-edit" title="Edit / Reschedule">
-                                            <i class="fa-solid fa-pen"></i>
+                                    <div class="user-actions" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                        @if($vc->canStart())
+                                            @if($vc->isLiveKit())
+                                                <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$class, $vc]) }}" style="display:inline;">
+                                                    @csrf
+                                                    <input type="hidden" name="join" value="1">
+                                                    <button type="submit" class="btn btn-primary btn-sm" title="Start and join virtual classroom">
+                                                        <i class="fa-solid fa-video"></i> Start &amp; Join
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Start this virtual class?');">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-primary btn-sm" title="Start">
+                                                        <i class="fa-solid fa-play"></i> Start
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            <a href="{{ route('instructor.classes.virtual_classes.edit', [$class, $vc]) }}" class="btn-icon btn-edit" title="Edit / Reschedule">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </a>
+                                        @endif
+                                        @if($vc->meeting_provider === \App\Models\VirtualClass::PROVIDER_LIVEKIT && $vc->status === 'ongoing' && ! $vc->hasEnded())
+                                            <a href="{{ route('instructor.classes.virtual_classes.room', [$class, $vc]) }}" class="btn btn-primary btn-sm" title="Join the built-in virtual classroom">
+                                                <i class="fa-solid fa-video"></i> Join Classroom
+                                            </a>
+                                        @endif
+                                        @if($vc->canCancel())
+                                            <form method="POST" action="{{ route('instructor.classes.virtual_classes.cancel', [$class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Cancel this virtual class? Students will no longer see it as upcoming.');">
+                                                @csrf
+                                                <button type="submit" class="btn-icon btn-edit" title="Cancel Class" style="color:#dc2626;">
+                                                    <i class="fa-solid fa-ban"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                        <a href="{{ route('instructor.classes.virtual_classes.show', [$class, $vc]) }}" class="btn btn-secondary btn-sm" title="View">
+                                            <i class="fa-solid fa-eye"></i> View
                                         </a>
-                                    @endif
-                                    @if($vc->canCancel())
-                                        <form method="POST" action="{{ route('instructor.classes.virtual_classes.cancel', [$class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Cancel this virtual class? Students will no longer see it as upcoming.');">
-                                            @csrf
-                                            <button type="submit" class="btn-icon btn-edit" title="Cancel Class" style="color:#dc2626;">
-                                                <i class="fa-solid fa-ban"></i>
-                                            </button>
-                                        </form>
-                                    @endif
-                                    @if($vc->meeting_provider === \App\Models\VirtualClass::PROVIDER_LIVEKIT && $vc->status === 'ongoing' && ! $vc->hasEnded())
-                                        <a href="{{ route('instructor.classes.virtual_classes.room', [$class, $vc]) }}" class="btn-icon btn-view" title="Join the built-in virtual classroom" style="background:#2563eb;color:#fff;">
-                                            <i class="fa-solid fa-video"></i>
-                                        </a>
-                                    @endif
-                                    <a href="{{ route('instructor.classes.virtual_classes.show', [$class, $vc]) }}" class="btn-icon btn-view" title="View">
-                                        <i class="fa-solid fa-eye"></i>
-                                    </a>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach
