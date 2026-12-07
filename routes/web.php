@@ -181,6 +181,9 @@ Route::middleware(['auth', 'activity'])->group(function () {
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [SettingController::class, 'index'])->name('index');
             Route::put('/', [SettingController::class, 'update'])->name('update');
+            Route::put('/livekit', [SettingController::class, 'updateLiveKit'])->name('livekit.update');
+            Route::post('/livekit/test', [SettingController::class, 'testLiveKit'])
+                ->name('livekit.test')->middleware('throttle:10,1');
         });
 
         Route::prefix('permissions')->name('permissions.')->group(function () {

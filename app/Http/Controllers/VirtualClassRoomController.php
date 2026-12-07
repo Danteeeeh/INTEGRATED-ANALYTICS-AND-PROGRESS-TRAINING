@@ -12,6 +12,7 @@ use App\Services\LiveKitTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use RuntimeException;
 
@@ -202,6 +203,18 @@ class VirtualClassRoomController extends Controller
     private function assertLiveKitRoomOpen(VirtualClass $virtualClass): void
     {
         $virtualClass->syncStatus();
+
+        // Auto-heal older LiveKit classes that were created without a persisted
+        // room name so they never fail with a 503 on token request.
+        if (
+            $virtualClass->meeting_provider === VirtualClass::PROVIDER_LIVEKIT
+            && blank($virtualClass->livekit_room_name)
+        ) {
+            $virtualClass->forceFill([
+                'livekit_room_name' => 'lms-class-'.$virtualClass->class_id.'-'.Str::lower(Str::random(20)),
+            ])->save();
+        }
+
         abort_unless($virtualClass->livekit_room_name, 503, 'This class does not have a LiveKit room configured.');
         abort_unless($virtualClass->status === VirtualClass::STATUS_ONGOING, 403, 'The instructor has not started this class or the class has ended.');
         abort_if($virtualClass->hasEnded(), 403, 'This virtual class has ended.');
