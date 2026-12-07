@@ -181,6 +181,8 @@ class StudentExamAttemptFlowTest extends TestCase
 
     public function test_reopening_an_attempt_resumes_the_same_clock(): void
     {
+        $this->freezeTime();
+
         $this->followingRedirects()
             ->post(route('student.courses.exams.attempt.begin', [$this->course, $this->exam]))
             ->assertOk();

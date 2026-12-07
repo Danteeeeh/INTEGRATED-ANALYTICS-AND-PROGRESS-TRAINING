@@ -46,11 +46,31 @@
         </section>
         <div class="class-choice-grid">
             @forelse($classes as $class)
-                <a href="{{ route($featureMeta[$feature]['route'], $class) }}" class="class-choice-card">
-                    <span class="choice-icon fp-{{ $featureMeta[$feature]['color'] }}"><i class="fa-solid {{ $featureMeta[$feature]['icon'] }}"></i></span>
-                    <span class="choice-copy"><strong>{{ $class->code }}</strong><small>{{ $class->course->name ?? $class->course->title ?? 'Class' }} · {{ $class->schedule ?? 'No schedule' }}</small></span>
-                    <i class="fa-solid fa-arrow-right choice-arrow"></i>
-                </a>
+                @if($feature === 'virtual_classes')
+                    <div class="class-choice-card" style="flex-direction:column;align-items:stretch;gap:12px;">
+                        <div style="display:flex;align-items:center;gap:11px;">
+                            <span class="choice-icon fp-{{ $featureMeta[$feature]['color'] }}"><i class="fa-solid {{ $featureMeta[$feature]['icon'] }}"></i></span>
+                            <span class="choice-copy">
+                                <strong>{{ $class->code }}</strong>
+                                <small>{{ $class->course->name ?? $class->course->title ?? 'Class' }} · {{ $class->schedule ?? 'No schedule' }}</small>
+                            </span>
+                        </div>
+                        <div class="user-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <a href="{{ route('instructor.classes.virtual_classes.index', $class) }}" class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-video"></i> Virtual Class
+                            </a>
+                            <a href="{{ route('instructor.classes.virtual_classes.create', $class) }}" class="btn btn-secondary btn-sm">
+                                <i class="fa-solid fa-plus"></i> Schedule Session
+                            </a>
+                        </div>
+                    </div>
+                @else
+                    <a href="{{ route($featureMeta[$feature]['route'], $class) }}" class="class-choice-card">
+                        <span class="choice-icon fp-{{ $featureMeta[$feature]['color'] }}"><i class="fa-solid {{ $featureMeta[$feature]['icon'] }}"></i></span>
+                        <span class="choice-copy"><strong>{{ $class->code }}</strong><small>{{ $class->course->name ?? $class->course->title ?? 'Class' }} · {{ $class->schedule ?? 'No schedule' }}</small></span>
+                        <i class="fa-solid fa-arrow-right choice-arrow"></i>
+                    </a>
+                @endif
             @empty
                 <div class="feature-empty">Wala pang class na naka-assign sa iyo.</div>
             @endforelse
@@ -88,6 +108,7 @@
                                     </td>
                                     <td>
                                         <div class="user-actions">
+                                            <a href="{{ route('instructor.classes.virtual_classes.index', $class) }}" class="btn btn-secondary btn-sm" title="Virtual Classes"><i class="fa-solid fa-video"></i> Virtual Class</a>
                                             <a href="{{ route('instructor.classes.show', $class) }}" class="btn btn-icon" title="View"><i class="fa-solid fa-eye"></i></a>
                                             <a href="{{ route('instructor.classes.gradebook.index', $class) }}" class="btn btn-icon" title="Gradebook"><i class="fa-solid fa-graduation-cap"></i></a>
                                         </div>

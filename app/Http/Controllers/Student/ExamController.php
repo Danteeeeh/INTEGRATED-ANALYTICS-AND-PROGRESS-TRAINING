@@ -46,6 +46,8 @@ class ExamController extends Controller
             abort(403);
         }
 
+        app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $course->id, 'exams');
+
         // Exams through the shared section scope. The old query matched on
         // `exams.course_id`, which let a class-level exam from another block's
         // class of the same course into this list.

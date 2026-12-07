@@ -1,8 +1,9 @@
 @php
     $notifs = $sharedUnreadNotifications ?? collect();
     $count = $sharedUnreadCount ?? 0;
-    $virtualClassPopup = auth()->check() && auth()->user()->isStudent()
-        ? $notifs->first(fn ($notification) => $notification->type === 'virtual_class')
+    $popupTypes = ['virtual_class', 'module', 'lesson', 'assignment', 'quiz', 'exam'];
+    $studentAlertPopup = auth()->check() && auth()->user()->isStudent()
+        ? $notifs->first(fn ($notification) => in_array($notification->type, $popupTypes, true))
         : null;
     $iconMap = [
         'grade' => 'fa-graduation-cap', 'quiz' => 'fa-question-circle',
@@ -10,6 +11,16 @@
         'virtual_class' => 'fa-video', 'attendance' => 'fa-calendar-check',
         'enrollment' => 'fa-user-plus', 'performance' => 'fa-chart-line',
         'achievement' => 'fa-trophy', 'info' => 'fa-circle-info',
+        'module' => 'fa-layer-group', 'lesson' => 'fa-book-open-reader',
+        'exam' => 'fa-file-signature',
+    ];
+    $popupMetaMap = [
+        'virtual_class' => ['kicker' => 'Virtual class update', 'cta' => 'Open class'],
+        'module' => ['kicker' => 'New module published', 'cta' => 'Open module'],
+        'lesson' => ['kicker' => 'New lesson published', 'cta' => 'Open lesson'],
+        'assignment' => ['kicker' => 'New assignment published', 'cta' => 'Open assignment'],
+        'quiz' => ['kicker' => 'New quiz published', 'cta' => 'Open quiz'],
+        'exam' => ['kicker' => 'New exam published', 'cta' => 'Open exam'],
     ];
 @endphp
 @once
@@ -56,19 +67,23 @@
             @endforelse
         </div>
     </div>
-    @if($virtualClassPopup)
-        <div class="student-vc-popup" id="studentVirtualClassPopup" data-notification-id="{{ $virtualClassPopup->id }}">
+    @if($studentAlertPopup)
+        @php
+            $popupMeta = $popupMetaMap[$studentAlertPopup->type] ?? ['kicker' => 'Course update', 'cta' => 'View now'];
+            $popupIcon = $iconMap[$studentAlertPopup->type] ?? 'fa-bell';
+        @endphp
+        <div class="student-vc-popup" id="studentVirtualClassPopup" data-notification-id="{{ $studentAlertPopup->id }}">
             <div class="student-vc-popup-head">
-                <span class="student-vc-popup-icon"><i class="fa-solid fa-video"></i></span>
+                <span class="student-vc-popup-icon"><i class="fa-solid {{ $popupIcon }}"></i></span>
                 <span class="student-vc-popup-copy">
-                    <span class="student-vc-popup-kicker">Virtual class update</span>
-                    <span class="student-vc-popup-title">{{ $virtualClassPopup->title }}</span>
-                    <span class="student-vc-popup-body">{{ Str::limit($virtualClassPopup->body ?? 'A virtual class is ready for you.', 130) }}</span>
+                    <span class="student-vc-popup-kicker">{{ $popupMeta['kicker'] }}</span>
+                    <span class="student-vc-popup-title">{{ $studentAlertPopup->title }}</span>
+                    <span class="student-vc-popup-body">{{ Str::limit($studentAlertPopup->body ?? 'New published course activity is ready for you.', 130) }}</span>
                 </span>
-                <button type="button" class="student-vc-popup-close" id="studentVirtualClassPopupClose" aria-label="Dismiss virtual class notification" title="Dismiss"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="student-vc-popup-close" id="studentVirtualClassPopupClose" aria-label="Dismiss notification" title="Dismiss"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="student-vc-popup-actions">
-                <a class="student-vc-popup-link" href="{{ $virtualClassPopup->link_url ? url($virtualClassPopup->link_url) : '#' }}" onclick="openNotification(event, {{ $virtualClassPopup->id }})">Open class <i class="fa-solid fa-arrow-right"></i></a>
+                <a class="student-vc-popup-link" href="{{ $studentAlertPopup->link_url ? url($studentAlertPopup->link_url) : '#' }}" onclick="openNotification(event, {{ $studentAlertPopup->id }})">{{ $popupMeta['cta'] }} <i class="fa-solid fa-arrow-right"></i></a>
                 <button type="button" class="student-vc-popup-dismiss" id="studentVirtualClassPopupLater">Later</button>
             </div>
         </div>

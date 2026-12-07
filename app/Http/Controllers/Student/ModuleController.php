@@ -27,6 +27,8 @@ class ModuleController extends Controller
             abort(403);
         }
 
+        app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $course->id, 'modules');
+
         $modulesQuery = Module::published()
             ->ofCourse($course->id)
             ->with(['lessons' => function ($q) {

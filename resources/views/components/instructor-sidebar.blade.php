@@ -129,7 +129,6 @@
                     <a href="{{ route('instructor.classes.index', ['feature' => 'virtual_classes']) }}" class="nav-link" @if($activeNav === 'virtual_classes') aria-current="page" @endif>
                         <i class="fa-solid fa-video"></i>
                         <span>Virtual Classes</span>
-                        <span class="link-hint">Choose class</span>
                     </a>
                 </li>
                 <li class="nav-item {{ $activeNav === 'announcements' ? 'active' : '' }}">

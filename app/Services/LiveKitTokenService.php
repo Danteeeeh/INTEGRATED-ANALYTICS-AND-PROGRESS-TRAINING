@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\LiveKitTokenRejectedException;
+use App\Models\LiveKitSetting;
 use App\Models\User;
 use App\Models\VirtualClass;
 use Illuminate\Http\Client\Response;
@@ -24,7 +25,145 @@ class LiveKitTokenService
      */
     public function serverUrl(): string
     {
-        return $this->normalizeUrl((string) config('services.livekit.url'));
+        return $this->normalizeUrl($this->resolveSettingValue('url', 'services.livekit.url', 'LIVEKIT_URL'));
+    }
+
+    /**
+     * Safe configuration summary for Super Admin diagnostics (never exposes API secret).
+     *
+     * @return array{
+     *     configured: bool,
+     *     source: string,
+     *     url: string,
+     *     api_key_preview: ?string,
+     *     has_api_key: bool,
+     *     has_api_secret: bool,
+     *     has_db_secret: bool,
+     *     verify_token: bool,
+     *     problem: ?string
+     * }
+     */
+    public function configSummary(): array
+    {
+        $db = LiveKitSetting::current();
+        $url = $this->serverUrl();
+        $key = $this->apiKey();
+        $secret = $this->apiSecret();
+        $problem = $this->diagnose();
+
+        $source = 'none';
+        if ($db && (filled($db->url) || filled($db->api_key) || $db->hasStoredSecret())) {
+            $source = 'database';
+        } elseif (filled(config('services.livekit.url')) || filled(config('services.livekit.api_key')) || filled(config('services.livekit.api_secret'))) {
+            $source = 'config';
+        } elseif ($url !== '' || $key !== '' || $secret !== '') {
+            $source = 'runtime_env';
+        }
+
+        return [
+            'configured' => $problem === null,
+            'source' => $source,
+            'url' => $url,
+            'api_key_preview' => $key !== '' ? Str::limit($key, 8, '…') : null,
+            'has_api_key' => $key !== '',
+            'has_api_secret' => $secret !== '',
+            'has_db_secret' => $db ? $db->hasStoredSecret() : false,
+            'verify_token' => $this->verifyTokenEnabled(),
+            'problem' => $problem,
+        ];
+    }
+
+    /**
+     * Active server-to-server connectivity test for Super Admin Settings.
+     * Signs a short-lived RoomService token and calls ListRooms on LiveKit so
+     * key/secret/URL/clock issues are diagnosed immediately.
+     *
+     * @return array{
+     *     ok: bool,
+     *     http_status: ?int,
+     *     duration_ms: int,
+     *     rooms_count: ?int,
+     *     clock_offset: ?int,
+     *     message: string
+     * }
+     */
+    public function testConnection(): array
+    {
+        $problem = $this->diagnose();
+        if ($problem !== null) {
+            return [
+                'ok' => false,
+                'http_status' => null,
+                'duration_ms' => 0,
+                'rooms_count' => null,
+                'clock_offset' => null,
+                'message' => $problem,
+            ];
+        }
+
+        $started = hrtime(true);
+        $now = time() + $this->cachedClockOffset();
+        $adminToken = $this->sign([
+            'iss' => $this->apiKey(),
+            'sub' => 'lms-diagnostic',
+            'nbf' => $now - 60,
+            'iat' => $now - 60,
+            'exp' => $now + 60,
+            'jti' => bin2hex(random_bytes(8)),
+            'video' => [
+                'roomList' => true,
+            ],
+        ], $this->apiSecret());
+
+        try {
+            $response = Http::withToken($adminToken)
+                ->acceptJson()
+                ->timeout(6)
+                ->post($this->twirpUrl('ListRooms'), (object) []);
+
+            $durationMs = (int) round((hrtime(true) - $started) / 1_000_000);
+            $clockOffset = $this->extractClockOffsetFromResponse($response);
+
+            if ($response->successful()) {
+                if ($clockOffset !== null && abs($clockOffset) > 15) {
+                    $this->rememberClockOffset($clockOffset);
+                }
+
+                $rooms = $response->json('rooms');
+                $count = is_array($rooms) ? count($rooms) : 0;
+
+                return [
+                    'ok' => true,
+                    'http_status' => $response->status(),
+                    'duration_ms' => $durationMs,
+                    'rooms_count' => $count,
+                    'clock_offset' => $clockOffset,
+                    'message' => "LiveKit connected ({$this->serverUrl()}) in {$durationMs}ms. API key and secret verified ({$count} active room(s)).",
+                ];
+            }
+
+            if (in_array($response->status(), [401, 403], true) && $clockOffset !== null && abs($clockOffset) > 5) {
+                $this->rememberClockOffset($clockOffset);
+            }
+
+            return [
+                'ok' => false,
+                'http_status' => $response->status(),
+                'duration_ms' => $durationMs,
+                'rooms_count' => null,
+                'clock_offset' => $clockOffset,
+                'message' => $this->formatServerRejectionMessage($response->status(), $response->body()),
+            ];
+        } catch (Throwable $exception) {
+            return [
+                'ok' => false,
+                'http_status' => null,
+                'duration_ms' => (int) round((hrtime(true) - $started) / 1_000_000),
+                'rooms_count' => null,
+                'clock_offset' => null,
+                'message' => 'Could not reach LiveKit server ('.$this->httpBaseUrl().'): '.$exception->getMessage(),
+            ];
+        }
     }
 
     /**
@@ -387,12 +526,55 @@ class LiveKitTokenService
 
     protected function apiKey(): string
     {
-        return $this->normalizeValue((string) config('services.livekit.api_key'));
+        return $this->normalizeValue($this->resolveSettingValue('api_key', 'services.livekit.api_key', 'LIVEKIT_API_KEY'));
     }
 
     protected function apiSecret(): string
     {
-        return $this->normalizeValue((string) config('services.livekit.api_secret'));
+        return $this->normalizeValue($this->resolveSettingValue('api_secret', 'services.livekit.api_secret', 'LIVEKIT_API_SECRET'));
+    }
+
+    protected function verifyTokenEnabled(): bool
+    {
+        $db = LiveKitSetting::current();
+        if ($db !== null && (filled($db->url) || filled($db->api_key) || $db->hasStoredSecret())) {
+            return (bool) $db->verify_token;
+        }
+
+        return (bool) config('services.livekit.verify_token', true);
+    }
+
+    /**
+     * Resolve a LiveKit credential from:
+     *  1. Admin DB override (`livekit_settings`) when configured;
+     *  2. Laravel config (`services.livekit.*`);
+     *  3. Runtime container environment (`$_SERVER`/`$_ENV`/`getenv`) outside
+     *     unit tests so a stale build-time `bootstrap/cache/config.php` on
+     *     HostForge can never mask live environment variables.
+     */
+    protected function resolveSettingValue(string $dbField, string $configKey, string $envKey): string
+    {
+        $db = LiveKitSetting::current();
+        if ($db !== null) {
+            $dbValue = $dbField === 'api_secret' ? $db->safeApiSecret() : $db->{$dbField};
+            if (is_string($dbValue) && trim($dbValue) !== '') {
+                return $dbValue;
+            }
+        }
+
+        $configValue = config($configKey);
+        if (is_string($configValue) && trim($configValue) !== '') {
+            return $configValue;
+        }
+
+        if (! app()->runningUnitTests()) {
+            $runtime = $_SERVER[$envKey] ?? $_ENV[$envKey] ?? getenv($envKey);
+            if (is_string($runtime) && trim($runtime) !== '') {
+                return $runtime;
+            }
+        }
+
+        return '';
     }
 
     protected function normalizeValue(string $value): string
@@ -425,7 +607,7 @@ class LiveKitTokenService
 
     protected function shouldVerifyWithServer(): bool
     {
-        if (! (bool) config('services.livekit.verify_token', true)) {
+        if (! $this->verifyTokenEnabled()) {
             return false;
         }
 
@@ -442,7 +624,12 @@ class LiveKitTokenService
             $response = Http::withToken($token)
                 ->timeout(3)
                 ->withHeaders(['Accept' => 'application/json, text/plain;q=0.9, */*;q=0.8'])
-                ->get($this->validateUrl());
+                ->get($this->validateUrl(), [
+                    'access_token' => $token,
+                    'auto_subscribe' => '1',
+                    'sdk' => 'js',
+                    'protocol' => '15',
+                ]);
 
             if ($response->serverError()) {
                 return null;

@@ -120,12 +120,6 @@
                         <span>Exam Integrity</span>
                     </a>
                 </li>
-                <li class="nav-item {{ $activeNav === 'ai_rules' ? 'active' : '' }}">
-                    <a href="{{ route('admin.ai-rules.index') }}" class="nav-link" @if($activeNav === 'ai_rules') aria-current="page" @endif>
-                        <i class="fa-solid fa-diagram-project"></i>
-                        <span>Train Your AI</span>
-                    </a>
-                </li>
                 <li class="nav-item {{ $activeNav === 'backup' ? 'active' : '' }}">
                     <a href="{{ route('admin.backup.index') }}" class="nav-link" @if($activeNav === 'backup') aria-current="page" @endif>
                         <i class="fa-solid fa-cloud-arrow-down"></i>

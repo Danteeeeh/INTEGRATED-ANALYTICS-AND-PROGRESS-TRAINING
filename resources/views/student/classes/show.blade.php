@@ -215,17 +215,18 @@
         </div>
 
         <div class="action-row">
-            {{-- Self-enrollment removed: enrolled subjects come from the AA sync
-                 (via the Super Admin), not from the student. Route remains live
-                 for tests. --}}
-            @if(!$isEnrolled && $class->is_active && !$isFull)
+            @if($isEnrolled && $course)
+                <a href="{{ route('student.courses.show', $course) }}" class="btn btn-primary">
+                    <i class="fa-solid fa-book-open"></i> Open Course Workspace
+                </a>
+            @elseif(!$isEnrolled && $class->is_active && !$isFull)
                 <span style="font-size:.85rem;color:var(--dash-muted,#64748b);"><i class="fa-solid fa-circle-info"></i> Enrollment is handled by the school through AA — your enrolled subjects are synced automatically.</span>
             @elseif($isFull)
                 <button type="button" class="btn btn-secondary" disabled><i class="fa-solid fa-ban"></i> Class full</button>
             @else
                 <button type="button" class="btn btn-secondary" disabled><i class="fa-solid fa-ban"></i> Class unavailable</button>
             @endif
-            <a href="{{ route('student.classes.index') }}" class="btn btn-secondary">Back to classes</a>
+            <a href="{{ route('student.courses.index') }}" class="btn btn-secondary">My Courses</a>
         </div>
     </div>
 @endsection

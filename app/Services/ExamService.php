@@ -75,6 +75,10 @@ class ExamService
                 ],
             ]);
 
+            if ($exam->status === Exam::STATUS_PUBLISHED) {
+                app(NotificationService::class)->sendExamPublishedNotification($exam);
+            }
+
             return $exam;
         });
     }
@@ -811,6 +815,10 @@ class ExamService
                 'new_values' => $fresh->only($tracked),
             ]);
 
+            if (($before['status'] ?? null) !== Exam::STATUS_PUBLISHED && $fresh->status === Exam::STATUS_PUBLISHED) {
+                app(NotificationService::class)->sendExamPublishedNotification($fresh);
+            }
+
             return $fresh;
         });
     }
@@ -839,7 +847,10 @@ class ExamService
             'published_at' => now(),
         ]);
 
-        return $exam->fresh();
+        $fresh = $exam->fresh();
+        app(NotificationService::class)->sendExamPublishedNotification($fresh);
+
+        return $fresh;
     }
 
     public function closeExam(Exam $exam): Exam

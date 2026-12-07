@@ -34,7 +34,18 @@ class ClassController extends Controller
             ->orderBy('code')
             ->get();
 
-        return view('student.classes.index', compact('enrolledClasses'));
+        $virtualClassesByClass = collect();
+        if (! empty($enrolledClassIds)) {
+            $virtualClasses = VirtualClass::whereIn('class_id', $enrolledClassIds)
+                ->orderBy('meeting_date', 'asc')
+                ->orderBy('start_time', 'asc')
+                ->get();
+
+            $virtualClasses->each->syncStatus();
+            $virtualClassesByClass = $virtualClasses->groupBy('class_id');
+        }
+
+        return view('student.classes.index', compact('enrolledClasses', 'virtualClassesByClass'));
     }
 
     public function show(ClassModel $class): View

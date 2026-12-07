@@ -142,6 +142,8 @@ class GradeComputationService
                     'title' => $item->title,
                     'item_type' => $item->item_type,
                     'component' => $component,
+                    'delivery_mode' => $item->delivery_mode,
+                    'modality' => $item->modalityBucket(),
                     'home_based' => (bool) $item->is_home_based,
                     'max_points' => (float) $item->max_points,
                     'points' => $grade?->points !== null ? (float) $grade->points : null,
@@ -210,6 +212,8 @@ class GradeComputationService
             $officialGrade = $this->transmute($baseGrade, $scheme);
         }
 
+        $modalityBreakdown = $this->computeModalityBreakdown($items, $byItem, $scheme->decimal_places);
+
         return [
             'ww_percent' => $components[GradingScheme::WW]['percent'] ?? null,
             'pt_percent' => $components[GradingScheme::PT]['percent'] ?? null,
@@ -222,10 +226,52 @@ class GradeComputationService
             'is_complete' => $isComplete,
             'missing_components' => array_keys(array_filter($components, fn ($row) => $row['is_missing'])),
             'components' => $components,
+            'modality_breakdown' => $modalityBreakdown,
             // Snapshot of the exact LMS records used. Source rows are never
             // copied or mutated; this keeps the synchronization auditable.
             'source_items' => $sourceItems,
         ];
+    }
+
+    /**
+     * Separate F2F vs Online vs Home-Based score totals for transparent reporting.
+     *
+     * @param  Collection<int, GradeItem>  $items
+     * @param  Collection<int, Grade>  $byItem
+     * @return array<string, array{earned: float, possible: float, percent: ?float, graded_items: int, total_items: int}>
+     */
+    private function computeModalityBreakdown(Collection $items, Collection $byItem, int $decimalPlaces): array
+    {
+        $buckets = [
+            'f2f' => ['earned' => 0.0, 'possible' => 0.0, 'percent' => null, 'graded_items' => 0, 'total_items' => 0],
+            'online' => ['earned' => 0.0, 'possible' => 0.0, 'percent' => null, 'graded_items' => 0, 'total_items' => 0],
+            'home_based' => ['earned' => 0.0, 'possible' => 0.0, 'percent' => null, 'graded_items' => 0, 'total_items' => 0],
+        ];
+
+        foreach ($items as $item) {
+            $bucket = $item->modalityBucket();
+            $buckets[$bucket]['total_items']++;
+
+            /** @var Grade|null $grade */
+            $grade = $byItem->get($item->id);
+            if (! $grade || in_array($grade->status, ['excused', 'missing', 'incomplete'], true) || $grade->points === null) {
+                continue;
+            }
+
+            $buckets[$bucket]['earned'] += (float) $grade->points;
+            $buckets[$bucket]['possible'] += (float) $item->max_points;
+            $buckets[$bucket]['graded_items']++;
+        }
+
+        foreach ($buckets as $key => $row) {
+            $buckets[$key]['earned'] = $this->round($row['earned'], 2);
+            $buckets[$key]['possible'] = $this->round($row['possible'], 2);
+            $buckets[$key]['percent'] = $row['possible'] > 0
+                ? $this->round(($row['earned'] / $row['possible']) * 100, $decimalPlaces)
+                : null;
+        }
+
+        return $buckets;
     }
 
     public function transmute(float $baseGrade, GradingScheme $scheme): float

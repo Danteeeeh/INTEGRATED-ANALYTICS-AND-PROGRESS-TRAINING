@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AcademicPeriodController;
 use App\Http\Controllers\Admin\AcademicRecordController;
 use App\Http\Controllers\Admin\AiRuleController;
+use App\Http\Controllers\Admin\ChatbotTrainingController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\AssignmentController as AdminAssignmentController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Instructor\ClassController as InstructorClassController
 use App\Http\Controllers\Instructor\CourseController as InstructorCourseController;
 use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
 use App\Http\Controllers\Instructor\EnrollmentController as InstructorEnrollmentController;
+use App\Http\Controllers\Instructor\F2fGradingController as InstructorF2fGradingController;
 use App\Http\Controllers\Instructor\GradebookController as InstructorGradebookController;
 use App\Http\Controllers\Instructor\GradingConfigurationController as InstructorGradingConfigController;
 use App\Http\Controllers\Instructor\GradingSchemeController as InstructorGradingSchemeController;
@@ -82,7 +84,6 @@ use App\Http\Controllers\Instructor\QuestionLibraryController as InstructorQuest
 use App\Http\Controllers\Instructor\QuestionStatisticsController as InstructorQuestionStatisticsController;
 use App\Http\Controllers\Instructor\StudentModuleAssignmentController;
 use App\Http\Controllers\Instructor\SectionModuleAssignmentController;
-use App\Http\Controllers\Student\AiTrainerController as StudentAiTrainerController;
 use App\Http\Controllers\Student\AnnouncementController as StudentAnnouncementController;
 use App\Http\Controllers\Student\AssignmentController as StudentAssignmentController;
 use App\Http\Controllers\Student\AssistantController as StudentAssistantController;
@@ -180,6 +181,9 @@ Route::middleware(['auth', 'activity'])->group(function () {
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [SettingController::class, 'index'])->name('index');
             Route::put('/', [SettingController::class, 'update'])->name('update');
+            Route::put('/livekit', [SettingController::class, 'updateLiveKit'])->name('livekit.update');
+            Route::post('/livekit/test', [SettingController::class, 'testLiveKit'])
+                ->name('livekit.test')->middleware('throttle:10,1');
         });
 
         Route::prefix('permissions')->name('permissions.')->group(function () {
@@ -450,6 +454,25 @@ Route::middleware(['auth', 'activity'])->group(function () {
         });
 
         Route::get('/ai-monitoring', [AiMonitoringController::class, 'index'])->name('ai-monitoring.index');
+        Route::put('/ai-monitoring/provider', [AiMonitoringController::class, 'updateProvider'])->name('ai-monitoring.provider.update');
+        Route::post('/ai-monitoring/provider/test', [AiMonitoringController::class, 'testProvider'])
+            ->name('ai-monitoring.provider.test')->middleware('throttle:10,1');
+
+        Route::prefix('chatbot-training')->name('chatbot-training.')->group(function () {
+            Route::get('/', [ChatbotTrainingController::class, 'index'])->name('index');
+            Route::put('/settings', [ChatbotTrainingController::class, 'updateSettings'])->name('settings.update');
+            Route::post('/test-connection', [ChatbotTrainingController::class, 'testConnection'])
+                ->name('test-connection')->middleware('throttle:10,1');
+            Route::post('/sandbox', [ChatbotTrainingController::class, 'sandbox'])
+                ->name('sandbox')->middleware('throttle:20,1');
+            Route::post('/knowledge', [ChatbotTrainingController::class, 'storeKnowledge'])->name('knowledge.store');
+            Route::put('/knowledge/{knowledge}', [ChatbotTrainingController::class, 'updateKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.update');
+            Route::post('/knowledge/{knowledge}/toggle', [ChatbotTrainingController::class, 'toggleKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.toggle');
+            Route::delete('/knowledge/{knowledge}', [ChatbotTrainingController::class, 'destroyKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.destroy');
+        });
 
         // Completed F2F vs Online session analytics (institution-wide).
         Route::get('modality', [AdminLearningModalityController::class, 'index'])->name('modality.index');
@@ -758,6 +781,18 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::post('/home-items', [InstructorHomeAssessmentController::class, 'store'])->name('home.store');
                 Route::get('/home-items/{gradeItem}', [InstructorHomeAssessmentController::class, 'show'])->name('home.show');
                 Route::post('/home-submissions/{submission}/evaluate', [InstructorHomeAssessmentController::class, 'evaluate'])->name('home.evaluate');
+
+                // Manual Face-to-Face (F2F) assessment items & spreadsheet score encoding
+                Route::prefix('f2f')->name('f2f.')->group(function () {
+                    Route::get('/', [InstructorF2fGradingController::class, 'index'])->name('index');
+                    Route::post('/items', [InstructorF2fGradingController::class, 'storeItem'])->name('items.store');
+                    Route::put('/items/{gradeItem}', [InstructorF2fGradingController::class, 'updateItem'])
+                        ->whereNumber('gradeItem')->name('items.update');
+                    Route::delete('/items/{gradeItem}', [InstructorF2fGradingController::class, 'destroyItem'])
+                        ->whereNumber('gradeItem')->name('items.destroy');
+                    Route::post('/scores', [InstructorF2fGradingController::class, 'saveScores'])->name('scores.save');
+                    Route::get('/export', [InstructorF2fGradingController::class, 'exportCsv'])->name('export');
+                });
             });
 
             Route::prefix('{class}/calendar')->name('calendar.')->group(function () {
@@ -891,18 +926,14 @@ Route::middleware(['auth', 'activity'])->group(function () {
         Route::prefix('assistant')->name('assistant.')->group(function () {
             Route::get('/', [StudentAssistantController::class, 'index'])->name('index');
             Route::post('/', [StudentAssistantController::class, 'store'])->name('store')->middleware('throttle:20,1');
+            Route::get('/conversations/{conversation}', [StudentAssistantController::class, 'show'])
+                ->whereNumber('conversation')->name('conversations.show');
+            Route::patch('/conversations/{conversation}', [StudentAssistantController::class, 'rename'])
+                ->whereNumber('conversation')->name('conversations.rename');
+            Route::delete('/conversations/{conversation}', [StudentAssistantController::class, 'destroy'])
+                ->whereNumber('conversation')->name('conversations.destroy');
         });
 
-        Route::prefix('ai-trainer')->name('ai-trainer.')->group(function () {
-            Route::get('/', [StudentAiTrainerController::class, 'index'])->name('index');
-            Route::post('/train', [StudentAiTrainerController::class, 'train'])->name('train')->middleware('throttle:15,1');
-            Route::post('/simulate', [StudentAiTrainerController::class, 'simulate'])->name('simulate')->middleware('throttle:30,1');
-            Route::post('/samples', [StudentAiTrainerController::class, 'storeSample'])->name('samples.store');
-            Route::delete('/samples/{sample}', [StudentAiTrainerController::class, 'destroySample'])->name('samples.destroy');
-            Route::post('/knowledge', [StudentAiTrainerController::class, 'storeKnowledge'])->name('knowledge.store');
-            Route::delete('/knowledge/{knowledge}', [StudentAiTrainerController::class, 'destroyKnowledge'])->name('knowledge.destroy');
-            Route::post('/preferences', [StudentAiTrainerController::class, 'updatePreferences'])->name('preferences.update');
-        });
 
         Route::get('/progress', ProgressController::class)->name('progress');
         Route::get('/grades', [StudentOfficialGradeController::class, 'index'])->name('grades.index');

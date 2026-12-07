@@ -3,15 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LiveKitSetting;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\LiveKitTokenService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SettingController extends Controller
 {
-    public function __construct(private AuditService $audit) {}
+    public function __construct(
+        private AuditService $audit,
+        private LiveKitTokenService $livekit,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -26,7 +32,11 @@ class SettingController extends Controller
             'dev_seed_password' => config('lms.dev_seed_password'),
         ];
 
-        return view('admin.settings.index', compact('settings'));
+        return view('admin.settings.index', [
+            'settings' => $settings,
+            'livekit' => $this->livekit->configSummary(),
+            'livekitDb' => LiveKitSetting::current(),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -80,5 +90,93 @@ class SettingController extends Controller
         session()->flash('success', 'Settings updated successfully.');
 
         return redirect()->route('admin.settings.index');
+    }
+
+    public function updateLiveKit(Request $request): RedirectResponse
+    {
+        $this->authorize('viewAny', User::class);
+
+        $validated = $request->validate([
+            'livekit_url' => ['nullable', 'string', 'max:255'],
+            'livekit_api_key' => ['nullable', 'string', 'max:255'],
+            'livekit_api_secret' => ['nullable', 'string', 'max:500'],
+            'clear_livekit_override' => ['nullable', 'boolean'],
+            'livekit_verify_token' => ['nullable', 'boolean'],
+        ]);
+
+        $record = LiveKitSetting::query()->orderBy('id')->first() ?? new LiveKitSetting;
+        $oldUrl = $record->url;
+
+        if ($request->boolean('clear_livekit_override')) {
+            $record->url = null;
+            $record->api_key = null;
+            $record->api_secret = null;
+            $record->verify_token = true;
+            $record->updated_by = $request->user()->id;
+            $record->save();
+
+            $this->audit->log(
+                $request->user(),
+                'livekit_settings_cleared',
+                LiveKitSetting::class,
+                $record->id,
+                ['url' => $oldUrl],
+                ['cleared' => true],
+                $request
+            );
+
+            return redirect()
+                ->route('admin.settings.index', ['#livekit-settings'])
+                ->with('success', 'LiveKit database override cleared — now reading from server environment variables.');
+        }
+
+        $url = trim((string) ($validated['livekit_url'] ?? ''));
+        if ($url !== '' && preg_match('#^https://#i', $url)) {
+            // LiveKit Cloud users often copy https:// instead of wss://; normalize automatically.
+            $url = (string) preg_replace('#^https://#i', 'wss://', $url);
+        }
+
+        $record->url = $url !== '' ? $url : null;
+        $record->api_key = filled($validated['livekit_api_key'] ?? null)
+            ? trim((string) $validated['livekit_api_key'])
+            : null;
+
+        $secretUpdated = false;
+        if (filled($validated['livekit_api_secret'] ?? null)) {
+            $record->api_secret = trim((string) $validated['livekit_api_secret']);
+            $secretUpdated = true;
+        }
+
+        $record->verify_token = $request->boolean('livekit_verify_token', true);
+        $record->updated_by = $request->user()->id;
+        $record->save();
+
+        $this->audit->log(
+            $request->user(),
+            'livekit_settings_updated',
+            LiveKitSetting::class,
+            $record->id,
+            ['url' => $oldUrl],
+            [
+                'url' => $record->url,
+                'has_api_key' => filled($record->api_key),
+                'api_secret_updated' => $secretUpdated,
+                'verify_token' => $record->verify_token,
+            ],
+            $request
+        );
+
+        return redirect()
+            ->route('admin.settings.index', ['#livekit-settings'])
+            ->with('success', 'LiveKit Virtual Classroom settings saved. Click "Test LiveKit Connection" to verify.');
+    }
+
+    public function testLiveKit(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', User::class);
+
+        $result = $this->livekit->testConnection();
+
+        return response()->json($result, $result['ok'] ? 200 : 422);
     }
 }

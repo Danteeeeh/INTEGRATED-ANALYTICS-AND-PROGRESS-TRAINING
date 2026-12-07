@@ -217,9 +217,12 @@
         @endif
     </div>
 
-    <div style="margin: 0 24px 24px;">
-        <a href="{{ route('student.classes.show', $class) }}" class="btn-modal-cancel" style="display: inline-flex; align-items: center; justify-content: center; padding: 11px 32px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: background 0.2s; text-decoration: none;">
-            ← Back to Class
+    <div style="margin: 0 24px 24px; display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ $class->course ? route('student.courses.show', $class->course) : route('student.classes.index', ['feature' => 'virtual_classes']) }}" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Back to Course
+        </a>
+        <a href="{{ route('student.classes.index', ['feature' => 'virtual_classes']) }}" class="btn btn-secondary">
+            <i class="fa-solid fa-video"></i> All My Classes
         </a>
     </div>
 @endsection

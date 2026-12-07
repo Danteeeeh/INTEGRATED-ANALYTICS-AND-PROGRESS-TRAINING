@@ -11,26 +11,30 @@ use App\Services\StudentAiTrainerService;
 use Tests\TestCase;
 
 /**
- * "Train Your AI" is a rule-based, deterministic workspace. These tests pin the
- * contract: no epochs, no fitted weights, no ML — only fixed bands.
+ * The student-facing `/student/ai-trainer` workspace has been removed in favor
+ * of the upgraded AI Study Assistant, while the internal deterministic rule
+ * book (`StudentAiTrainerService`) and admin AI Monitoring stay intact.
  */
 class StudentAiTrainerTest extends TestCase
 {
-    public function test_student_can_open_the_train_your_ai_workspace(): void
+    public function test_student_ai_trainer_route_is_removed_and_not_linked_in_student_ui(): void
     {
         $student = User::factory()->student()->create(['status' => 'active']);
 
-        $response = $this->actingAs($student)->get(route('student.ai-trainer.index'));
+        $this->actingAs($student)->get('/student/ai-trainer')->assertNotFound();
+        $this->actingAs($student)->post('/student/ai-trainer/train')->assertNotFound();
 
-        $response->assertOk();
-        $response->assertSee('Train Your AI');
-        $response->assertSee('Rule-based');
-        $response->assertSee('no machine learning is trained');
-        $response->assertSee('live data by default');
-        $response->assertSee('Live LMS records behind this score');
-        $response->assertSee('View the fixed score bands');
-        $response->assertDontSee('Epochs');
-        $response->assertDontSee('Learning rate');
+        $this->actingAs($student)
+            ->get(route('student.dashboard'))
+            ->assertOk()
+            ->assertDontSee('/student/ai-trainer')
+            ->assertDontSee('Train Your AI');
+
+        $this->actingAs($student)
+            ->get(route('student.assistant.index'))
+            ->assertOk()
+            ->assertDontSee('/student/ai-trainer')
+            ->assertDontSee('Train Your AI');
     }
 
     public function test_rule_engine_returns_the_same_result_for_the_same_inputs(): void
@@ -64,13 +68,9 @@ class StudentAiTrainerTest extends TestCase
     public function test_recalculating_a_profile_stores_a_rule_snapshot_not_a_trained_model(): void
     {
         $student = User::factory()->student()->create(['status' => 'active']);
+        $service = app(StudentAiTrainerService::class);
 
-        $this->actingAs($student)
-            ->post(route('student.ai-trainer.train'))
-            ->assertRedirect(route('student.ai-trainer.index'))
-            ->assertSessionHas('success');
-
-        $model = StudentAiModel::where('student_id', $student->id)->firstOrFail();
+        $model = $service->calibrateProfile($student);
 
         $this->assertSame(StudentAiModel::MODEL_RULE_BASED, $model->model_type);
         $this->assertNotNull($model->last_trained_at);
@@ -111,16 +111,11 @@ class StudentAiTrainerTest extends TestCase
             'outcome_label' => 0,
         ]);
 
-        $this->actingAs($student)->post(route('student.ai-trainer.train'))->assertRedirect();
-
-        $model = StudentAiModel::where('student_id', $student->id)->firstOrFail();
+        $model = app(StudentAiTrainerService::class)->calibrateProfile($student);
 
         $this->assertSame(100.0, $model->accuracy);
         $this->assertSame(2, $model->samples_count);
         $this->assertSame('rule_based', $model->weights['engine'] ?? null);
-
-        // The stored bands are the same fixed bands every time; there is no
-        // fitted coefficient anywhere in the snapshot.
         $this->assertSame(
             array_keys(StudentAiTrainerService::FEATURE_META),
             array_keys($model->weights['bands'] ?? [])
@@ -181,78 +176,6 @@ class StudentAiTrainerTest extends TestCase
         $this->assertSame('rule_based', $payload['prediction']['engine']);
     }
 
-    public function test_student_cannot_delete_another_students_checkin(): void
-    {
-        $owner = User::factory()->student()->create(['status' => 'active']);
-        $other = User::factory()->student()->create(['status' => 'active']);
-
-        $sample = StudentAiTrainingSample::create([
-            'student_id' => $owner->id,
-            'source' => StudentAiTrainingSample::SOURCE_SELF_CHECKIN,
-            'quiz_score' => 70,
-            'assignment_rate' => 70,
-            'lesson_progress' => 70,
-            'study_streak' => 3,
-            'attendance_rate' => 80,
-            'study_hours' => 4,
-            'outcome_label' => 1,
-        ]);
-
-        $this->actingAs($other)
-            ->delete(route('student.ai-trainer.samples.destroy', $sample))
-            ->assertForbidden();
-
-        $this->assertDatabaseHas('student_ai_training_samples', ['id' => $sample->id]);
-    }
-
-    public function test_workspace_lists_checkins_and_custom_notes(): void
-    {
-        $student = User::factory()->student()->create(['status' => 'active']);
-
-        StudentAiTrainingSample::create([
-            'student_id' => $student->id,
-            'source' => StudentAiTrainingSample::SOURCE_SELF_CHECKIN,
-            'quiz_score' => 76,
-            'assignment_rate' => 80,
-            'lesson_progress' => 65,
-            'study_streak' => 4,
-            'attendance_rate' => 90,
-            'study_hours' => 6,
-            'outcome_label' => 1,
-            'notes' => 'Good week overall.',
-        ]);
-
-        StudentAiKnowledge::create([
-            'student_id' => $student->id,
-            'topic' => 'Photosynthesis',
-            'question' => 'What is photosynthesis?',
-            'answer' => 'Plants convert light into chemical energy.',
-            'keywords' => 'photosynthesis, chlorophyll',
-        ]);
-
-        $response = $this->actingAs($student)->get(route('student.ai-trainer.index'));
-
-        $response->assertOk();
-        $response->assertSee('Photosynthesis');
-        $response->assertSee('Plants convert light into chemical energy.');
-        $response->assertSee('76.0%');
-        $response->assertSee('On track');
-        $response->assertDontSee('Epochs');
-    }
-
-    public function test_student_dashboard_shows_the_train_your_ai_panel(): void
-    {
-        $student = User::factory()->student()->create(['status' => 'active']);
-
-        $response = $this->actingAs($student)->get(route('student.dashboard'));
-
-        $response->assertOk();
-        $response->assertSee('Train Your AI');
-        $response->assertSee('Rule-based personal AI');
-        $response->assertSee('live LMS data');
-        $response->assertSee('Open workspace');
-    }
-
     public function test_admin_can_review_ai_monitoring_but_students_cannot(): void
     {
         $admin = User::factory()->admin()->create(['status' => 'active']);
@@ -294,7 +217,7 @@ class StudentAiTrainerTest extends TestCase
     {
         $student = User::factory()->student()->create(['status' => 'active']);
 
-        $this->actingAs($student)->post(route('student.ai-trainer.train'))->assertRedirect();
+        app(StudentAiTrainerService::class)->calibrateProfile($student);
 
         $this->assertDatabaseHas('ai_usage_logs', [
             'user_id' => $student->id,

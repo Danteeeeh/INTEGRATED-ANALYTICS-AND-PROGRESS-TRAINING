@@ -227,5 +227,60 @@ class AiUsageMonitoringTest extends TestCase
 
         $this->actingAs($this->student)->get(route('admin.ai-monitoring.index'))->assertForbidden();
         $this->actingAs($instructor)->get(route('admin.ai-monitoring.index'))->assertForbidden();
+        $this->actingAs($this->student)->put(route('admin.ai-monitoring.provider.update'), ['provider' => 'groq'])->assertForbidden();
+    }
+
+    public function test_admin_can_connect_and_test_a_free_ai_api_from_ai_monitoring(): void
+    {
+        config([
+            'ai_usage.integration.provider' => null,
+            'ai_usage.integration.api_key' => null,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.ai-monitoring.index'))
+            ->assertOk()
+            ->assertSee('Free AI API Providers')
+            ->assertSee('Google Gemini (Free Tier)')
+            ->assertSee('Groq (Free Tier')
+            ->assertSee('OpenRouter (Free :free Models)');
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.ai-monitoring.provider.update'), [
+                'provider' => 'groq',
+                'model' => 'llama-3.3-70b-versatile',
+                'api_key' => 'gsk_free_test_secret_key',
+            ])
+            ->assertRedirect();
+
+        // Now monitoring detects the saved encrypted free API key without exposing it
+        $this->actingAs($this->admin)
+            ->get(route('admin.ai-monitoring.index'))
+            ->assertOk()
+            ->assertSee('External AI integration is configured.')
+            ->assertSee('llama-3.3-70b-versatile')
+            ->assertDontSee('gsk_free_test_secret_key');
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.groq.com/openai/v1/chat/completions' => \Illuminate\Support\Facades\Http::response([
+                'model' => 'llama-3.3-70b-versatile',
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Connection successful.']]],
+                'usage' => ['prompt_tokens' => 18, 'completion_tokens' => 4, 'total_tokens' => 22],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.ai-monitoring.provider.test'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'groq');
+
+        $this->assertDatabaseHas('ai_usage_logs', [
+            'user_id' => $this->admin->id,
+            'source' => AiUsageLog::SOURCE_EXTERNAL_API,
+            'provider' => 'groq',
+            'action' => 'admin_connection_test',
+            'total_tokens' => 22,
+        ]);
     }
 }

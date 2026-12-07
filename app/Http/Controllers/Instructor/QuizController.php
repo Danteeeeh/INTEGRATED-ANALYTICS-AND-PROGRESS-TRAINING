@@ -148,6 +148,10 @@ class QuizController extends Controller
 
         $quiz = Quiz::create($validated);
 
+        if ($quiz->status === Quiz::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz);
+        }
+
         // §8 — inline rows and Test Bank picks resolve together, and the
         // picker links the original question rather than copying it.
         $this->syncQuizQuestions($quiz, $request, $selection);
@@ -313,7 +317,12 @@ class QuizController extends Controller
         // that cannot be met never leaves the quiz half-edited.
         $selection = $this->resolveTestBankSelection($request, $quiz);
 
+        $wasPublished = $quiz->status === Quiz::STATUS_PUBLISHED;
         $quiz->update($validated);
+
+        if (! $wasPublished && $quiz->status === Quiz::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz);
+        }
 
         // §8 — one sync instead of detach()+re-create. The old version copied
         // every question on every edit and orphaned the pivots past attempts
@@ -382,6 +391,7 @@ class QuizController extends Controller
         abort_if(! $course->isManagedBy(auth()->user()), 403);
 
         $quiz->update(['status' => Quiz::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz->fresh());
 
         return redirect()->route('instructor.courses.quizzes.index', $course)
             ->with('success', 'Quiz published successfully.');

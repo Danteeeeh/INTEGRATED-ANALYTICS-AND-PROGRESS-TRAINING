@@ -31,6 +31,12 @@ chmod -R 775 storage bootstrap/cache
 
 echo "Permissions set"
 
+# Rebuild config cache from the live runtime environment on every container start
+# so updated HostForge variables (LIVEKIT_*, AI_API_*, MAIL_*, etc.) take effect
+# immediately instead of serving stale empty values baked during build/release.
+php artisan config:clear || true
+php artisan config:cache || true
+
 # Log the PORT
 echo "PORT is set to: ${PORT:-8080}"
 

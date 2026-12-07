@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\AssignmentSubmission;
+use App\Models\ClassModel;
 use App\Models\Course;
 use App\Models\ExamAttempt;
+use App\Models\Grade;
 use App\Models\Lesson;
 use App\Models\LessonProgress;
 use App\Models\QuizAttempt;
+use App\Models\VirtualClass;
 use App\Services\ContentProgressService;
 use App\Services\CourseService;
+use App\Services\NotificationService;
 use Illuminate\View\View;
 
 class CourseController extends Controller
@@ -24,9 +28,17 @@ class CourseController extends Controller
     {
         $this->authorize('viewAny', Course::class);
 
-        $courses = $this->courses->getCoursesByStudent(request()->user());
+        $enrollments = request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(15);
+        $courseIds = $enrollments->getCollection()
+            ->map(fn ($enrollment) => $enrollment->class?->course_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
-        return view('student.courses.index', ['enrollments' => request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(15)]);
+        $unreadByCourse = app(NotificationService::class)->unreadCountsByCourse(request()->user()->id, $courseIds);
+
+        return view('student.courses.index', compact('enrollments', 'unreadByCourse'));
     }
 
     public function show(Course $course): View
@@ -139,8 +151,51 @@ class CourseController extends Controller
             ->limit(5)
             ->get();
 
+        $courseClass = $classIds->isNotEmpty()
+            ? ClassModel::whereIn('id', $classIds)
+                ->with(['instructor', 'academicPeriod', 'section'])
+                ->orderBy('code')
+                ->first()
+            : null;
+
+        $releasedGrades = $courseClass
+            ? Grade::where('student_id', $student->id)
+                ->whereHas('item', function ($q) use ($courseClass) {
+                    $q->where('class_id', $courseClass->id)
+                        ->where('is_released', true);
+                })
+                ->get()
+            : collect();
+        $releasedGradesCount = $releasedGrades->count();
+        $currentLmsGrade = $releasedGradesCount > 0 ? round((float) $releasedGrades->avg('score_percent'), 1) : null;
+
+        $courseVirtualClasses = $classIds->isNotEmpty()
+            ? VirtualClass::whereIn('class_id', $classIds)
+                ->orderBy('meeting_date', 'asc')
+                ->orderBy('start_time', 'asc')
+                ->get()
+            : collect();
+        $courseVirtualClasses->each->syncStatus();
+
+        $virtualClassesCount = $courseVirtualClasses->count();
+        $upcomingVirtualClassesCount = $courseVirtualClasses
+            ->whereIn('status', [VirtualClass::STATUS_SCHEDULED, VirtualClass::STATUS_ONGOING])
+            ->count();
+        $liveVirtualClass = $courseVirtualClasses->first(
+            fn (VirtualClass $vc) => $vc->studentCanJoin()
+        );
+
+        $contentAlerts = app(NotificationService::class)->unreadCourseContentSummary($student->id, $course->id);
+
         return view('student.courses.show', compact(
             'course',
+            'courseClass',
+            'releasedGradesCount',
+            'currentLmsGrade',
+            'virtualClassesCount',
+            'upcomingVirtualClassesCount',
+            'liveVirtualClass',
+            'contentAlerts',
             'modulesCount',
             'assignmentsCount',
             'quizzesCount',

@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             NotificationSeeder::class,
             AaSyncLogSeeder::class,
             AiRuleSeeder::class,
+            AiChatbotSeeder::class,
             ExamIntegrityRuleSeeder::class,
         ]);
     }

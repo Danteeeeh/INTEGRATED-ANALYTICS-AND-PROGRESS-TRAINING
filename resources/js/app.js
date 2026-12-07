@@ -1,7 +1,6 @@
 /**
- * Vanilla JS entry point. Feature-specific scripts (quiz timer, rich text
- * editor, file upload preview, etc.) are added module-by-module in later
- * phases and imported here.
+ * Shared LMS UI interactions: toasts, mobile drawer, notifications,
+ * accessible icon buttons, and clean form submit loading/double-click protection.
  */
 
 function toast(message, type = 'info', timeout = 4000) {
@@ -12,7 +11,12 @@ function toast(message, type = 'info', timeout = 4000) {
         document.body.appendChild(root);
     }
 
+    const validTypes = ['info', 'success', 'warning', 'error'];
+    const safeType = validTypes.includes(type) ? type : 'info';
+
     const el = document.createElement('div');
+    el.className = `toast-${safeType}`;
+    el.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
     el.textContent = message;
     root.appendChild(el);
 
@@ -34,7 +38,7 @@ function emptyState(title = 'Nothing here yet', description = null, icon = 'fa-i
 function initMobileMenu() {
     const menuButton = document.querySelector('button[aria-label="Open menu"]');
     const sidebar = document.querySelector('aside');
-    
+
     if (!menuButton || !sidebar) return;
 
     const toggleSidebar = () => {
@@ -42,16 +46,14 @@ function initMobileMenu() {
         sidebar.classList.toggle('fixed');
         sidebar.classList.toggle('inset-0');
         sidebar.classList.toggle('z-50');
-        
-        // Update aria label for accessibility
+
         const isOpen = !sidebar.classList.contains('hidden');
         menuButton.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
-        menuButton.setAttribute('aria-expanded', isOpen);
+        menuButton.setAttribute('aria-expanded', String(isOpen));
     };
 
     menuButton.addEventListener('click', toggleSidebar);
 
-    // Add keyboard support
     menuButton.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -59,10 +61,9 @@ function initMobileMenu() {
         }
     });
 
-    // Close sidebar when clicking outside on mobile
     document.addEventListener('click', (e) => {
-        if (window.innerWidth < 1024 && // lg breakpoint
-            !sidebar.contains(e.target) && 
+        if (window.innerWidth < 1024 &&
+            !sidebar.contains(e.target) &&
             !menuButton.contains(e.target) &&
             !sidebar.classList.contains('hidden')) {
             sidebar.classList.add('hidden');
@@ -72,7 +73,6 @@ function initMobileMenu() {
         }
     });
 
-    // Close sidebar on escape key
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && !sidebar.classList.contains('hidden')) {
             sidebar.classList.add('hidden');
@@ -103,8 +103,6 @@ function initNotifications() {
         window.setTimeout(() => popup.remove(), 220);
     };
 
-    // The popup is intentionally delayed a little so it does not compete with
-    // the page shell while the student is still watching the page load.
     window.setTimeout(() => popup.classList.add('visible'), 350);
     document.getElementById('studentVirtualClassPopupClose')?.addEventListener('click', hidePopup);
     document.getElementById('studentVirtualClassPopupLater')?.addEventListener('click', hidePopup);
@@ -113,7 +111,7 @@ function initNotifications() {
 // Placeholder sidebar items functionality
 function initSidebarPlaceholders() {
     const sidebarLinks = document.querySelectorAll('nav a[href="#"]');
-    sidebarLinks.forEach(link => {
+    sidebarLinks.forEach((link) => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
             const label = link.querySelector('span:last-child')?.textContent || 'This feature';
@@ -122,33 +120,102 @@ function initSidebarPlaceholders() {
     });
 }
 
-// Nested sidebar navigation functionality
-// Note: This is now handled by the inline script in app.blade.php
-// which supports both department and program toggles
-
-// Login form functionality
-function initLoginForm() {
-    const loginForm = document.querySelector('form[method="POST"]');
-    if (!loginForm) return;
-
-    const submitButton = loginForm.querySelector('button[type="submit"]');
-    if (!submitButton) return;
-
-    loginForm.addEventListener('submit', () => {
-        // Show loading state
-        submitButton.disabled = true;
-        submitButton.textContent = 'Signing in...';
-        submitButton.classList.add('opacity-75', 'cursor-not-allowed');
+// Ensure icon-only action buttons always carry an accessible label.
+function initIconButtonLabels() {
+    document.querySelectorAll('.btn-icon[title]').forEach((btn) => {
+        if (!btn.getAttribute('aria-label')) {
+            btn.setAttribute('aria-label', btn.getAttribute('title'));
+        }
     });
 }
 
-// Initialize all functionality when DOM is ready
+// Clean loading state + double-click prevention for standard write forms.
+// Scoped safely so AJAX forms (which call preventDefault) and GET forms are untouched.
+function initSmartFormButtons() {
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (e.defaultPrevented) return;
+
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        if (method === 'GET') return;
+        if (form.target === '_blank' || form.hasAttribute('data-no-loading')) return;
+
+        const submitter = e.submitter instanceof HTMLElement
+            ? e.submitter
+            : form.querySelector('button[type="submit"], button:not([type])');
+
+        if (!submitter || !(submitter instanceof HTMLButtonElement)) return;
+        if (submitter.disabled || submitter.dataset.noLoading !== undefined) return;
+        if (submitter.classList.contains('dropdown-item-button')) return;
+
+        // Defer by 0ms so any inline submit listener that calls preventDefault() runs first.
+        window.setTimeout(() => {
+            if (e.defaultPrevented) return;
+
+            // Preserve named submit button value before disabling.
+            if (submitter.name && !form.querySelector(`input[type="hidden"][data-submitter-mirror="${CSS.escape(submitter.name)}"]`)) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = submitter.name;
+                hidden.value = submitter.value;
+                hidden.dataset.submitterMirror = submitter.name;
+                form.appendChild(hidden);
+            }
+
+            if (!submitter.dataset.originalHtml) {
+                submitter.dataset.originalHtml = submitter.innerHTML;
+            }
+
+            const rect = submitter.getBoundingClientRect();
+            if (rect.width > 0) {
+                submitter.style.minWidth = `${Math.ceil(rect.width)}px`;
+            }
+
+            submitter.disabled = true;
+            submitter.classList.add('is-loading');
+            submitter.setAttribute('aria-busy', 'true');
+
+            const isLoginForm = form.action && /\/login(\b|$)/i.test(form.action) && form.querySelector('input[type="password"]');
+            if (isLoginForm) {
+                submitter.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Signing in…';
+                return;
+            }
+
+            const existingIcon = submitter.querySelector('i');
+            if (existingIcon) {
+                existingIcon.dataset.originalClass = existingIcon.className;
+                existingIcon.className = 'fa-solid fa-spinner fa-spin';
+            } else if (!submitter.classList.contains('btn-icon')) {
+                const spin = document.createElement('i');
+                spin.className = 'fa-solid fa-spinner fa-spin';
+                spin.setAttribute('aria-hidden', 'true');
+                submitter.prepend(spin);
+            }
+        }, 0);
+    });
+
+    // Restore buttons cleanly if the user navigates back via browser bfcache.
+    window.addEventListener('pageshow', () => {
+        document.querySelectorAll('button.is-loading').forEach((btn) => {
+            btn.disabled = false;
+            btn.classList.remove('is-loading');
+            btn.removeAttribute('aria-busy');
+            btn.style.minWidth = '';
+            if (btn.dataset.originalHtml) {
+                btn.innerHTML = btn.dataset.originalHtml;
+            }
+        });
+        document.querySelectorAll('input[data-submitter-mirror]').forEach((el) => el.remove());
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initMobileMenu();
     initNotifications();
     initSidebarPlaceholders();
-    initLoginForm();
-    // initNestedSidebar() - now handled by inline script in app.blade.php
+    initIconButtonLabels();
+    initSmartFormButtons();
 });
 
 // Dismissible alert delegation (components with data-dismiss)

@@ -104,6 +104,10 @@ class QuizController extends Controller
 
         $quiz = Quiz::create($validated);
 
+        if ($quiz->status === Quiz::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz);
+        }
+
         // Import questions if file is provided
         if ($request->hasFile('import_file')) {
             try {
@@ -198,7 +202,12 @@ class QuizController extends Controller
         $validated['review_allowed'] = $request->boolean('review_allowed', $quiz->review_allowed);
         $validated['show_correct_answers'] = $request->boolean('show_correct_answers', $quiz->show_correct_answers);
 
+        $wasPublished = $quiz->status === Quiz::STATUS_PUBLISHED;
         $quiz->update($validated);
+
+        if (! $wasPublished && $quiz->status === Quiz::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz);
+        }
 
         session()->flash('success', 'Quiz updated successfully.');
 
@@ -227,6 +236,7 @@ class QuizController extends Controller
         $this->authorize('update', $quiz);
 
         $quiz->update(['status' => Quiz::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendQuizPublishedNotification($quiz->fresh());
 
         session()->flash('success', 'Quiz published successfully.');
 

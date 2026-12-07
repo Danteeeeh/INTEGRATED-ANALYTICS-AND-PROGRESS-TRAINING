@@ -160,12 +160,17 @@ class AiMonitoringService
     }
 
     /**
-     * True only when both a provider and a key are configured.
+     * True when a real external provider + key is configured in .env/config
+     * or saved in Admin Chatbot Training settings.
      */
     public function integrationConfigured(): bool
     {
-        return filled(config('ai_usage.integration.provider'))
-            && filled(config('ai_usage.integration.api_key'));
+        if (filled(config('ai_usage.integration.provider'))
+            && filled(config('ai_usage.integration.api_key'))) {
+            return true;
+        }
+
+        return app(AiLlmClient::class)->isConfigured();
     }
 
     /**

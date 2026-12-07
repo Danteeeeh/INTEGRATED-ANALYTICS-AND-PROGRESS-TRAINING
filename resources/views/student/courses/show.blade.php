@@ -17,6 +17,27 @@
     $overallProgress = (int) round(($modulesProgress + $assignmentsProgress + $quizzesProgress + $examsProgress) / 4);
     $courseTitle = $course->name ?? $course->title ?? 'Course Details';
     $courseDescription = trim((string) ($course->description ?? ''));
+    $courseClass = $courseClass ?? null;
+    $releasedGradesCount = (int) ($releasedGradesCount ?? 0);
+    $currentLmsGrade = $currentLmsGrade ?? null;
+    $virtualClassesCount = (int) ($virtualClassesCount ?? 0);
+    $upcomingVirtualClassesCount = (int) ($upcomingVirtualClassesCount ?? 0);
+    $liveVirtualClass = $liveVirtualClass ?? null;
+    $virtualClassUrl = $courseClass
+        ? route('student.classes.virtual_classes.index', $courseClass)
+        : route('student.classes.index', ['feature' => 'virtual_classes']);
+    $contentAlerts = $contentAlerts ?? [
+        'modules' => ['count' => 0, 'latest_title' => null],
+        'assignments' => ['count' => 0, 'latest_title' => null],
+        'quizzes' => ['count' => 0, 'latest_title' => null],
+        'exams' => ['count' => 0, 'latest_title' => null],
+        'virtual_classes' => ['count' => 0, 'latest_title' => null],
+    ];
+    $modulesAlert = $contentAlerts['modules'] ?? ['count' => 0, 'latest_title' => null];
+    $assignmentsAlert = $contentAlerts['assignments'] ?? ['count' => 0, 'latest_title' => null];
+    $quizzesAlert = $contentAlerts['quizzes'] ?? ['count' => 0, 'latest_title' => null];
+    $examsAlert = $contentAlerts['exams'] ?? ['count' => 0, 'latest_title' => null];
+    $virtualClassesAlert = $contentAlerts['virtual_classes'] ?? ['count' => 0, 'latest_title' => null];
 @endphp
 
 @section('content')
@@ -34,6 +55,18 @@
             <h1 id="course-detail-title">{{ $courseTitle }}</h1>
             <p>{{ $courseDescription !== '' ? $courseDescription : 'Build your progress through modules, assignments, and quizzes.' }}</p>
             <div class="course-detail-meta" aria-label="Course summary">
+                @if($courseClass)
+                    <span><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> {{ $courseClass->code }}</span>
+                    @if($courseClass->instructor?->full_name)
+                        <span><i class="fa-solid fa-user-tie" aria-hidden="true"></i> {{ $courseClass->instructor->full_name }}</span>
+                    @endif
+                    @if($courseClass->schedule)
+                        <span><i class="fa-solid fa-calendar-week" aria-hidden="true"></i> {{ $courseClass->schedule }}</span>
+                    @endif
+                    @if($courseClass->room)
+                        <span><i class="fa-solid fa-door-open" aria-hidden="true"></i> {{ $courseClass->room }}</span>
+                    @endif
+                @endif
                 @if($course->credits)
                     <span><i class="fa-solid fa-award" aria-hidden="true"></i> {{ $course->credits }} credits</span>
                 @endif
@@ -107,28 +140,128 @@
     </div>
 
     <div class="course-content-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-        <a href="{{ route('student.courses.modules.index', $course) }}" class="course-content-card course-content-card-green" aria-label="Open modules, {{ $modulesProgress }} percent complete">
-            <span class="course-content-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
-            <span class="course-content-copy"><span class="course-content-label">Content</span><strong>Modules</strong><small>{{ $modulesCount }} modules to work through.</small></span>
+        <a href="{{ route('student.courses.modules.index', $course) }}" class="course-content-card course-content-card-green {{ $modulesAlert['count'] > 0 ? 'has-new-notif' : '' }}" aria-label="Open modules, {{ $modulesProgress }} percent complete">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
+                @if($modulesAlert['count'] > 0)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> {{ $modulesAlert['count'] }} New</span>
+                @endif
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Content</span>
+                <strong>Modules</strong>
+                <small>{{ $modulesCount }} modules to work through.</small>
+                @if($modulesAlert['count'] > 0 && $modulesAlert['latest_title'])
+                    <span class="course-card-new-note"><i class="fa-solid fa-bell" aria-hidden="true"></i> New: {{ \Illuminate\Support\Str::limit($modulesAlert['latest_title'], 44) }}</span>
+                @endif
+            </span>
             <span class="course-content-footer"><span>{{ $modulesProgress }}&percnt; done</span><span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></span>
         </a>
 
-        <a href="{{ route('student.courses.assignments.index', $course) }}" class="course-content-card course-content-card-amber" aria-label="Open assignments, {{ $assignmentsProgress }} percent submitted">
-            <span class="course-content-icon"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span>
-            <span class="course-content-copy"><span class="course-content-label">Tasks</span><strong>Assignments</strong><small>{{ $assignmentsCount }} assignments with due dates.</small></span>
+        <a href="{{ route('student.courses.assignments.index', $course) }}" class="course-content-card course-content-card-amber {{ $assignmentsAlert['count'] > 0 ? 'has-new-notif' : '' }}" aria-label="Open assignments, {{ $assignmentsProgress }} percent submitted">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span>
+                @if($assignmentsAlert['count'] > 0)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> {{ $assignmentsAlert['count'] }} New</span>
+                @endif
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Tasks</span>
+                <strong>Assignments</strong>
+                <small>{{ $assignmentsCount }} assignments with due dates.</small>
+                @if($assignmentsAlert['count'] > 0 && $assignmentsAlert['latest_title'])
+                    <span class="course-card-new-note"><i class="fa-solid fa-bell" aria-hidden="true"></i> New: {{ \Illuminate\Support\Str::limit($assignmentsAlert['latest_title'], 44) }}</span>
+                @endif
+            </span>
             <span class="course-content-footer"><span>{{ $assignmentsProgress }}&percnt; submitted</span><span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></span>
         </a>
 
-        <a href="{{ route('student.courses.quizzes.index', $course) }}" class="course-content-card course-content-card-violet" aria-label="Open quizzes, {{ $quizzesProgress }} percent attempted">
-            <span class="course-content-icon"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></span>
-            <span class="course-content-copy"><span class="course-content-label">Practice</span><strong>Quizzes</strong><small>{{ $quizzesCount }} quizzes to test your knowledge.</small></span>
+        <a href="{{ route('student.courses.quizzes.index', $course) }}" class="course-content-card course-content-card-violet {{ $quizzesAlert['count'] > 0 ? 'has-new-notif' : '' }}" aria-label="Open quizzes, {{ $quizzesProgress }} percent attempted">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></span>
+                @if($quizzesAlert['count'] > 0)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> {{ $quizzesAlert['count'] }} New</span>
+                @endif
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Practice</span>
+                <strong>Quizzes</strong>
+                <small>{{ $quizzesCount }} quizzes to test your knowledge.</small>
+                @if($quizzesAlert['count'] > 0 && $quizzesAlert['latest_title'])
+                    <span class="course-card-new-note"><i class="fa-solid fa-bell" aria-hidden="true"></i> New: {{ \Illuminate\Support\Str::limit($quizzesAlert['latest_title'], 44) }}</span>
+                @endif
+            </span>
             <span class="course-content-footer"><span>{{ $quizzesProgress }}&percnt; attempted</span><span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></span>
         </a>
 
-        <a href="{{ route('student.courses.exams.index', $course) }}" class="course-content-card course-content-card-rose" aria-label="Open exams, {{ $examsProgress }} percent completed">
-            <span class="course-content-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
-            <span class="course-content-copy"><span class="course-content-label">Major</span><strong>Exams</strong><small>{{ $examsCount }} exams - midterm, final, etc.</small></span>
+        <a href="{{ route('student.courses.exams.index', $course) }}" class="course-content-card course-content-card-rose {{ $examsAlert['count'] > 0 ? 'has-new-notif' : '' }}" aria-label="Open exams, {{ $examsProgress }} percent completed">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
+                @if($examsAlert['count'] > 0)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> {{ $examsAlert['count'] }} New</span>
+                @endif
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Major</span>
+                <strong>Exams</strong>
+                <small>{{ $examsCount }} exams - midterm, final, etc.</small>
+                @if($examsAlert['count'] > 0 && $examsAlert['latest_title'])
+                    <span class="course-card-new-note"><i class="fa-solid fa-bell" aria-hidden="true"></i> New: {{ \Illuminate\Support\Str::limit($examsAlert['latest_title'], 44) }}</span>
+                @endif
+            </span>
             <span class="course-content-footer"><span>{{ $examsProgress }}&percnt; completed</span><span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></span>
+        </a>
+
+        <a href="{{ $virtualClassUrl }}" class="course-content-card course-content-card-cyan {{ ($virtualClassesAlert['count'] > 0 || $liveVirtualClass) ? 'has-new-notif' : '' }}" aria-label="Open virtual classes">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-video" aria-hidden="true"></i></span>
+                @if($liveVirtualClass)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> Live Now</span>
+                @elseif($virtualClassesAlert['count'] > 0)
+                    <span class="course-card-notif-badge"><span class="course-card-notif-dot" aria-hidden="true"></span> {{ $virtualClassesAlert['count'] }} New</span>
+                @endif
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">{{ $liveVirtualClass ? 'Live Now' : 'Classroom' }}</span>
+                <strong>Virtual Classes</strong>
+                <small>
+                    @if($liveVirtualClass)
+                        Live session ongoing: {{ $liveVirtualClass->title }}
+                    @elseif($upcomingVirtualClassesCount > 0)
+                        {{ $upcomingVirtualClassesCount }} upcoming {{ \Illuminate\Support\Str::plural('session', $upcomingVirtualClassesCount) }} ready to view.
+                    @else
+                        {{ $virtualClassesCount }} virtual {{ \Illuminate\Support\Str::plural('session', $virtualClassesCount) }} in this course.
+                    @endif
+                </small>
+                @if(!$liveVirtualClass && $virtualClassesAlert['count'] > 0 && $virtualClassesAlert['latest_title'])
+                    <span class="course-card-new-note"><i class="fa-solid fa-bell" aria-hidden="true"></i> New: {{ \Illuminate\Support\Str::limit($virtualClassesAlert['latest_title'], 44) }}</span>
+                @endif
+            </span>
+            <span class="course-content-footer">
+                <span>{{ $liveVirtualClass ? 'Join live room' : 'Open virtual class' }}</span>
+                <span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </span>
+        </a>
+
+        <a href="{{ $courseClass ? route('student.classes.gradebook.index', $courseClass) : route('student.classes.index', ['feature' => 'gradebook']) }}" class="course-content-card course-content-card-indigo" aria-label="Open class gradebook">
+            <div class="course-content-card-top">
+                <span class="course-content-icon"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i></span>
+            </div>
+            <span class="course-content-copy">
+                <span class="course-content-label">Scores</span>
+                <strong>Gradebook</strong>
+                <small>
+                    @if($releasedGradesCount > 0)
+                        {{ $releasedGradesCount }} released {{ \Illuminate\Support\Str::plural('item', $releasedGradesCount) }} · {{ number_format($currentLmsGrade, 1) }}% LMS avg.
+                    @else
+                        Review your released assessment scores and instructor feedback.
+                    @endif
+                </small>
+            </span>
+            <span class="course-content-footer">
+                <span>{{ $currentLmsGrade !== null ? number_format($currentLmsGrade, 1).'% LMS avg' : 'View released scores' }}</span>
+                <span class="course-content-arrow"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </span>
         </a>
     </div>
 
@@ -201,7 +334,7 @@
 
 @push('styles')
 <style>
-    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); }
+    .course-detail-page { --course-green:#059669; --course-green-soft:rgba(16,185,129,.12); --course-amber:#d97706; --course-amber-soft:rgba(245,158,11,.13); --course-violet:#7c3aed; --course-violet-soft:rgba(124,58,237,.12); --course-rose:#db2777; --course-rose-soft:rgba(219,39,119,.11); --course-cyan:#0ea5e9; --course-cyan-soft:rgba(14,165,233,.14); --course-indigo:#3b82f6; --course-indigo-soft:rgba(59,130,246,.14); }
     .course-detail-hero { position:relative; display:flex; justify-content:space-between; gap:24px; overflow:hidden; padding:28px; border:1px solid rgba(98,201,245,.22); border-radius:20px; background:linear-gradient(135deg,rgba(16,43,103,.98),rgba(20,67,104,.96) 56%,rgba(4,120,87,.90)); box-shadow:0 22px 52px rgba(3,8,20,.26); color:#fff; }
     .course-detail-hero::after { content:""; position:absolute; right:-8%; bottom:-70%; width:46%; height:220%; border-radius:50%; background:radial-gradient(circle,rgba(110,231,183,.22),transparent 65%); pointer-events:none; }
     .course-detail-hero-main { position:relative; z-index:1; min-width:0; }
@@ -242,6 +375,14 @@
     .course-content-card-amber { --card-accent:var(--course-amber); --card-soft:var(--course-amber-soft); }
     .course-content-card-violet { --card-accent:var(--course-violet); --card-soft:var(--course-violet-soft); }
     .course-content-card-rose { --card-accent:var(--course-rose); --card-soft:var(--course-rose-soft); }
+    .course-content-card-cyan { --card-accent:var(--course-cyan); --card-soft:var(--course-cyan-soft); }
+    .course-content-card-indigo { --card-accent:var(--course-indigo); --card-soft:var(--course-indigo-soft); }
+    .course-content-card-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .course-content-card.has-new-notif { border-color:var(--card-accent); box-shadow:0 0 0 1px var(--card-soft), 0 14px 30px rgba(3,8,20,.16); }
+    .course-card-notif-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.64rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--card-accent); box-shadow:0 4px 12px rgba(0,0,0,.18); }
+    .course-card-notif-dot { width:7px; height:7px; border-radius:50%; background:#fff; animation:courseNotifPulse 1.4s ease-in-out infinite; }
+    .course-card-new-note { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:5px 9px; border-radius:8px; font-size:.68rem; font-weight:700; color:var(--card-accent); background:var(--card-soft); width:fit-content; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    @keyframes courseNotifPulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:.45; transform:scale(.75); } }
     .course-content-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; color:var(--card-accent); background:var(--card-soft); }
     .course-content-copy { display:flex; min-width:0; flex:1; flex-direction:column; }
     .course-content-label { color:var(--card-accent); font-size:.61rem; font-weight:850; letter-spacing:.11em; text-transform:uppercase; }

@@ -63,6 +63,10 @@ class ModuleController extends Controller
 
         $module = Module::create($validated);
 
+        if ($module->status === Module::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module);
+        }
+
         // Handle file attachments
         if ($request->hasFile('attachments')) {
             $fileUploadService = new FileUploadService();
@@ -129,7 +133,12 @@ class ModuleController extends Controller
             'status' => 'required|string|in:draft,published,archived',
         ]);
 
+        $wasPublished = $module->status === Module::STATUS_PUBLISHED;
         $module->update($validated);
+
+        if (! $wasPublished && $module->status === Module::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module);
+        }
 
         // Handle new file attachments
         if ($request->hasFile('attachments')) {
@@ -197,6 +206,7 @@ class ModuleController extends Controller
         abort_if($module->course_id !== $course->id, 404);
 
         $module->update(['status' => Module::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module->fresh());
 
         return redirect()->route('instructor.courses.modules.index', $course)
             ->with('success', 'Module published successfully.');
