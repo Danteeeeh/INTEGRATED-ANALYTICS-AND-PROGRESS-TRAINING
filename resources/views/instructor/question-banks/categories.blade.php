@@ -13,6 +13,7 @@
         title="Test Bank"
         subtitle="Topic categories used to group questions and to set selection quotas."
         icon="fa-tag"
+        kicker="Question organization"
     >
         <x-slot name="actions">
             <a href="{{ route($routePrefix.'test_bank.index') }}" class="btn btn-secondary"><i class="fa-solid fa-list-check"></i> All Questions</a>
@@ -35,38 +36,41 @@
     @endif
 
     <div class="user-panel">
-        <div class="user-panel-head"><h2><i class="fa-solid fa-plus"></i> New Category</h2></div>
+        <div class="user-panel-head"><h3><i class="fa-solid fa-plus"></i> New Category</h3></div>
+        <div class="user-panel-body">
+            <form method="POST" action="{{ route($routePrefix.'question_banks.categories.store') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+                @csrf
 
-        <form method="POST" action="{{ route($routePrefix.'question_banks.categories.store') }}" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;padding:4px 0 8px">
-            @csrf
+                <label style="flex:1 1 200px;display:flex;flex-direction:column;gap:6px;margin:0;">
+                    <span class="tb-cat-label">Name</span>
+                    <input class="form-control" name="name" value="{{ old('name') }}" placeholder="e.g. Computer Hardware" required maxlength="120">
+                </label>
 
-            <label style="flex:1 1 200px;display:flex;flex-direction:column;gap:6px">
-                <span style="font-size:.8rem;font-weight:600;color:#64748b">Name</span>
-                <input class="form-control" name="name" value="{{ old('name') }}" placeholder="e.g. Computer Hardware" required maxlength="120">
-            </label>
+                <label style="flex:1 1 240px;display:flex;flex-direction:column;gap:6px;margin:0;">
+                    <span class="tb-cat-label">Course <em style="font-weight:400">(blank = shared)</em></span>
+                    <select class="form-control" name="course_id">
+                        <option value="">Shared across all courses</option>
+                        @foreach($courses as $course)
+                            <option value="{{ $course->id }}" @selected(old('course_id') == $course->id)>{{ $course->code }} — {{ $course->title }}</option>
+                        @endforeach
+                    </select>
+                </label>
 
-            <label style="flex:1 1 240px;display:flex;flex-direction:column;gap:6px">
-                <span style="font-size:.8rem;font-weight:600;color:#64748b">Course <em style="font-weight:400">(blank = shared)</em></span>
-                <select class="form-control" name="course_id">
-                    <option value="">Shared across all courses</option>
-                    @foreach($courses as $course)
-                        <option value="{{ $course->id }}" @selected(old('course_id') == $course->id)>{{ $course->code }} — {{ $course->title }}</option>
-                    @endforeach
-                </select>
-            </label>
+                <label style="flex:2 1 280px;display:flex;flex-direction:column;gap:6px;margin:0;">
+                    <span class="tb-cat-label">Description</span>
+                    <input class="form-control" name="description" value="{{ old('description') }}" placeholder="Optional — what belongs in this topic" maxlength="500">
+                </label>
 
-            <label style="flex:2 1 280px;display:flex;flex-direction:column;gap:6px">
-                <span style="font-size:.8rem;font-weight:600;color:#64748b">Description</span>
-                <input class="form-control" name="description" value="{{ old('description') }}" placeholder="Optional — what belongs in this topic" maxlength="500">
-            </label>
-
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Add Category</button>
-        </form>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Add Category</button>
+            </form>
+        </div>
     </div>
 
     <div class="user-panel">
-        <form class="user-toolbar" method="GET" action="{{ route($routePrefix.'question_banks.categories.index') }}">
-            <input class="form-control" name="q" value="{{ request('q') }}" placeholder="Search categories..." aria-label="Search categories">
+        <form class="tb-filter-bar" method="GET" action="{{ route($routePrefix.'question_banks.categories.index') }}">
+            <div class="tb-search-field">
+                <input class="form-control" name="q" value="{{ request('q') }}" placeholder="Search categories..." aria-label="Search categories">
+            </div>
 
             <select class="form-control" name="course_id" aria-label="Filter course">
                 <option value="">All Courses</option>
@@ -81,28 +85,28 @@
                 <option value="mine" @selected(request('scope') === 'mine')>Created by Me</option>
             </select>
 
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
-            @if(request()->hasAny(['q', 'course_id', 'scope']))
-                <a href="{{ route($routePrefix.'question_banks.categories.index') }}" class="btn btn-secondary">Reset</a>
-            @endif
+            <div class="tb-filter-actions">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
+                @if(request()->hasAny(['q', 'course_id', 'scope']))
+                    <a href="{{ route($routePrefix.'question_banks.categories.index') }}" class="btn btn-secondary">Reset</a>
+                @endif
+            </div>
         </form>
 
         @if($categories->isEmpty())
-            <div class="empty-state">
+            <div class="user-empty tb-empty-wrap">
                 <i class="fa-solid fa-tag"></i>
-                <p>No categories match these filters.</p>
+                <h3>No categories match these filters</h3>
+                <p>Add a new category above to organize questions by topic or unit.</p>
             </div>
         @else
-            {{-- Cards rather than a table: each category carries its own edit form,
-                 and a <form> may not legally wrap table rows. --}}
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px">
+            <div class="tb-cat-grid">
                 @foreach($categories as $category)
-                    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:12px">
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                            <strong style="font-size:.95rem;color:#0f172a">{{ $category->name }}</strong>
-                            <span style="font-size:.78rem;color:#64748b;background:#f1f5f9;padding:3px 9px;border-radius:99px">
-                                {{ $category->questions_count }} question(s)
-                                · {{ $category->active_questions_count }} live
+                    <div class="tb-cat-card">
+                        <div class="tb-cat-head">
+                            <strong>{{ $category->name }}</strong>
+                            <span class="tb-chip tb-chip--count">
+                                {{ $category->questions_count }} question(s) · {{ $category->active_questions_count }} live
                             </span>
                         </div>
 
@@ -110,15 +114,13 @@
                             @csrf
                             @method('PUT')
 
-                            <label style="display:flex;flex-direction:column;gap:5px">
-                                <span style="font-size:.78rem;font-weight:600;color:#64748b">Name</span>
-                                {{-- Validation is reported once at the top of the page: an
-                                     @error block here would repeat under every card. --}}
+                            <label style="display:flex;flex-direction:column;gap:5px;margin:0;">
+                                <span class="tb-cat-label">Name</span>
                                 <input class="form-control" name="name" value="{{ old('name', $category->name) }}" required maxlength="120">
                             </label>
 
-                            <label style="display:flex;flex-direction:column;gap:5px">
-                                <span style="font-size:.78rem;font-weight:600;color:#64748b">Course <em style="font-weight:400">(blank = shared)</em></span>
+                            <label style="display:flex;flex-direction:column;gap:5px;margin:0;">
+                                <span class="tb-cat-label">Course <em style="font-weight:400">(blank = shared)</em></span>
                                 <select class="form-control" name="course_id">
                                     <option value="">Shared across all courses</option>
                                     @foreach($courses as $course)
@@ -127,26 +129,22 @@
                                 </select>
                             </label>
 
-                            <label style="display:flex;flex-direction:column;gap:5px">
-                                <span style="font-size:.78rem;font-weight:600;color:#64748b">Description</span>
+                            <label style="display:flex;flex-direction:column;gap:5px;margin:0;">
+                                <span class="tb-cat-label">Description</span>
                                 <input class="form-control" name="description" value="{{ old('description', $category->description) }}" maxlength="500">
                             </label>
 
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px">
-                                <span style="font-size:.75rem;color:#94a3b8">{{ $category->creator?->name ?? '—' }}{{ $category->created_by === auth()->id() ? ' (you)' : '' }}</span>
-                                <span style="display:flex;gap:8px">
-                                    <button type="submit" class="btn btn-primary" style="padding:7px 14px"><i class="fa-solid fa-floppy-disk"></i> Save</button>
-                                </span>
+                                <span class="user-email">{{ $category->creator?->name ?? '—' }}{{ $category->created_by === auth()->id() ? ' (you)' : '' }}</span>
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-floppy-disk"></i> Save</button>
                             </div>
                         </form>
 
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #f1f5f9;padding-top:10px">
-                            <a href="{{ route($routePrefix.'test_bank.index', ['category_id' => $category->id]) }}" class="btn btn-secondary" style="padding:7px 14px">
+                        <div class="tb-cat-foot">
+                            <a href="{{ route($routePrefix.'test_bank.index', ['category_id' => $category->id]) }}" class="btn btn-secondary btn-sm">
                                 <i class="fa-solid fa-list-check"></i> View questions
                             </a>
 
-                            {{-- Delete sits in its own form so it cannot submit the
-                                 edit fields above by accident. --}}
                             <form method="POST" action="{{ route($routePrefix.'question_banks.categories.destroy', $category) }}"
                                   onsubmit="return confirm('Delete this category? Questions using it must be reassigned first.')">
                                 @csrf
@@ -158,7 +156,7 @@
                 @endforeach
             </div>
 
-            <div class="user-pagination" style="margin-top:18px">
+            <div class="user-pagination">
                 {{ $categories->links() }}
             </div>
         @endif

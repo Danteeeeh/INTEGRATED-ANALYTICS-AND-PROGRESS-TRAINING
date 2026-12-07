@@ -130,6 +130,7 @@
                     </div>
 
                     <div class="form-group" style="display:flex;flex-direction:column;justify-content:center;gap:8px;">
+                        <input type="hidden" name="livekit_verify_token" value="0">
                         <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin:0;">
                             <input type="checkbox" name="livekit_verify_token" value="1" @checked(old('livekit_verify_token', $livekit['verify_token']))>
                             <span>Pre-flight verify join tokens against LiveKit server</span>

@@ -150,7 +150,8 @@
             label="Pending to Check"
             value="{{ $stats['to_check_count'] ?? 0 }}"
             icon="fa-clipboard-check"
-            trend="Action needed"
+            valueId="stat-pending-value"
+            trend="{{ ($stats['to_check_count'] ?? 0) > 0 ? 'Action needed' : 'All clear' }}"
             footer="{{ $stats['pending_submissions'] ?? 0 }} submissions waiting"
         />
         <x-user-stat-card
@@ -162,79 +163,9 @@
         />
     </div>
 
-    {{-- ═══ CLASS PERFORMANCE + NEEDS ATTENTION ═══ --}}
-    <div class="dash-grid">
-        <section class="dash-panel">
-            <div class="dash-panel-head">
-                <h4><i class="fa-solid fa-chart-simple"></i> Class performance</h4>
-                @include('partials.dashboard-panel-cap', [
-                    'count' => count($stats['class_performance'] ?? []),
-                    'shown' => 6,
-                    'total' => count($stats['class_performance'] ?? []),
-                    'href' => route('instructor.dashboard.performance'),
-                    'viewAllUrl' => route('instructor.dashboard.performance'),
-                    'viewAllLabel' => 'Full report',
-                    'viewAllOnlyWhenCapped' => true,
-                ])
-            </div>
-            <ul class="perf-list">
-                @forelse(collect($stats['class_performance'] ?? [])->take(6) as $perf)
-                    @php $pClass = $perf['class'] ?? null; @endphp
-                    @if($pClass)
-                        <li class="perf-item">
-                            <div class="perf-top">
-                                <p class="perf-name">{{ $pClass->code ?? '' }} — {{ $pClass->course?->title ?? 'Class' }}</p>
-                                @if($perf['active_students'] ?? 0)
-                                    <span class="perf-score">{{ number_format($perf['average_grade'] ?? 0, 1) }}%</span>
-                                @else
-                                    <span class="perf-score" style="opacity:.6">No students</span>
-                                @endif
-                            </div>
-                            <div class="perf-bar">
-                                <span style="width: {{ ($perf['active_students'] ?? 0) ? min(($perf['average_grade'] ?? 0), 100) : 0 }}%"></span>
-                            </div>
-                            <div class="perf-meta">
-                                <span>{{ $perf['active_students'] ?? 0 }} students</span>
-                                <span>{{ round($perf['completion_rate'] ?? 0) }}&percnt; completion</span>
-                                <a href="{{ route('instructor.classes.learning-plans.index', $pClass) }}" style="font-size:0.8rem"><i class="fa-solid fa-route"></i> Learning plans</a>
-                            </div>
-                        </li>
-                    @endif
-                @empty
-                    <li class="dash-list-empty"><i class="fa-solid fa-school"></i> No classes yet</li>
-                @endforelse
-            </ul>
-        </section>
-
-        <section class="dash-panel">
-            <div class="dash-panel-head">
-                <h4><i class="fa-solid fa-triangle-exclamation"></i> Needs attention</h4>
-                @include('partials.dashboard-panel-cap', [
-                    'count' => $stats['at_risk_count'] ?? 0,
-                    'shown' => 4,
-                    'total' => $stats['at_risk_count'] ?? 0,
-                    'href' => route('instructor.dashboard.at-risk'),
-                ])
-            </div>
-            <ul class="dash-list">
-                @forelse(collect($stats['at_risk_students'] ?? [])->take(4) as $enrollment)
-                    <li class="dash-list-item">
-                        <span class="dash-list-icon i-rose"><i class="fa-solid fa-user"></i></span>
-                        <div class="dash-list-body">
-                            <p class="dash-list-title">{{ $enrollment->student?->name }}</p>
-                            <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? '' }}</p>
-                        </div>
-                        <div class="dash-list-meta">
-                            <span class="dash-meta-chip m-rose">{{ isset($enrollment->computed_percent) ? number_format($enrollment->computed_percent, 1) . '%' : 'No grade' }}</span>
-                            <span class="dash-list-date">{{ $enrollment->class?->code }}</span>
-                        </div>
-                    </li>
-                @empty
-                    <li class="dash-list-empty"><i class="fa-solid fa-face-smile"></i> No at-risk students — great job!</li>
-                @endforelse
-            </ul>
-        </section>
-
+    {{-- ═══ MAIN + SIDE WORKSPACE (Canvas-style 2-column split) ═══ --}}
+    <div class="dash-split">
+        <div class="dash-split-main">
             {{-- ═══ MY COURSES (course cards) ═══ --}}
             <section class="dash-panel">
                 <div class="dash-panel-head">
@@ -281,39 +212,79 @@
                 </div>
             </section>
 
-            {{-- ═══ RECENT COURSE ACTIVITY ═══ --}}
-            <section class="dash-panel">
-                <div class="dash-panel-head">
-                    <h4><i class="fa-solid fa-user-plus"></i> Recent course activity</h4>
-                    @include('partials.dashboard-panel-cap', [
-                        'count' => $stats['recent_enrollments_total'] ?? ($stats['recent_enrollments'] ?? collect())->count(),
-                        'shown' => 5,
-                        'total' => $stats['recent_enrollments_total'] ?? ($stats['recent_enrollments'] ?? collect())->count(),
-                        'href' => route('instructor.enrollments.index'),
-                        'viewAllUrl' => route('instructor.enrollments.index'),
-                        'viewAllOnlyWhenCapped' => true,
-                    ])
-                </div>
-                <ul class="dash-list">
-                    @forelse(collect($stats['recent_enrollments'] ?? [])->take(5) as $enrollment)
-                        <li class="dash-list-item">
-                            <a class="dash-list-link" href="{{ route('instructor.enrollments.show', $enrollment) }}">
-                                <span class="dash-list-icon i-green"><i class="fa-solid fa-user-graduate"></i></span>
+            {{-- ═══ CLASS PERFORMANCE + NEEDS ATTENTION ═══ --}}
+            <div class="dash-grid">
+                <section class="dash-panel">
+                    <div class="dash-panel-head">
+                        <h4><i class="fa-solid fa-chart-simple"></i> Class performance</h4>
+                        @include('partials.dashboard-panel-cap', [
+                            'count' => count($stats['class_performance'] ?? []),
+                            'shown' => 6,
+                            'total' => count($stats['class_performance'] ?? []),
+                            'href' => route('instructor.dashboard.performance'),
+                            'viewAllUrl' => route('instructor.dashboard.performance'),
+                            'viewAllLabel' => 'Full report',
+                            'viewAllOnlyWhenCapped' => true,
+                        ])
+                    </div>
+                    <ul class="perf-list">
+                        @forelse(collect($stats['class_performance'] ?? [])->take(6) as $perf)
+                            @php $pClass = $perf['class'] ?? null; @endphp
+                            @if($pClass)
+                                <li class="perf-item">
+                                    <div class="perf-top">
+                                        <p class="perf-name">{{ $pClass->code ?? '' }} — {{ $pClass->course?->title ?? 'Class' }}</p>
+                                        @if($perf['active_students'] ?? 0)
+                                            <span class="perf-score">{{ number_format($perf['average_grade'] ?? 0, 1) }}%</span>
+                                        @else
+                                            <span class="perf-score" style="opacity:.6">No students</span>
+                                        @endif
+                                    </div>
+                                    <div class="perf-bar">
+                                        <span style="width: {{ ($perf['active_students'] ?? 0) ? min(($perf['average_grade'] ?? 0), 100) : 0 }}%"></span>
+                                    </div>
+                                    <div class="perf-meta">
+                                        <span>{{ $perf['active_students'] ?? 0 }} students</span>
+                                        <span>{{ round($perf['completion_rate'] ?? 0) }}&percnt; completion</span>
+                                        <a href="{{ route('instructor.classes.learning-plans.index', $pClass) }}" style="font-size:0.8rem"><i class="fa-solid fa-route"></i> Learning plans</a>
+                                    </div>
+                                </li>
+                            @endif
+                        @empty
+                            <li class="dash-list-empty"><i class="fa-solid fa-school"></i> No classes yet</li>
+                        @endforelse
+                    </ul>
+                </section>
+
+                <section class="dash-panel">
+                    <div class="dash-panel-head">
+                        <h4><i class="fa-solid fa-triangle-exclamation"></i> Needs attention</h4>
+                        @include('partials.dashboard-panel-cap', [
+                            'count' => $stats['at_risk_count'] ?? 0,
+                            'shown' => 4,
+                            'total' => $stats['at_risk_count'] ?? 0,
+                            'href' => route('instructor.dashboard.at-risk'),
+                        ])
+                    </div>
+                    <ul class="dash-list">
+                        @forelse(collect($stats['at_risk_students'] ?? [])->take(4) as $enrollment)
+                            <li class="dash-list-item">
+                                <span class="dash-list-icon i-rose"><i class="fa-solid fa-user"></i></span>
                                 <div class="dash-list-body">
                                     <p class="dash-list-title">{{ $enrollment->student?->name }}</p>
-                                    <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? $enrollment->class?->code }}</p>
+                                    <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? '' }}</p>
                                 </div>
                                 <div class="dash-list-meta">
-                                    <span class="dash-meta-chip {{ $enrollment->status === 'active' ? 'm-green' : 'm-gray' }}">{{ ucfirst($enrollment->status) }}</span>
-                                    <span class="dash-list-date">{{ $enrollment->created_at?->diffForHumans() }}</span>
+                                    <span class="dash-meta-chip m-rose">{{ isset($enrollment->computed_percent) ? number_format($enrollment->computed_percent, 1) . '%' : 'No grade' }}</span>
+                                    <span class="dash-list-date">{{ $enrollment->class?->code }}</span>
                                 </div>
-                            </a>
-                        </li>
-                    @empty
-                        <li class="dash-list-empty"><i class="fa-solid fa-user-plus"></i> No recent enrollments</li>
-                    @endforelse
-                </ul>
-            </section>
+                            </li>
+                        @empty
+                            <li class="dash-list-empty"><i class="fa-solid fa-face-smile"></i> No at-risk students — great job!</li>
+                        @endforelse
+                    </ul>
+                </section>
+            </div>
 
             {{-- ═══ GRADE EXTRACTION & SUBMISSION (Section 4/6) ═══ --}}
             <section class="dash-panel">
@@ -365,25 +336,95 @@
                 </p>
             </section>
 
-            {{-- ═══ REPORTS ═══ --}}
-            <section class="dash-panel">
-                <div class="dash-panel-head">
-                    <h4><i class="fa-solid fa-file-lines"></i> Reports</h4>
-                    <a href="{{ route('instructor.reports.index') }}" class="view-all">Open reports</a>
-                </div>
-                <div class="dash-quick-actions">
-                    <a href="{{ route('instructor.dashboard.export', ['type' => 'students', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-users"></i> Assignment submissions</a>
-                    <a href="{{ route('instructor.dashboard.export', ['type' => 'grades', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-chart-line"></i> Quiz performance</a>
-                    <a href="{{ route('instructor.dashboard.export', ['type' => 'performance', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-poll"></i> Student progress</a>
-                    <a href="{{ route('instructor.dashboard.export', ['type' => 'aa', 'format' => 'csv']) }}" class="btn btn-primary"><i class="fa-solid fa-file-export"></i> Export for AA</a>
-                </div>
-                <p style="margin:0;padding:0 14px 14px;font-size:.72rem;color:var(--dash-muted,#98a7c4);">
-                    <i class="fa-solid fa-circle-info"></i> LMS scores lang — ang official final grade ay hawak ng AA.
-                </p>
-            </section>
+            {{-- ═══ RECENT COURSE ACTIVITY + REPORTS ═══ --}}
+            <div class="dash-grid">
+                <section class="dash-panel">
+                    <div class="dash-panel-head">
+                        <h4><i class="fa-solid fa-user-plus"></i> Recent course activity</h4>
+                        @include('partials.dashboard-panel-cap', [
+                            'count' => $stats['recent_enrollments_total'] ?? ($stats['recent_enrollments'] ?? collect())->count(),
+                            'shown' => 5,
+                            'total' => $stats['recent_enrollments_total'] ?? ($stats['recent_enrollments'] ?? collect())->count(),
+                            'href' => route('instructor.enrollments.index'),
+                            'viewAllUrl' => route('instructor.enrollments.index'),
+                            'viewAllOnlyWhenCapped' => true,
+                        ])
+                    </div>
+                    <ul class="dash-list">
+                        @forelse(collect($stats['recent_enrollments'] ?? [])->take(5) as $enrollment)
+                            <li class="dash-list-item">
+                                <a class="dash-list-link" href="{{ route('instructor.enrollments.show', $enrollment) }}">
+                                    <span class="dash-list-icon i-green"><i class="fa-solid fa-user-graduate"></i></span>
+                                    <div class="dash-list-body">
+                                        <p class="dash-list-title">{{ $enrollment->student?->name }}</p>
+                                        <p class="dash-list-sub">{{ $enrollment->class?->course?->title ?? $enrollment->class?->code }}</p>
+                                    </div>
+                                    <div class="dash-list-meta">
+                                        <span class="dash-meta-chip {{ $enrollment->status === 'active' ? 'm-green' : 'm-gray' }}">{{ ucfirst($enrollment->status) }}</span>
+                                        <span class="dash-list-date">{{ $enrollment->created_at?->diffForHumans() }}</span>
+                                    </div>
+                                </a>
+                            </li>
+                        @empty
+                            <li class="dash-list-empty"><i class="fa-solid fa-user-plus"></i> No recent enrollments</li>
+                        @endforelse
+                    </ul>
+                </section>
+
+                <section class="dash-panel">
+                    <div class="dash-panel-head">
+                        <h4><i class="fa-solid fa-file-lines"></i> Reports</h4>
+                        <a href="{{ route('instructor.reports.index') }}" class="view-all">Open reports</a>
+                    </div>
+                    <div class="dash-quick-actions">
+                        <a href="{{ route('instructor.dashboard.export', ['type' => 'students', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-users"></i> Assignment submissions</a>
+                        <a href="{{ route('instructor.dashboard.export', ['type' => 'grades', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-chart-line"></i> Quiz performance</a>
+                        <a href="{{ route('instructor.dashboard.export', ['type' => 'performance', 'format' => 'csv']) }}" class="btn btn-secondary"><i class="fa-solid fa-poll"></i> Student progress</a>
+                        <a href="{{ route('instructor.dashboard.export', ['type' => 'aa', 'format' => 'csv']) }}" class="btn btn-primary"><i class="fa-solid fa-file-export"></i> Export for AA</a>
+                    </div>
+                    <p style="margin:0;padding:0 14px 14px;font-size:.72rem;color:var(--dash-muted,#98a7c4);">
+                        <i class="fa-solid fa-circle-info"></i> LMS scores lang — ang official final grade ay hawak ng AA.
+                    </p>
+                </section>
+            </div>
         </div>
 
         <div class="dash-split-side">
+            {{-- ═══ TO-CHECK QUEUE (priority grading queue) ═══ --}}
+            <section class="dash-panel">
+                <div class="dash-panel-head">
+                    <h4><i class="fa-solid fa-clipboard-check"></i> To check</h4>
+                    @include('partials.dashboard-panel-cap', [
+                        'countId' => 'to-check-count',
+                        'count' => $stats['to_check_count'] ?? 0,
+                        'shown' => 5,
+                        'total' => $stats['to_check_count'] ?? 0,
+                        'href' => route('instructor.dashboard.to-check'),
+                    ])
+                </div>
+                <ul class="dash-list">
+                    @forelse(collect($stats['to_check'] ?? [])->take(5) as $item)
+                        <li class="dash-list-item">
+                            <span class="dash-list-icon {{ $item['kind'] === 'Quiz' ? 'i-violet' : 'i-amber' }}">
+                                <i class="fa-solid {{ $item['kind'] === 'Quiz' ? 'fa-circle-question' : 'fa-file-pen' }}"></i>
+                            </span>
+                            <div class="dash-list-body">
+                                <p class="dash-list-title">{{ $item['title'] }} <span style="opacity:.65;font-weight:400">· {{ $item['kind'] }}</span></p>
+                                <p class="dash-list-sub">{{ $item['student'] }} · {{ $item['class_code'] }}</p>
+                            </div>
+                            <div class="dash-list-meta">
+                                <span class="dash-list-date">Submitted {{ $item['submitted_at']?->diffForHumans() ?? 'recently' }}</span>
+                                @if(!empty($item['url']))
+                                    <a href="{{ $item['url'] }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-pen-to-square"></i> Score</a>
+                                @endif
+                            </div>
+                        </li>
+                    @empty
+                        <li class="dash-list-empty"><i class="fa-solid fa-mug-hot"></i> Nothing to check — all scored!</li>
+                    @endforelse
+                </ul>
+            </section>
+
             {{-- ═══ TO-DO LIST ═══ --}}
             <section class="dash-panel">
                 <div class="dash-panel-head">
@@ -415,42 +456,6 @@
                     @endif
                 </div>
             </section>
-
-            {{-- ═══ ASSIGNMENTS AWAITING GRADING ═══ --}}
-    {{-- ═══ TO-CHECK QUEUE ═══ --}}
-    <section class="dash-panel">
-        <div class="dash-panel-head">
-            <h4><i class="fa-solid fa-clipboard-check"></i> To check</h4>
-            @include('partials.dashboard-panel-cap', [
-                'countId' => 'to-check-count',
-                'count' => $stats['to_check_count'] ?? 0,
-                'shown' => 5,
-                'total' => $stats['to_check_count'] ?? 0,
-                'href' => route('instructor.dashboard.to-check'),
-            ])
-        </div>
-        <ul class="dash-list">
-            @forelse(collect($stats['to_check'] ?? [])->take(5) as $item)
-                <li class="dash-list-item">
-                    <span class="dash-list-icon {{ $item['kind'] === 'Quiz' ? 'i-violet' : 'i-amber' }}">
-                        <i class="fa-solid {{ $item['kind'] === 'Quiz' ? 'fa-circle-question' : 'fa-file-pen' }}"></i>
-                    </span>
-                    <div class="dash-list-body">
-                        <p class="dash-list-title">{{ $item['title'] }} <span style="opacity:.65;font-weight:400">· {{ $item['kind'] }}</span></p>
-                        <p class="dash-list-sub">{{ $item['student'] }} · {{ $item['class_code'] }}</p>
-                    </div>
-                    <div class="dash-list-meta">
-                        <span class="dash-list-date">Submitted {{ $item['submitted_at']?->diffForHumans() ?? 'recently' }}</span>
-                        @if(!empty($item['url']))
-                            <a href="{{ $item['url'] }}" class="btn btn-secondary btn-sm"><i class="fa-solid fa-pen-to-square"></i> Score</a>
-                        @endif
-                    </div>
-                </li>
-            @empty
-                <li class="dash-list-empty"><i class="fa-solid fa-mug-hot"></i> Nothing to check — all scored!</li>
-            @endforelse
-        </ul>
-    </section>
 
             {{-- ═══ LIVE ROOM STATUS (Canvas-style headcount + trend) ═══ --}}
             @php
@@ -568,7 +573,8 @@
                                     @elseif($row['can_start'])
                                         <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', ['class' => $vc->class_id, 'virtualClass' => $vc->id]) }}" style="display:inline">
                                             @csrf
-                                            <button type="submit" class="dash-join-btn"><i class="fa-solid fa-play"></i> Start</button>
+                                            <input type="hidden" name="join" value="1">
+                                            <button type="submit" class="dash-join-btn"><i class="fa-solid fa-play"></i> Start &amp; Join</button>
                                         </form>
                                     @endif
                                     <a href="{{ route('instructor.classes.virtual_classes.show', ['class' => $vc->class_id, 'virtualClass' => $vc->id]) }}" class="dash-list-date">Details</a>

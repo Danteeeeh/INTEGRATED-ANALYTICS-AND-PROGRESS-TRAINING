@@ -159,8 +159,9 @@ body.light-mode .info-card .card-label, body.light-mode .info-card .card-status,
 body.light-mode .dash-polish .crud-card:hover,
 body.light-mode .dash-polish .dash-stat-card:hover { box-shadow:0 14px 30px rgba(31,52,88,.14); }
 .dash-polish .crud-card + .crud-card { margin-top:18px; }
-.dash-polish .dash-panel { margin-bottom:18px; }
-.dash-polish .dash-panel > .crud-table:last-child { margin-bottom:0; }
+.dash-polish .dash-panel { margin-bottom:0; }
+.dash-polish .dash-panel > .crud-table:last-child,
+.dash-polish .dash-panel > .table-responsive:last-child > .crud-table { margin-bottom:0; }
 
 /* ── "View all" links inside panel heads ──
    The base stylesheet only styles `.dash-section .view-all`; the panel-head

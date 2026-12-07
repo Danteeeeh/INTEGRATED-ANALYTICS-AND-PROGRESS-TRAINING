@@ -58,7 +58,7 @@ class F2fGradingController extends Controller
             ->groupBy('student_id')
             ->map(fn ($rows) => $rows->keyBy('grade_item_id'));
 
-        $periodId = $class->academic_period_id ?? $class->course?->academic_period_id;
+        $periodId = $this->schemes->resolvePeriodId($class);
         $scheme = $periodId ? $this->schemes->activeFor($class, $periodId) : null;
         $effectiveScheme = $scheme ?? new GradingScheme([
             'ww_weight' => 30,
@@ -236,7 +236,7 @@ class F2fGradingController extends Controller
             ->groupBy('student_id')
             ->map(fn ($rows) => $rows->keyBy('grade_item_id'));
 
-        $periodId = $class->academic_period_id ?? $class->course?->academic_period_id;
+        $periodId = $this->schemes->resolvePeriodId($class);
         $scheme = ($periodId ? $this->schemes->activeFor($class, $periodId) : null)
             ?? new GradingScheme([
                 'ww_weight' => 30,

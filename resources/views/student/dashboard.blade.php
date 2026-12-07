@@ -134,15 +134,15 @@
         <div class="qa-grid">
             <a href="{{ route('student.courses.index') }}" class="qa-card">
                 <i class="fa-solid fa-book-open"></i>
-                <div><span class="qa-label">My courses</span><span class="qa-sub"> enrolled subjects from AA</span></div>
+                <div><span class="qa-label">My courses</span><span class="qa-sub">Enrolled subjects from AA</span></div>
             </a>
             <a href="{{ route('student.calendar') }}" class="qa-card">
                 <i class="fa-solid fa-calendar"></i>
-                <div><span class="qa-label">Calendar</span><span class="qa-sub">Schedules & deadlines</span></div>
+                <div><span class="qa-label">Calendar</span><span class="qa-sub">Schedules &amp; deadlines</span></div>
             </a>
-            <a href="{{ $firstClassId ? route('student.classes.gradebook.index', $firstClassId) : route('student.courses.index') }}" class="qa-card">
-                <i class="fa-solid fa-building-columns"></i>
-                <div><span class="qa-label">My classes</span><span class="qa-sub">{{ $stats['active_enrollments'] ?? 0 }} active</span></div>
+            <a href="{{ route('student.assistant.index') }}" class="qa-card">
+                <i class="fa-solid fa-robot"></i>
+                <div><span class="qa-label">Study Assistant</span><span class="qa-sub">AI tutor &amp; reviewer</span></div>
             </a>
             <a href="{{ $firstClassId ? route('student.classes.gradebook.index', $firstClassId) : route('student.courses.index') }}" class="qa-card">
                 <i class="fa-solid fa-file-lines"></i>
@@ -151,14 +151,14 @@
         </div>
     </div>
 
-    {{-- ═══ STAT TILES ═══ --}}
+    {{-- ═══ STAT TILES (balanced 4 + 3 rows, zero orphan tile) ═══ --}}
     @php
         $overall = (float)($stats['overall_progress'] ?? 0);
         $upcomingTasksCount = $stats['upcoming_tasks_total'] ?? (($stats['upcoming_assignments'] ?? collect())->count()
             + ($stats['upcoming_quizzes'] ?? collect())->count()
             + ($stats['upcoming_exams'] ?? collect())->count());
     @endphp
-    <div class="dash-cards-grid">
+    <div class="user-stat-grid">
         <x-user-stat-card
             label="Enrolled Courses"
             value="{{ $stats['my_courses'] ?? 0 }}"
@@ -183,13 +183,6 @@
             footer="{{ $stats['total_quizzes'] ?? 0 }} quizzes total"
         />
         <x-user-stat-card
-            label="Completed Activities"
-            value="{{ $stats['completed_activities'] ?? 0 }}"
-            icon="fa-circle-check"
-            trend="LMS activity"
-            footer="{{ $stats['total_grades'] ?? 0 }} grades released"
-        />
-        <x-user-stat-card
             label="Overall Progress"
             value="{{ round($overall) }}%"
             icon="fa-chart-line"
@@ -197,6 +190,15 @@
         >
             <x-slot name="footer"><i class="fa-solid fa-fire" style="color:var(--dash-warning)"></i> <span id="stat-streak-value">{{ $stats['learning_streak'] ?? 0 }}</span>-day streak</x-slot>
         </x-user-stat-card>
+    </div>
+    <div class="user-stat-grid-3">
+        <x-user-stat-card
+            label="Completed Activities"
+            value="{{ $stats['completed_activities'] ?? 0 }}"
+            icon="fa-circle-check"
+            trend="LMS activity"
+            footer="{{ $stats['total_grades'] ?? 0 }} grades released"
+        />
         <x-user-stat-card
             label="Average Grade"
             value="{{ number_format($stats['average_grade'] ?? 0, 1) }}%"
@@ -404,7 +406,7 @@
         </div>
     @endif
 
-    {{-- ═══ CONTINUE LEARNING + UPCOMING ═══ --}}
+    {{-- ═══ CONTINUE LEARNING ═══ --}}
     @if($continue && isset($continue['course']))
         <div class="continue-strip">
             <div class="continue-card">
@@ -418,6 +420,9 @@
                     <div class="dash-progress"><span style="width: {{ $continue['progress'] ?? 0 }}%"></span></div>
                     <div class="dash-progress-label">{{ round($continue['progress'] ?? 0) }}&percnt; complete</div>
                 </div>
+                <a href="{{ route('student.courses.show', $continue['course']->id) }}" class="btn btn-primary btn-sm continue-card-action">
+                    Resume <i class="fa-solid fa-arrow-right"></i>
+                </a>
             </div>
         </div>
     @endif
@@ -452,7 +457,13 @@
                 ])
             </div>
             <ul class="dash-list">
-                @forelse(collect($stats['upcoming_assignments'] ?? [])->take(2) as $assignment)
+                @php
+                    $todoAssignments = collect($stats['upcoming_assignments'] ?? [])->take(2);
+                    $todoQuizzes = collect($stats['upcoming_quizzes'] ?? [])->take(2);
+                    $todoExams = collect($stats['upcoming_exams'] ?? [])->take(2);
+                    $hasAnyTodo = $todoAssignments->isNotEmpty() || $todoQuizzes->isNotEmpty() || $todoExams->isNotEmpty();
+                @endphp
+                @foreach($todoAssignments as $assignment)
                     <li class="dash-list-item">
                         <a class="dash-list-link" href="{{ $assignment->class_id ? route('student.courses.assignments.show', [$assignment->class->course, $assignment]) : '#' }}">
                             <span class="dash-list-icon"><i class="fa-solid fa-tasks"></i></span>
@@ -466,10 +477,8 @@
                             </div>
                         </a>
                     </li>
-                @empty
-                    <li class="dash-list-empty"><i class="fa-solid fa-calendar-check"></i> No upcoming assignments</li>
-                @endforelse
-                @forelse(collect($stats['upcoming_quizzes'] ?? [])->take(2) as $quiz)
+                @endforeach
+                @foreach($todoQuizzes as $quiz)
                     <li class="dash-list-item">
                         <a class="dash-list-link" href="{{ $quiz->class_id ? route('student.courses.quizzes.show', [$quiz->class->course, $quiz]) : '#' }}">
                             <span class="dash-list-icon i-violet"><i class="fa-solid fa-question-circle"></i></span>
@@ -490,10 +499,8 @@
                             </div>
                         </a>
                     </li>
-                @empty
-                    <li class="dash-list-empty"><i class="fa-solid fa-calendar-check"></i> No upcoming quizzes</li>
-                @endforelse
-                @forelse(collect($stats['upcoming_exams'] ?? [])->take(2) as $exam)
+                @endforeach
+                @foreach($todoExams as $exam)
                     <li class="dash-list-item">
                         <a class="dash-list-link" href="{{ $exam->class_id ? route('student.courses.exams.show', [$exam->class->course, $exam]) : '#' }}">
                             <span class="dash-list-icon i-rose"><i class="fa-solid fa-graduation-cap"></i></span>
@@ -514,10 +521,8 @@
                             </div>
                         </a>
                     </li>
-                @empty
-                    <li class="dash-list-empty"><i class="fa-solid fa-calendar-check"></i> No upcoming exams</li>
-                @endforelse
-            @if(($stats['upcoming_assignments'] ?? [])->isEmpty() && ($stats['upcoming_quizzes'] ?? [])->isEmpty() && ($stats['upcoming_exams'] ?? [])->isEmpty())
+                @endforeach
+                @if(! $hasAnyTodo)
                     <li class="dash-list-empty"><i class="fa-solid fa-mug-hot"></i> All caught up — nothing due soon</li>
                 @endif
             </ul>
@@ -659,7 +664,7 @@
         </div>
     </section>
 
-    {{-- ═══ MY ACHIEVEMENTS ═══ --}}
+    {{-- ═══ MY ACHIEVEMENTS + RECENT GRADES (balanced 2-col row) ═══ --}}
     <div class="dash-grid">
         <section class="dash-panel">
             <div class="dash-panel-head">
@@ -699,10 +704,7 @@
                 @endif
             </div>
         </section>
-    </div>
 
-    {{-- ═══ RECENT GRADES ═══ --}}
-    <div class="dash-grid">
         <section class="dash-panel">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-graduation-cap"></i> Recent grades</h4>
@@ -733,8 +735,8 @@
         </section>
     </div>
 
-    {{-- ═══ RECENT QUIZ ATTEMPTS + EXAM ATTEMPTS + FEEDBACK ═══ --}}
-    <div class="dash-grid">
+    {{-- ═══ RECENT QUIZ ATTEMPTS + EXAM ATTEMPTS + FEEDBACK (balanced 3-col row) ═══ --}}
+    <div class="dash-grid-3">
         <section class="dash-panel">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-question-circle"></i> Recent quiz attempts</h4>

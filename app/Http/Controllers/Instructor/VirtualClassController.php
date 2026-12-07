@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Instructor;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClassModel;
+use App\Models\Enrollment;
+use App\Models\Module;
 use App\Models\VirtualClass;
 use App\Services\LiveKitTokenService;
 use App\Services\NotificationService;
@@ -76,10 +78,17 @@ class VirtualClassController extends Controller
 
         abort_if($class->instructor_id !== auth()->id(), 403);
 
+        $modules = $class->course_id
+            ? Module::where('course_id', $class->course_id)
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get(['id', 'title', 'description', 'position', 'status'])
+            : collect();
+
         // Built-in Virtual Classroom (LiveKit) is the only workflow — the
         // provider is forced on the server at store() time, so the form only
         // edits the schedule. No legacy provider/status pickers here.
-        return view('instructor.virtual_classes.create', compact('class'));
+        return view('instructor.virtual_classes.create', compact('class', 'modules'));
     }
 
     public function store(Request $request, ClassModel $class): RedirectResponse
@@ -138,8 +147,19 @@ class VirtualClassController extends Controller
         // instructor who starts a class nobody can join has already lost the
         // session. The same diagnosis comes back from the classroom itself.
         $livekitProblem = $tokens->diagnoseForClass($virtualClass);
+        $enrolledCount = Enrollment::query()
+            ->where('class_id', $class->id)
+            ->where('status', Enrollment::STATUS_ACTIVE)
+            ->count();
+        $studentJoinUrl = route('student.classes.virtual_classes.show', [$class, $virtualClass]);
 
-        return view('instructor.virtual_classes.show', compact('class', 'virtualClass', 'livekitProblem'));
+        return view('instructor.virtual_classes.show', compact(
+            'class',
+            'virtualClass',
+            'livekitProblem',
+            'enrolledCount',
+            'studentJoinUrl'
+        ));
     }
 
     public function edit(ClassModel $class, VirtualClass $virtualClass): View
@@ -152,7 +172,14 @@ class VirtualClassController extends Controller
         // Only an upcoming (scheduled) class can be edited or rescheduled.
         abort_unless($virtualClass->status === VirtualClass::STATUS_SCHEDULED, 403, 'Only scheduled virtual classes can be edited.');
 
-        return view('instructor.virtual_classes.edit', compact('class', 'virtualClass'));
+        $modules = $class->course_id
+            ? Module::where('course_id', $class->course_id)
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get(['id', 'title', 'description', 'position', 'status'])
+            : collect();
+
+        return view('instructor.virtual_classes.edit', compact('class', 'virtualClass', 'modules'));
     }
 
     public function update(Request $request, ClassModel $class, VirtualClass $virtualClass): RedirectResponse

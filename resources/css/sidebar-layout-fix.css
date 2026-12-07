@@ -52,6 +52,8 @@ body.admin-ui {
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    scroll-behavior: auto;
 }
 
 /* ── Main panel: offset for the fixed sidebar, full-height column ── */

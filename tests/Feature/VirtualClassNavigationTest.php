@@ -163,4 +163,27 @@ class VirtualClassNavigationTest extends TestCase
             ->assertOk()
             ->assertSee('Join Classroom', false);
     }
+
+    public function test_instructor_virtual_class_create_form_offers_course_module_titles_to_select(): void
+    {
+        \App\Models\Module::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'Data Structures & Trees',
+            'position' => 1,
+            'status' => 'published',
+        ]);
+        \App\Models\Module::factory()->create([
+            'course_id' => $this->course->id,
+            'title' => 'Graph Traversal Algorithms',
+            'position' => 2,
+            'status' => 'published',
+        ]);
+
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.virtual_classes.create', $this->class))
+            ->assertOk()
+            ->assertSee('Select Module Topic', false)
+            ->assertSee('Data Structures &amp; Trees', false)
+            ->assertSee('Graph Traversal Algorithms', false);
+    }
 }

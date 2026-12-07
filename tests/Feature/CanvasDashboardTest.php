@@ -898,4 +898,27 @@ class CanvasDashboardTest extends TestCase
 
         return $hints;
     }
+
+    public function test_topbar_brand_and_root_home_redirect_each_user_role_to_their_own_dashboard(): void
+    {
+        $this->get('/')->assertRedirect(route('login'));
+
+        $cases = [
+            [User::factory()->admin()->create(['status' => 'active']), route('admin.dashboard')],
+            [User::factory()->instructor()->create(['status' => 'active']), route('instructor.dashboard')],
+            [User::factory()->aaStaff()->create(['status' => 'active']), route('aa.dashboard')],
+            [User::factory()->student()->create(['status' => 'active']), route('student.dashboard')],
+        ];
+
+        foreach ($cases as [$user, $expectedDashboard]) {
+            $this->actingAs($user)
+                ->get('/')
+                ->assertRedirect($expectedDashboard);
+
+            $this->actingAs($user)
+                ->get($expectedDashboard)
+                ->assertOk()
+                ->assertSee('class="bcp-topbar-brand" href="'.$expectedDashboard.'"', false);
+        }
+    }
 }

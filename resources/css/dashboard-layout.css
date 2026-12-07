@@ -9,12 +9,40 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Two-column split: main content + side column ──
-   Used by the Faculty and Student dashboards for the Canvas-style
+   Used by the Faculty, Student, Admin and AA dashboards for the Canvas-style
    main/side arrangement. Collapses to one column on tablet. */
 .dash-split { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:18px; align-items:start; }
 .dash-split > .dash-split-main,
 .dash-split > .dash-split-side { display:grid; gap:18px; min-width:0; align-content:start; }
 @media (max-width:1100px) { .dash-split { grid-template-columns:1fr; } }
+
+/* ── Balanced 3-column grid (avoids orphan half-rows across dashboards) ── */
+.dash-grid-3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:18px; align-items:stretch; }
+.dash-grid-3 > .dash-panel { margin-bottom:0; height:100%; display:flex; flex-direction:column; }
+@media (max-width:1180px) { .dash-grid-3 { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width:760px) { .dash-grid-3 { grid-template-columns:1fr; } }
+
+/* ── Balanced 3-column stat row (pairs cleanly under a 4-column stat row) ── */
+.user-stat-grid-3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; align-items:stretch; }
+.user-stat-grid-3 > * { height:100%; }
+@media (max-width:900px) { .user-stat-grid-3 { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+@media (max-width:560px) { .user-stat-grid-3 { grid-template-columns:1fr; } }
+
+/* ── Clean panel table overflow & consistent card rhythm ── */
+.dash-panel > .table-responsive { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.dash-panel > .table-responsive > table { margin-bottom:0; width:100%; }
+.dash-grid { align-items:stretch; }
+.dash-grid > .dash-panel { margin-bottom:0; }
+.dash-split .dash-panel { margin-bottom:0; }
+
+/* ── Calm elevation polish on interactive stat tiles ── */
+.user-stat-card { transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
+.user-stat-card:hover { transform:translateY(-2px); border-color:rgba(98,201,245,.34); box-shadow:0 14px 30px rgba(3,8,20,.22); }
+body.light-mode .user-stat-card:hover { border-color:rgba(36,73,198,.26); box-shadow:0 12px 26px rgba(31,52,88,.14); }
+
+/* ── Clickable Continue Learning card polish ── */
+.continue-card-action { margin-left:auto; flex-shrink:0; }
+@media (max-width:760px) { .continue-card-action { margin-left:0; width:100%; justify-content:center; } }
 
 /* ── Quick-action row (Faculty dashboard) ──
    Reuses the existing .btn styles; this only governs arrangement. */

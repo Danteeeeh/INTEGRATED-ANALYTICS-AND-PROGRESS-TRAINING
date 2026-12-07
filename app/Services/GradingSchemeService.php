@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\AcademicPeriod;
 use App\Models\AuditLog;
 use App\Models\ClassModel;
+use App\Models\GradeConfiguration;
+use App\Models\GradeItem;
 use App\Models\GradeSheet;
 use App\Models\GradingScale;
 use App\Models\GradingScheme;
@@ -20,14 +23,75 @@ use Illuminate\Validation\ValidationException;
  */
 class GradingSchemeService
 {
+    public function resolvePeriodId(ClassModel $class, ?int $academicPeriodId = null): ?int
+    {
+        return $academicPeriodId
+            ?? $class->academic_period_id
+            ?? $class->course?->academic_period_id
+            ?? AcademicPeriod::where('is_current', true)->value('id')
+            ?? AcademicPeriod::orderByDesc('id')->value('id');
+    }
+
     public function activeFor(ClassModel $class, ?int $academicPeriodId = null): ?GradingScheme
     {
+        $periodId = $this->resolvePeriodId($class, $academicPeriodId);
+
         return GradingScheme::query()
             ->where('class_id', $class->id)
-            ->where('academic_period_id', $academicPeriodId ?? $class->academic_period_id)
+            ->when(
+                $periodId !== null,
+                fn ($query) => $query->where('academic_period_id', $periodId),
+                fn ($query) => $query->whereNull('academic_period_id')
+            )
             ->where('status', GradingScheme::STATUS_ACTIVE)
             ->latest('version')
             ->first();
+    }
+
+    /**
+     * Return the active WW/PT/QA grading scheme for a class, or initialize v1
+     * automatically from the class's valid GradeConfiguration (if present) or
+     * the standard 30/50/20 institutional weights so instructors can open and
+     * compute Grade Sheets immediately without hitting a setup dead-end.
+     */
+    public function ensureActiveFor(ClassModel $class, User $actor, ?int $academicPeriodId = null): GradingScheme
+    {
+        $periodId = $this->resolvePeriodId($class, $academicPeriodId);
+        $existing = $this->activeFor($class, $periodId);
+
+        if ($existing) {
+            return $existing;
+        }
+
+        $ww = 30.0;
+        $pt = 50.0;
+        $qa = 20.0;
+        $notes = 'Default WW/PT/QA grading scheme initialized automatically (editable anytime).';
+
+        $config = GradeConfiguration::where('class_id', $class->id)->first();
+        if ($config && $config->isValid()) {
+            $weights = $config->weights();
+            $mappedWw = round(($weights[GradeItem::TYPE_QUIZ] ?? 0) + ($weights[GradeItem::TYPE_OTHER] ?? 0), 2);
+            $mappedQa = round($weights[GradeItem::TYPE_EXAM] ?? 0, 2);
+            $mappedPt = round(100.0 - $mappedWw - $mappedQa, 2);
+
+            if ($mappedWw >= 0 && $mappedPt >= 0 && $mappedQa >= 0 && abs(($mappedWw + $mappedPt + $mappedQa) - 100.0) < 0.001) {
+                $ww = $mappedWw;
+                $pt = $mappedPt;
+                $qa = $mappedQa;
+                $notes = 'Initialized automatically from the class Grading Configuration (editable anytime).';
+            }
+        }
+
+        return $this->save($class, [
+            'academic_period_id' => $periodId,
+            'ww_weight' => $ww,
+            'pt_weight' => $pt,
+            'qa_weight' => $qa,
+            'missing_score_policy' => GradingScheme::POLICY_INCOMPLETE,
+            'decimal_places' => 2,
+            'notes' => $notes,
+        ], $actor);
     }
 
     public function save(ClassModel $class, array $data, User $actor): GradingScheme
@@ -44,9 +108,7 @@ class GradingSchemeService
             ]);
         }
 
-        $periodId = $data['academic_period_id']
-            ?? $class->academic_period_id
-            ?? $class->course?->academic_period_id;
+        $periodId = $this->resolvePeriodId($class, isset($data['academic_period_id']) ? (int) $data['academic_period_id'] : null);
         $policy = $data['missing_score_policy'] ?? GradingScheme::POLICY_INCOMPLETE;
         $scaleId = $data['grading_scale_id'] ?? null;
 

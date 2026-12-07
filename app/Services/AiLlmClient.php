@@ -204,7 +204,7 @@ class AiLlmClient
             ],
             'You are a connectivity verification assistant. Reply briefly.',
             $setting,
-            40
+            128
         );
     }
 
@@ -336,7 +336,16 @@ class AiLlmClient
         foreach ($messages as $msg) {
             $role = ($msg['role'] ?? 'user') === 'assistant' ? 'model' : 'user';
             $content = trim((string) ($msg['content'] ?? ''));
-            if ($content !== '') {
+            if ($content === '') {
+                continue;
+            }
+
+            // Gemini expects alternating user/model turns; merge consecutive same-role
+            // messages (e.g. after an interrupted turn) instead of triggering HTTP 400.
+            $lastIndex = count($contents) - 1;
+            if ($lastIndex >= 0 && $contents[$lastIndex]['role'] === $role) {
+                $contents[$lastIndex]['parts'][0]['text'] .= "\n\n".$content;
+            } else {
                 $contents[] = [
                     'role' => $role,
                     'parts' => [['text' => $content]],
@@ -384,8 +393,17 @@ class AiLlmClient
         }
 
         $data = $response->json();
-        $parts = $data['candidates'][0]['content']['parts'] ?? [];
-        $reply = trim(collect($parts)->pluck('text')->filter()->implode("\n"));
+        $parts = is_array($data['candidates'][0]['content']['parts'] ?? null)
+            ? $data['candidates'][0]['content']['parts']
+            : [];
+
+        // Gemini 2.5 models may include internal thought parts (`thought: true`);
+        // prefer non-thought text parts for the student-visible reply.
+        $visibleParts = collect($parts)->filter(fn ($part) => is_array($part) && empty($part['thought']));
+        $reply = trim($visibleParts->pluck('text')->filter()->implode("\n"));
+        if ($reply === '') {
+            $reply = trim(collect($parts)->pluck('text')->filter()->implode("\n"));
+        }
 
         if ($reply === '') {
             return [

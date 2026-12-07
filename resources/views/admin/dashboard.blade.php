@@ -198,6 +198,7 @@
                     <li><a href="{{ route('admin.audit_logs.index') }}"><i class="fa-solid fa-file-shield"></i> Audit logs <span class="dash-link-go">Open <i class="fa-solid fa-arrow-right"></i></span></a></li>
                     <li><a href="{{ route('admin.backup.index') }}"><i class="fa-solid fa-floppy-disk"></i> Backup &amp; restore <span class="dash-link-go">Open <i class="fa-solid fa-arrow-right"></i></span></a></li>
                     <li><a href="{{ route('admin.users.index') }}"><i class="fa-solid fa-users"></i> User accounts <span class="dash-link-go">Open <i class="fa-solid fa-arrow-right"></i></span></a></li>
+                    <li><a href="{{ route('admin.ai-monitoring.index') }}"><i class="fa-solid fa-microchip"></i> AI usage &amp; providers <span class="dash-link-go">Open <i class="fa-solid fa-arrow-right"></i></span></a></li>
                 </ul>
             </section>
 
@@ -467,8 +468,8 @@
         </section>
     </div>
 
-    {{-- ═══ RECENT USERS + UPCOMING ACTIVITIES ═══ --}}
-    <div class="dash-grid">
+    {{-- ═══ RECENT USERS + UPCOMING ACTIVITIES + RECENT ACTIVITY (balanced 3-col row) ═══ --}}
+    <div class="dash-grid-3">
         <section class="dash-panel">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-users"></i> Recent users</h4>
@@ -513,10 +514,7 @@
                 @endif
             </div>
         </section>
-    </div>
 
-    {{-- ═══ RECENT ACTIVITY ═══ --}}
-    <div class="dash-grid">
         <section class="dash-panel">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-clock-rotate-left"></i> Recent activity</h4>
@@ -803,22 +801,26 @@
                         // An empty doughnut reads as a broken chart. Say what it means.
                         ec.innerHTML = '<div class="chart-placeholder">'
                             + '<i class="fa-solid fa-user-plus"></i><p>No enrollments yet</p></div>';
-                        summary.textContent = 'Nothing to chart until students are enrolled.';
-                        legend.innerHTML = '';
+                        if (summary) summary.textContent = 'Nothing to chart until students are enrolled.';
+                        if (legend) legend.innerHTML = '';
                         destroyAdminChart('adminEnrollmentChart');
                     } else {
-                        summary.textContent = enrollmentTotal
-                            + (enrollmentTotal === 1 ? ' enrollment' : ' enrollments');
+                        if (summary) {
+                            summary.textContent = enrollmentTotal
+                                + (enrollmentTotal === 1 ? ' enrollment' : ' enrollments');
+                        }
 
-                        legend.innerHTML = statusCounts.map(function (s) {
-                            const pct = Math.round((s.count / enrollmentTotal) * 100);
-                            return '<li class="chart-legend-item">'
-                                + '<span class="chart-swatch" style="background:' + ENROLLMENT_COLOURS[s.key] + ';"></span>'
-                                + '<span>' + s.label + '</span>'
-                                + '<strong>' + s.count + '</strong>'
-                                + '<span class="chart-legend-pct">' + pct + '%</span>'
-                                + '</li>';
-                        }).join('');
+                        if (legend) {
+                            legend.innerHTML = statusCounts.map(function (s) {
+                                const pct = Math.round((s.count / enrollmentTotal) * 100);
+                                return '<li class="chart-legend-item">'
+                                    + '<span class="chart-swatch" style="background:' + ENROLLMENT_COLOURS[s.key] + ';"></span>'
+                                    + '<span>' + s.label + '</span>'
+                                    + '<strong>' + s.count + '</strong>'
+                                    + '<span class="chart-legend-pct">' + pct + '%</span>'
+                                    + '</li>';
+                            }).join('');
+                        }
 
                         ec.innerHTML = '<canvas id="adminEnrollCanvas"></canvas>';
                         destroyAdminChart('adminEnrollmentChart');
