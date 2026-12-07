@@ -4,888 +4,745 @@
 @php
     $activeNav = 'exams';
     $pageTitle = 'Taking Exam';
-    $pageIcon = '<i class="fa-solid fa-file-alt"></i>';
+    $pageIcon = '<i class="fa-solid fa-file-signature"></i>';
+    $questionCount = $inProgress->answers->count();
+    $choiceLetters = range('A', 'Z');
 @endphp
 
-@section('page-title-bar')
-    <div class="page-title-bar">
-        <h2 class="page-title">
-            <i class="fa-solid fa-file-alt"></i>
-            {{ $exam->title }} - Attempt {{ $inProgress->attempt_number }}
-        </h2>
-    </div>
-@endsection
-
 @section('content')
-    <style>
-        .exam-container {
-            transition: all 0.3s ease;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+<div class="assess-shell" id="examContainer">
+    <div class="assess-workspace-inner">
+        {{-- Sticky Command Header --}}
+        <header class="assess-topbar">
+            <div class="assess-topbar-left">
+                <div class="assess-title-group">
+                    <div class="assess-title-row">
+                        <span class="assess-type-badge is-exam"><i class="fa-solid fa-file-signature"></i> Exam</span>
+                        <h1>{{ $exam->title }}</h1>
+                    </div>
+                    <div class="assess-subtitle">
+                        <span><i class="fa-solid fa-book"></i> {{ $course->code ?? $course->title }}</span>
+                        <span>·</span>
+                        <span><i class="fa-solid fa-list-ol"></i> {{ $questionCount }} {{ \Illuminate\Support\Str::plural('Question', $questionCount) }}</span>
+                        <span>·</span>
+                        <span><i class="fa-solid fa-rotate-right"></i> Attempt #{{ $inProgress->attempt_number }}</span>
+                    </div>
+                </div>
+            </div>
 
-        .exam-container.focus-mode {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 9999;
-            background: #f8fafc;
-            overflow-y: auto;
-            padding: 20px;
-            max-width: none;
-        }
+            <div class="assess-topbar-controls">
+                <span class="assess-autosave-pill" id="autoSaveWarning">
+                    <i class="fa-solid fa-cloud-check"></i>
+                    <span id="autoSaveLabel">Auto-save ready</span>
+                </span>
 
-        .exam-container.focus-mode .focus-btn {
-            display: block;
-        }
-
-        .focus-btn {
-            display: none;
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 10000;
-            background: #ef4444;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        }
-
-        .focus-btn:hover {
-            background: #dc2626;
-        }
-
-        .timer-circle {
-            width: 90px;
-            height: 90px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            font-weight: 700;
-            color: white;
-            transition: all 0.3s ease;
-            position: relative;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        }
-
-        .timer-circle.warning {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            animation: pulse 1s infinite;
-        }
-
-        .timer-circle.danger {
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            animation: pulse 0.5s infinite;
-        }
-
-        .timer-circle.normal {
-            background: linear-gradient(135deg, #10b981, #059669);
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-
-        @keyframes slideDown {
-            from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
-            to { transform: translateX(-50%) translateY(0); opacity: 1; }
-        }
-
-        @keyframes slideUp {
-            from { transform: translateX(-50%) translateY(0); opacity: 1; }
-            to { transform: translateX(-50%) translateY(-100%); opacity: 0; }
-        }
-
-        .timer-progress-bar {
-            height: 8px;
-            background: #e2e8f0;
-            border-radius: 4px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .timer-progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #10b981, #059669);
-            transition: width 1s linear, background 0.3s ease;
-        }
-
-        .timer-progress-fill.warning {
-            background: linear-gradient(90deg, #f59e0b, #d97706);
-        }
-
-        .timer-progress-fill.danger {
-            background: linear-gradient(90deg, #ef4444, #dc2626);
-        }
-
-        .choice-label {
-            position: relative;
-        }
-
-        .choice-label:hover {
-            border-color: #3b82f6 !important;
-            background: #f8fafc !important;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15) !important;
-        }
-
-        .choice-label input:checked + span {
-            color: #1e293b;
-            font-weight: 600;
-        }
-
-        .choice-label input:checked {
-            accent-color: #3b82f6;
-        }
-
-        .question-card {
-            animation: fadeIn 0.3s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @media (max-width: 768px) {
-            .timer-circle {
-                width: 70px;
-                height: 70px;
-                font-size: 1.5rem;
-            }
-        }
-    </style>
-
-    <div class="exam-container" id="examContainer">
-        <!-- Focus Mode Button -->
-        <button type="button" class="focus-btn" onclick="toggleFocusMode()">
-            <i class="fa-solid fa-compress"></i> Exit Focus Mode
-        </button>
-
-        <!-- Exam Info Bar -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 28px; border-radius: 20px; color: white; margin-bottom: 28px; box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px;">
-                <div style="flex: 1; min-width: 250px;">
-                    <div style="font-size: 1.5rem; font-weight: 800; margin-bottom: 8px; line-height: 1.3;">{{ $exam->title }}</div>
-                    <div style="font-size: 1rem; opacity: 0.95; font-weight: 500;">
-                        <i class="fa-solid fa-list-ol" style="margin-right: 6px;"></i>
-                        {{ $inProgress->answers->count() }} Questions
-                        <span style="margin: 0 8px; opacity: 0.5;">•</span>
-                        <i class="fa-solid fa-redo" style="margin-right: 6px;"></i>
-                        Attempt {{ $inProgress->attempt_number }}
+                <div class="assess-progress-box">
+                    <div class="assess-progress-top">
+                        <span>Progress</span>
+                        <strong id="progress">0/{{ $questionCount }}</strong>
+                    </div>
+                    <div class="assess-progress-track">
+                        <div class="assess-progress-fill" id="progressBarFill"></div>
                     </div>
                 </div>
 
                 @if($exam->duration_minutes)
-                    <div style="text-align: center; min-width: 140px;">
-                        <div style="font-size: 0.9rem; opacity: 0.95; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Time Remaining</div>
-                        <div class="timer-circle normal" id="timerCircle">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</div>
-                        <div class="timer-progress-bar">
-                            <div class="timer-progress-fill" id="timerProgress" style="width: 100%;"></div>
+                    <div class="assess-timer normal" id="timerBox">
+                        <div class="assess-timer-top">
+                            <span class="assess-timer-label">Time Left</span>
+                            <span class="assess-timer-clock" id="timerCircle">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</span>
+                        </div>
+                        <div class="assess-timer-track">
+                            <div class="assess-timer-fill" id="timerProgress" style="width: 100%;"></div>
                         </div>
                     </div>
                 @endif
 
-                <div style="text-align: center; min-width: 120px;">
-                    <div style="font-size: 0.9rem; opacity: 0.95; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Progress</div>
-                    <div id="progress" style="font-size: 2rem; font-weight: 800; line-height: 1;">0/{{ $inProgress->answers->count() }}</div>
-                    <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 6px; font-weight: 500;">
-                        {{ $inProgress->answers->count() > 0 ? round((0 / $inProgress->answers->count()) * 100) : 0 }}&percnt; Complete
-                    </div>
-                </div>
-
-                <button type="button" onclick="toggleFocusMode()"
-                        style="background: rgba(255,255,255,0.25); border: 2px solid rgba(255,255,255,0.4); color: white; padding: 14px 24px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 0.95rem; transition: all 0.2s; backdrop-filter: blur(10px);">
-                    <i class="fa-solid fa-expand" style="margin-right: 8px;"></i> Focus Mode
+                <button type="button" class="assess-focus-btn" id="focusModeBtn" onclick="toggleFocusMode()">
+                    <i class="fa-solid fa-expand" id="focusModeIcon"></i>
+                    <span id="focusModeLabel">Focus Mode</span>
                 </button>
             </div>
-        </div>
+        </header>
 
-    {{-- Transparency (Section 7): the student is told what monitoring is on
-         before they answer anything. There is no hidden monitoring. --}}
-    <div class="form-card" style="margin-bottom: 28px; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 5px solid #3b82f6; border-radius: 16px; padding: 20px 24px;">
-        <h3 style="margin: 0 0 8px; color: #1e3a8a; font-size: 1rem; font-weight: 800;">
-            <i class="fa-solid fa-circle-info" style="margin-right: 8px;"></i> Exam activity monitoring is on
-        </h3>
-        <p style="margin: 0 0 8px; color: #1e40af; font-size: 0.88rem; line-height: 1.6;">
-            To support academic integrity, this exam records the following activity with a server timestamp. Your instructor and the school can review it.
-        </p>
-        <ul style="margin: 0 0 8px; padding-left: 20px; color: #1e40af; font-size: 0.86rem; line-height: 1.7;">
-            <li>When this attempt starts, is submitted, or is auto-submitted.</li>
-            <li>How many attempts you have made for this exam.</li>
-            @if($exam->detect_tab_switch)
-                <li>Tab switches, window focus loss or regain, and leaving this exam page (that it happened, and when).</li>
-            @endif
-            @if($exam->detect_copy_paste)
-                <li>Copy, cut and paste events inside the exam — only that the event happened, never the text.</li>
-            @endif
-        </ul>
-        <p style="margin: 0; color: #1e40af; font-size: 0.84rem; line-height: 1.6;">
-            <strong>Not recorded:</strong> clipboard contents, passwords, private messages, unrelated browsing history, or the content of this page.
-            A flag is a review signal, <strong>not proof that you cheated</strong>; a person reviews the context before any decision.
-        </p>
-    </div>
-
-    @if($exam->requires_proctoring || $exam->proctoring_method || $exam->proctoring_instructions || $exam->detect_tab_switch || $exam->detect_copy_paste)
-        <div class="form-card" style="margin-bottom: 28px; background: #fff7ed; border: 1px solid #fed7aa; border-left: 5px solid #f97316; border-radius: 16px; padding: 22px 24px;">
-            <h3 style="margin: 0 0 10px; color: #9a3412; font-size: 1.05rem; font-weight: 800;">
-                <i class="fa-solid fa-shield-halved" style="margin-right: 8px;"></i> Proctored exam
-            </h3>
-            @if($exam->proctoringMethodLabel())
-                <div style="font-size: 0.9rem; color: #9a3412; margin-bottom: 8px; font-weight: 700;">
-                    Method: {{ $exam->proctoringMethodLabel() }}
-                </div>
-            @endif
-            @if($exam->proctoring_instructions)
-                <p style="margin: 0 0 10px; color: #7c2d12; font-size: 0.92rem; line-height: 1.6; white-space: pre-wrap;">{{ $exam->proctoring_instructions }}</p>
-            @endif
-            @if($exam->detect_tab_switch || $exam->detect_copy_paste)
-                <ul style="margin: 0; padding-left: 20px; color: #7c2d12; font-size: 0.88rem; line-height: 1.7;">
+        {{-- Transparency Disclosure (Section 7) --}}
+        <details class="assess-notice">
+            <summary class="assess-notice-head">
+                <span class="assess-notice-title">
+                    <i class="fa-solid fa-circle-info" style="color:#3b82f6;"></i>
+                    Exam activity monitoring is on
+                </span>
+                <span style="font-size:.72rem;color:var(--assess-muted);font-weight:700;">Details <i class="fa-solid fa-chevron-down"></i></span>
+            </summary>
+            <div class="assess-notice-body">
+                <p style="margin:0 0 6px;">
+                    To support academic integrity, this exam records the following activity with a server timestamp. Your instructor and the school can review it.
+                </p>
+                <ul>
+                    <li>When this attempt starts, is submitted, or is auto-submitted.</li>
+                    <li>How many attempts you have made for this exam.</li>
                     @if($exam->detect_tab_switch)
-                        <li>Leaving this page or switching tabs is recorded.</li>
+                        <li>Tab switches, window focus loss or regain, and leaving this exam page (that it happened, and when).</li>
                     @endif
                     @if($exam->detect_copy_paste)
-                        <li>Copying, cutting and pasting inside this exam is recorded.</li>
+                        <li>Copy, cut and paste events inside the exam — only that the event happened, never the text.</li>
                     @endif
                 </ul>
-            @endif
-        </div>
-    @endif
-
-    @if($exam->allow_navigation)
-    <!-- Question Navigation -->
-    <div class="form-card" style="margin-bottom: 28px; background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 28px; border: 1px solid #e2e8f0;">
-        <h3 style="margin: 0 0 20px 0; color: #1e293b; font-size: 1.25rem; font-weight: 700; display: flex; align-items: center;">
-            <i class="fa-solid fa-list-ol" style="color: #3b82f6; margin-right: 10px; font-size: 1.1rem;"></i>
-            Question Navigation
-        </h3>
-        <div id="questionNav" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px;">
-            @foreach($inProgress->answers as $index => $answer)
-                <button type="button"
-                        onclick="goToQuestion({{ $index }})"
-                        class="question-nav-btn"
-                        data-question="{{ $index }}"
-                        style="width: 48px; height: 48px; border: 2px solid #e2e8f0; border-radius: 12px; background: white; cursor: pointer; font-weight: 700; color: #64748b; transition: all 0.25s ease; font-size: 1.1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                    {{ $index + 1 }}
-                </button>
-            @endforeach
-        </div>
-        <div style="display: flex; gap: 24px; margin-top: 20px; font-size: 0.9rem; color: #64748b; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid #f1f5f9;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #3b82f6, #2563eb); border-radius: 8px; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);"></div>
-                <span style="font-weight: 600; color: #1e293b;">Current</span>
+                <p style="margin:6px 0 0;">
+                    <strong>Not recorded:</strong> clipboard contents, passwords, private messages, unrelated browsing history, or the content of this page.
+                    A flag is a review signal, <strong>not proof that you cheated</strong>; a person reviews the context before any decision.
+                </p>
             </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #22c55e, #16a34a); border-radius: 8px; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.3);"></div>
-                <span style="font-weight: 600; color: #1e293b;">Answered</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 8px;"></div>
-                <span style="font-weight: 600; color: #1e293b;">Unanswered</span>
-            </div>
-        </div>
-    </div>
-    @endif
+        </details>
 
-    <!-- Exam Form -->
-    <form action="{{ route('student.courses.exams.attempt.store', [$course, $exam]) }}"
-          method="POST" id="examForm">
-        @csrf
+        @if($exam->requires_proctoring || $exam->proctoring_method || $exam->proctoring_instructions || $exam->detect_tab_switch || $exam->detect_copy_paste)
+            <details class="assess-notice is-proctor" open>
+                <summary class="assess-notice-head">
+                    <span class="assess-notice-title">
+                        <i class="fa-solid fa-shield-halved" style="color:#f59e0b;"></i>
+                        Proctored exam
+                        @if($exam->proctoringMethodLabel())
+                            <span style="font-weight:600;color:var(--assess-muted);">· Method: {{ $exam->proctoringMethodLabel() }}</span>
+                        @endif
+                    </span>
+                    <span style="font-size:.72rem;color:var(--assess-muted);font-weight:700;">Guidelines <i class="fa-solid fa-chevron-down"></i></span>
+                </summary>
+                <div class="assess-notice-body">
+                    @if($exam->proctoring_instructions)
+                        <p style="margin:0 0 8px;white-space:pre-wrap;">{{ $exam->proctoring_instructions }}</p>
+                    @endif
+                    @if($exam->detect_tab_switch || $exam->detect_copy_paste)
+                        <ul>
+                            @if($exam->detect_tab_switch)
+                                <li>Leaving this page or switching tabs is recorded.</li>
+                            @endif
+                            @if($exam->detect_copy_paste)
+                                <li>Copying, cutting and pasting inside this exam is recorded.</li>
+                            @endif
+                        </ul>
+                    @endif
+                </div>
+            </details>
+        @endif
 
-        @foreach($inProgress->answers as $index => $examAnswer)
-            @php
-                // Prefer the frozen copy taken when the exam started (§14). Falls
-                // back to the live question for attempts predating snapshots, and
-                // keeps working if the original was later trashed.
-                $snap = $examAnswer->snapshotArray();
-                $qid = $examAnswer->question_id;
-                $qtype = $snap['question_type'] ?? $examAnswer->question?->question_type;
-                $qpoints = $snap['points'] ?? ($examAnswer->question?->default_points ?? 1);
-                $qtext = $examAnswer->renderedQuestionText();
-                $qchoices = $examAnswer->renderedChoices();
+        <form action="{{ route('student.courses.exams.attempt.store', [$course, $exam]) }}" method="POST" id="examForm">
+            @csrf
 
-                $typeLabel = match ($qtype) {
-                    'multiple_choice' => 'Multiple Choice',
-                    'true_false' => 'True/False',
-                    'multiple_answer' => 'Multiple Answer',
-                    'identification' => 'Identification',
-                    'short_answer' => 'Short Answer',
-                    'essay' => 'Essay',
-                    default => 'Question',
-                };
-            @endphp
-            <div class="question-card" id="question-{{ $index }}"
-                 style="display: {{ $index === 0 ? 'block' : 'none' }}; margin-bottom: 24px;">
+            <div class="assess-grid {{ $exam->allow_navigation ? '' : 'is-single' }}">
+                {{-- Left/Main Question Paper --}}
+                <div>
+                    @foreach($inProgress->answers as $index => $examAnswer)
+                        @php
+                            $snap = $examAnswer->snapshotArray();
+                            $qid = $examAnswer->question_id;
+                            $qtype = $snap['question_type'] ?? $examAnswer->question?->question_type;
+                            $qpoints = $snap['points'] ?? ($examAnswer->question?->default_points ?? 1);
+                            $qtext = $examAnswer->renderedQuestionText();
+                            $qchoices = $examAnswer->renderedChoices();
 
-                <div class="form-card" style="background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 32px; border: 1px solid #e2e8f0;">
-                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-                        <h3 style="margin: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                            <span style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; padding: 10px 20px; border-radius: 30px; font-size: 0.95rem; font-weight: 700; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);">
-                                Question {{ $index + 1 }}
-                            </span>
-                            <span style="background: #f1f5f9; color: #64748b; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; border: 1px solid #e2e8f0;">
-                                {{ $typeLabel }}
-                            </span>
-                        </h3>
-                        <span style="background: linear-gradient(135deg, #fef3c7, #fde68a); color: #d97706; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 700; box-shadow: 0 2px 8px rgba(217, 119, 6, 0.2);">
-                            <i class="fa-solid fa-star" style="margin-right: 6px;"></i>
-                            {{ rtrim(rtrim(number_format((float) $qpoints, 2), '0'), '.') }} pts
-                        </span>
+                            $typeLabel = match ($qtype) {
+                                'multiple_choice' => 'Multiple Choice',
+                                'true_false' => 'True / False',
+                                'multiple_answer' => 'Multiple Answer',
+                                'identification' => 'Identification',
+                                'short_answer' => 'Short Answer',
+                                'essay' => 'Essay',
+                                default => 'Question',
+                            };
+                        @endphp
+
+                        <section class="question-card assess-paper" id="question-{{ $index }}" style="display: {{ $index === 0 ? 'block' : 'none' }};">
+                            <div class="assess-paper-head">
+                                <div class="assess-q-meta">
+                                    <span class="assess-q-number">Question {{ $index + 1 }} of {{ $questionCount }}</span>
+                                    <span class="assess-q-type">{{ $typeLabel }}</span>
+                                </div>
+                                <div class="assess-q-right">
+                                    <span class="assess-points-pill">
+                                        <i class="fa-solid fa-star"></i>
+                                        {{ rtrim(rtrim(number_format((float) $qpoints, 2), '0'), '.') }} pts
+                                    </span>
+                                    @if($exam->allow_navigation)
+                                        <button type="button" class="assess-flag-btn" data-flag-question="{{ $index }}" onclick="toggleFlag({{ $index }})">
+                                            <i class="fa-regular fa-flag"></i>
+                                            <span>Flag</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="assess-paper-body">
+                                <div class="assess-stem">{!! $qtext !!}</div>
+
+                                @if($qtype === 'multiple_choice' || $qtype === 'true_false')
+                                    <p class="assess-instruction-hint"><i class="fa-regular fa-circle-dot"></i> Select one best answer below.</p>
+                                    <div class="assess-options">
+                                        @foreach($qchoices as $choiceIdx => $choice)
+                                            @php
+                                                $isChecked = old('answers.'.$qid) == $choice['id'];
+                                                $letter = $choice['key'] ?? ($choiceLetters[$choiceIdx] ?? ($choiceIdx + 1));
+                                            @endphp
+                                            <label class="choice-label assess-option {{ $isChecked ? 'is-selected' : '' }}">
+                                                <input type="radio"
+                                                       name="answers[{{ $qid }}]"
+                                                       value="{{ $choice['id'] }}"
+                                                       {{ $isChecked ? 'checked' : '' }}>
+                                                <span class="assess-option-key">{{ $letter }}</span>
+                                                <span class="assess-option-text">{!! $choice['text'] !!}</span>
+                                                <span class="assess-option-check"><i class="fa-solid fa-check"></i></span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($qtype === 'multiple_answer')
+                                    <p class="assess-instruction-hint"><i class="fa-regular fa-square-check"></i> Select all answers that apply.</p>
+                                    <div class="assess-options">
+                                        @foreach($qchoices as $choiceIdx => $choice)
+                                            @php
+                                                $isChecked = in_array($choice['id'], old('answers.'.$qid, []));
+                                                $letter = $choice['key'] ?? ($choiceLetters[$choiceIdx] ?? ($choiceIdx + 1));
+                                            @endphp
+                                            <label class="choice-label assess-option is-checkbox {{ $isChecked ? 'is-selected' : '' }}">
+                                                <input type="checkbox"
+                                                       name="answers[{{ $qid }}][]"
+                                                       value="{{ $choice['id'] }}"
+                                                       {{ $isChecked ? 'checked' : '' }}>
+                                                <span class="assess-option-key">{{ $letter }}</span>
+                                                <span class="assess-option-text">{!! $choice['text'] !!}</span>
+                                                <span class="assess-option-check"><i class="fa-solid fa-check"></i></span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($qtype === 'short_answer' || $qtype === 'essay' || $qtype === 'identification')
+                                    <p class="assess-instruction-hint">
+                                        <i class="fa-solid fa-keyboard"></i>
+                                        {{ $qtype === 'essay' ? 'Write a clear, complete essay response below.' : ($qtype === 'identification' ? 'Type the exact term or phrase below.' : 'Enter your answer below.') }}
+                                    </p>
+                                    <div class="assess-editor-wrap">
+                                        <textarea name="answers[{{ $qid }}]"
+                                                  class="assess-textarea"
+                                                  rows="{{ $qtype === 'essay' ? '10' : ($qtype === 'identification' ? '3' : '5') }}"
+                                                  data-word-target="wc-{{ $index }}"
+                                                  placeholder="{{ $qtype === 'identification' ? 'Type your answer...' : 'Write your answer here...' }}">{{ old('answers.'.$qid) }}</textarea>
+                                        <div class="assess-editor-bar">
+                                            <span><i class="fa-solid fa-shield-halved"></i> Draft protected by auto-save</span>
+                                            <span id="wc-{{ $index }}">0 words · 0 chars</span>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        </section>
+                    @endforeach
+
+                    {{-- Navigation Bar --}}
+                    <div class="assess-nav-footer">
+                        @if($exam->allow_navigation)
+                            <button type="button" id="prevBtn" onclick="prevQuestion()" class="btn btn-secondary">
+                                <i class="fa-solid fa-arrow-left"></i> Previous
+                            </button>
+                        @else
+                            <span style="font-size:.74rem;color:var(--assess-muted);"><i class="fa-solid fa-lock"></i> Sequential mode</span>
+                        @endif
+
+                        <span class="assess-nav-pos" id="questionPosLabel">Question 1 of {{ $questionCount }}</span>
+
+                        <div style="display:flex;gap:10px;align-items:center;">
+                            <button type="button" id="nextBtn" onclick="nextQuestion()" class="btn btn-primary">
+                                Next <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                            <button type="button" id="finishBtn" onclick="openSubmitModal()" class="btn btn-success" style="display:none;">
+                                <i class="fa-solid fa-paper-plane"></i> Review &amp; Submit Exam
+                            </button>
+                        </div>
                     </div>
 
-                    <div style="font-size: 1.25rem; color: #1e293b; margin-bottom: 28px; line-height: 1.8; font-weight: 600; padding: 20px; background: #f8fafc; border-radius: 16px; border-left: 4px solid #3b82f6;">
-                        {!! $qtext !!}
-                    </div>
-
-                    @if($qtype === 'multiple_choice' || $qtype === 'true_false')
-                        <div style="display: flex; flex-direction: column; gap: 16px;">
-                            @foreach($qchoices as $choice)
-                                <label class="choice-label"
-                                       style="display: flex; align-items: center; padding: 20px 24px; border: 2px solid #e2e8f0; border-radius: 14px; cursor: pointer; transition: all 0.3s ease; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
-                                    <input type="radio"
-                                           name="answers[{{ $qid }}]"
-                                           value="{{ $choice['id'] }}"
-                                           {{ old('answers.'.$qid) == $choice['id'] ? 'checked' : '' }}
-                                           style="width: 24px; height: 24px; margin-right: 16px; accent-color: #3b82f6; cursor: pointer;">
-                                    <span style="flex: 1; font-size: 1.05rem; color: #334155; line-height: 1.6;"><strong>{{ $choice['key'] }}.</strong> {!! $choice['text'] !!}</span>
-                                </label>
-                            @endforeach
-                        </div>
-
-                    @elseif($qtype === 'multiple_answer')
-                        <div style="display: flex; flex-direction: column; gap: 16px;">
-                            @foreach($qchoices as $choice)
-                                <label class="choice-label"
-                                       style="display: flex; align-items: center; padding: 20px 24px; border: 2px solid #e2e8f0; border-radius: 14px; cursor: pointer; transition: all 0.3s ease; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
-                                    <input type="checkbox"
-                                           name="answers[{{ $qid }}][]"
-                                           value="{{ $choice['id'] }}"
-                                           {{ in_array($choice['id'], old('answers.'.$qid, [])) ? 'checked' : '' }}
-                                           style="width: 24px; height: 24px; margin-right: 16px; accent-color: #3b82f6; cursor: pointer;">
-                                    <span style="flex: 1; font-size: 1.05rem; color: #334155; line-height: 1.6;"><strong>{{ $choice['key'] }}.</strong> {!! $choice['text'] !!}</span>
-                                </label>
-                            @endforeach
-                        </div>
-
-                    @elseif($qtype === 'short_answer' || $qtype === 'essay' || $qtype === 'identification')
-                        {{-- Identification gets the same free-text field as short
-                             answer: the accepted answer and its case-sensitivity
-                             are grading concerns, not rendering ones. --}}
-                        <div>
-                            <textarea name="answers[{{ $qid }}]"
-                                      rows="{{ $qtype === 'essay' ? '12' : '6' }}"
-                                      placeholder="{{ $qtype === 'identification' ? 'Type your answer...' : 'Enter your answer here...' }}"
-                                      style="width: 100%; padding: 20px; border: 2px solid #e2e8f0; border-radius: 14px; font-family: inherit; font-size: 1.05rem; resize: vertical; transition: all 0.2s; line-height: 1.7; background: #f8fafc;">{{ old('answers.'.$qid) }}</textarea>
+                    @if(!$exam->allow_navigation)
+                        <div style="margin-top:16px;text-align:right;">
+                            <button type="button" onclick="openSubmitModal()" class="btn btn-success">
+                                <i class="fa-solid fa-check-circle"></i> Submit Exam
+                            </button>
                         </div>
                     @endif
                 </div>
+
+                @if($exam->allow_navigation)
+                    {{-- Right Sticky Question Navigator --}}
+                    <aside class="assess-sidebar">
+                        <div class="assess-side-card">
+                            <div class="assess-side-head">
+                                <h3><i class="fa-solid fa-table-cells"></i> Question Navigation</h3>
+                                <span style="font-size:.72rem;color:var(--assess-muted);" id="progressPercentText">0%</span>
+                            </div>
+                            <div class="assess-side-body">
+                                <div class="assess-mini-stats">
+                                    <div class="assess-mini-stat is-done">
+                                        <strong id="statAnswered">0</strong>
+                                        <span>Answered</span>
+                                    </div>
+                                    <div class="assess-mini-stat">
+                                        <strong id="statRemaining">{{ $questionCount }}</strong>
+                                        <span>Left</span>
+                                    </div>
+                                    <div class="assess-mini-stat is-flag">
+                                        <strong id="statFlagged">0</strong>
+                                        <span>Flagged</span>
+                                    </div>
+                                </div>
+
+                                <div class="assess-nav-grid" id="questionNav">
+                                    @foreach($inProgress->answers as $index => $answer)
+                                        <button type="button"
+                                                onclick="goToQuestion({{ $index }})"
+                                                class="question-nav-btn"
+                                                data-question="{{ $index }}">
+                                            {{ $index + 1 }}
+                                        </button>
+                                    @endforeach
+                                </div>
+
+                                <div class="assess-legend">
+                                    <span><i class="assess-legend-dot" style="background:#2563eb;"></i> Current</span>
+                                    <span><i class="assess-legend-dot" style="background:#10b981;"></i> Answered</span>
+                                    <span><i class="assess-legend-dot" style="background:#f59e0b;"></i> Flagged</span>
+                                    <span><i class="assess-legend-dot" style="background:rgba(148,163,184,.35);"></i> Unanswered</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="assess-side-card">
+                            <div class="assess-side-body">
+                                <button type="button" onclick="openSubmitModal()" class="btn btn-success assess-submit-card-btn">
+                                    <i class="fa-solid fa-check-circle"></i> Submit Exam
+                                </button>
+                                <p style="margin:10px 0 0;font-size:.72rem;color:var(--assess-muted);line-height:1.5;text-align:center;">
+                                    Double-check all items before finalizing your exam attempt.
+                                </p>
+                            </div>
+                        </div>
+                    </aside>
+                @endif
             </div>
-        @endforeach
 
-        <!-- Navigation Buttons -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 36px; gap: 20px;">
-            @if($exam->allow_navigation)
-                <button type="button" id="prevBtn" onclick="prevQuestion()"
-                        style="flex: 1; padding: 16px 32px; border-radius: 14px; cursor: pointer; background: #f1f5f9; color: #64748b; border: 2px solid #e2e8f0; font-weight: 700; font-size: 1.05rem; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                    <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i> Previous
-                </button>
-            @endif
-
-            <button type="button" id="nextBtn" onclick="nextQuestion()"
-                    style="flex: 1; padding: 16px 32px; border-radius: 14px; cursor: pointer; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; font-weight: 700; font-size: 1.05rem; transition: all 0.2s; box-shadow: 0 4px 16px rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center;">
-                Next <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
-            </button>
-        </div>
-
-        <!-- Submit Button -->
-        <div style="text-align: center; margin-top: 40px; padding-top: 40px; border-top: 2px solid #e2e8f0;">
-            <button type="submit" onclick="return confirmSubmit()"
-                    style="padding: 18px 48px; border-radius: 14px; cursor: pointer; font-size: 1.15rem; font-weight: 800; background: linear-gradient(135deg, #22c55e, #16a34a); color: white; border: none; box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35); transition: all 0.2s;">
-                <i class="fa-solid fa-check-circle" style="margin-right: 10px;"></i> Submit Exam
-            </button>
-            <div style="font-size: 0.95rem; color: #64748b; margin-top: 14px; font-weight: 600;">
-                <i class="fa-solid fa-info-circle" style="margin-right: 6px;"></i>
-                Make sure you have answered all questions before submitting
+            {{-- In-Page Review & Submit Modal --}}
+            <div class="assess-modal-backdrop" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+                <div class="assess-modal">
+                    <div class="assess-modal-head">
+                        <span class="assess-modal-icon"><i class="fa-solid fa-paper-plane"></i></span>
+                        <div>
+                            <h3 id="submitModalTitle">Submit Exam?</h3>
+                        </div>
+                    </div>
+                    <div class="assess-modal-body">
+                        <p style="margin:0;">Once submitted, your exam attempt is finalized and cannot be changed.</p>
+                        <div class="assess-modal-summary">
+                            <div class="assess-mini-stat is-done"><strong id="modalAnswered">0</strong><span>Answered</span></div>
+                            <div class="assess-mini-stat"><strong id="modalUnanswered">{{ $questionCount }}</strong><span>Unanswered</span></div>
+                            <div class="assess-mini-stat is-flag"><strong id="modalFlagged">0</strong><span>Flagged</span></div>
+                        </div>
+                        <div class="assess-modal-warn" id="modalWarning" style="display:none;">
+                            <i class="fa-solid fa-triangle-exclamation"></i> <span id="modalWarningText"></span>
+                        </div>
+                    </div>
+                    <div class="assess-modal-foot">
+                        <button type="button" class="btn btn-secondary" onclick="closeSubmitModal()">Continue Reviewing</button>
+                        <button type="submit" class="btn btn-success" id="confirmSubmitBtn">
+                            <i class="fa-solid fa-check-circle"></i> Confirm &amp; Submit Exam
+                        </button>
+                    </div>
+                </div>
             </div>
-        </div>
-    </form>
-
-    <!-- Auto-save Warning -->
-    <div id="autoSaveWarning" style="display: none; position: fixed; bottom: 24px; right: 24px; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 14px 24px; border-radius: 12px; box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3); font-weight: 600; z-index: 10000;">
-        <i class="fa-solid fa-save"></i> Answers auto-saved
+        </form>
     </div>
+</div>
 
-    <script>
-        const attemptId = {{ $inProgress->id }};
-        const storageKey = 'examAnswers_' + attemptId;
-        let currentQuestion = 0;
-        let totalQuestions = {{ $inProgress->answers->count() }};
-        const allowNavigation = {{ $exam->allow_navigation ? 'true' : 'false' }};
-        let answeredQuestions = new Set();
-        // Server-computed from started_at + duration, so a refresh, reconnect
-        // or phone lock resumes the same clock instead of a fresh full one.
-        let timeRemaining = {{ $remainingSeconds }};
-        // Absolute deadline: background tabs throttle timers, so decrementing
-        // a counter would drift and submit late after the laptop wakes.
-        const deadline = Date.now() + timeRemaining * 1000;
-        let timerInterval;
+<script>
+    const attemptId = {{ $inProgress->id }};
+    const storageKey = 'examAnswers_' + attemptId;
+    let currentQuestion = 0;
+    const totalQuestions = {{ $questionCount }};
+    const allowNavigation = {{ $exam->allow_navigation ? 'true' : 'false' }};
+    let answeredQuestions = new Set();
+    let flaggedQuestions = new Set();
+    let timeRemaining = {{ $remainingSeconds }};
+    const deadline = Date.now() + timeRemaining * 1000;
+    let timerInterval;
 
-        // Initialize
-        document.addEventListener('DOMContentLoaded', function() {
-            loadSavedAnswers();
-            syncAnsweredQuestions();
-            startTimer();
+    // Proctoring state
+    const proctoringUrl = '{{ route('student.courses.exams.attempt.proctor', [$course, $exam]) }}';
+    const proctoringToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const proctoringLastSent = {};
+    let confirmDialogOpen = false;
+    let examSubmitting = false;
 
-            // Auto-save every 30 seconds
-            setInterval(autoSave, 30000);
+    document.addEventListener('DOMContentLoaded', function () {
+        loadSavedAnswers();
+        syncChoiceHighlights();
+        syncAllWordCounts();
+        syncAnsweredQuestions();
+        startTimer();
+        setInterval(autoSave, 30000);
+    });
+
+    function goToQuestion(index) {
+        if (!allowNavigation && index !== currentQuestion && index !== currentQuestion + 1) {
+            return;
+        }
+        if (index < 0 || index >= totalQuestions) return;
+        const prevCard = document.getElementById('question-' + currentQuestion);
+        if (prevCard) prevCard.style.display = 'none';
+        currentQuestion = index;
+        const nextCard = document.getElementById('question-' + currentQuestion);
+        if (nextCard) nextCard.style.display = 'block';
+        updateNavigation();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function nextQuestion() {
+        if (currentQuestion < totalQuestions - 1) goToQuestion(currentQuestion + 1);
+    }
+
+    function prevQuestion() {
+        if (!allowNavigation) return;
+        if (currentQuestion > 0) goToQuestion(currentQuestion - 1);
+    }
+
+    function toggleFlag(index) {
+        if (!allowNavigation) return;
+        if (flaggedQuestions.has(index)) {
+            flaggedQuestions.delete(index);
+        } else {
+            flaggedQuestions.add(index);
+        }
+        const btn = document.querySelector(`[data-flag-question="${index}"]`);
+        if (btn) {
+            const active = flaggedQuestions.has(index);
+            btn.classList.toggle('is-flagged', active);
+            btn.innerHTML = active
+                ? '<i class="fa-solid fa-flag"></i><span>Flagged</span>'
+                : '<i class="fa-regular fa-flag"></i><span>Flag</span>';
+        }
+        updateNavigation();
+    }
+
+    function syncChoiceHighlights() {
+        document.querySelectorAll('.question-card .choice-label').forEach((label) => {
+            const input = label.querySelector('input');
+            label.classList.toggle('is-selected', Boolean(input && input.checked));
         });
+    }
 
-        function goToQuestion(index) {
-            // With navigation locked, the only legal move is the next question.
-            // Hiding the buttons is not enough: keyboard and console calls also
-            // go through this function.
-            if (!allowNavigation && index !== currentQuestion && index !== currentQuestion + 1) {
-                return;
-            }
+    function syncAllWordCounts() {
+        document.querySelectorAll('.assess-textarea[data-word-target]').forEach(updateWordCount);
+    }
 
-            // Hide current question
-            document.getElementById('question-' + currentQuestion).style.display = 'none';
+    function updateWordCount(textarea) {
+        const target = document.getElementById(textarea.dataset.wordTarget);
+        if (!target) return;
+        const text = textarea.value.trim();
+        const words = text === '' ? 0 : text.split(/\s+/).length;
+        target.textContent = `${words} ${words === 1 ? 'word' : 'words'} · ${textarea.value.length} chars`;
+    }
 
-            // Show new question
-            currentQuestion = index;
-            document.getElementById('question-' + currentQuestion).style.display = 'block';
+    function syncAnsweredQuestions() {
+        answeredQuestions.clear();
+        document.querySelectorAll('.question-card').forEach((card, index) => {
+            const answered = [...card.querySelectorAll('input, textarea')].some(input =>
+                (input.type === 'radio' || input.type === 'checkbox') ? input.checked : input.value.trim() !== ''
+            );
+            if (answered) answeredQuestions.add(index);
+        });
+        updateNavigation();
+    }
 
-            updateNavigation();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+    function updateNavigation() {
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const finishBtn = document.getElementById('finishBtn');
+        const posLabel = document.getElementById('questionPosLabel');
+
+        if (prevBtn) {
+            prevBtn.disabled = currentQuestion === 0;
+            prevBtn.style.opacity = currentQuestion === 0 ? '0.5' : '1';
         }
 
-        function nextQuestion() {
-            if (currentQuestion < totalQuestions - 1) {
-                goToQuestion(currentQuestion + 1);
-            }
+        const isLast = currentQuestion >= totalQuestions - 1;
+        if (nextBtn) nextBtn.style.display = isLast ? 'none' : 'inline-flex';
+        if (finishBtn) finishBtn.style.display = isLast ? 'inline-flex' : 'none';
+        if (posLabel) posLabel.textContent = `Question ${currentQuestion + 1} of ${totalQuestions}`;
+
+        for (let i = 0; i < totalQuestions; i++) {
+            const btn = document.querySelector(`[data-question="${i}"]`);
+            if (!btn) continue;
+            btn.classList.toggle('is-current', i === currentQuestion);
+            btn.classList.toggle('is-answered', answeredQuestions.has(i));
+            btn.classList.toggle('is-flagged', flaggedQuestions.has(i));
         }
 
-        function prevQuestion() {
-            if (!allowNavigation) {
-                return;
-            }
+        const answeredCount = answeredQuestions.size;
+        const remainingCount = Math.max(0, totalQuestions - answeredCount);
+        const pct = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
-            if (currentQuestion > 0) {
-                goToQuestion(currentQuestion - 1);
-            }
+        const progEl = document.getElementById('progress');
+        if (progEl) progEl.textContent = `${answeredCount}/${totalQuestions}`;
+        const barEl = document.getElementById('progressBarFill');
+        if (barEl) barEl.style.width = pct + '%';
+        const pctEl = document.getElementById('progressPercentText');
+        if (pctEl) pctEl.textContent = pct + '%';
+
+        const statAns = document.getElementById('statAnswered');
+        const statRem = document.getElementById('statRemaining');
+        const statFlg = document.getElementById('statFlagged');
+        if (statAns) statAns.textContent = answeredCount;
+        if (statRem) statRem.textContent = remainingCount;
+        if (statFlg) statFlg.textContent = flaggedQuestions.size;
+    }
+
+    function openSubmitModal() {
+        confirmDialogOpen = true;
+        const answeredCount = answeredQuestions.size;
+        const unanswered = Math.max(0, totalQuestions - answeredCount);
+        document.getElementById('modalAnswered').textContent = answeredCount;
+        document.getElementById('modalUnanswered').textContent = unanswered;
+        document.getElementById('modalFlagged').textContent = flaggedQuestions.size;
+
+        const warn = document.getElementById('modalWarning');
+        const warnText = document.getElementById('modalWarningText');
+        if (unanswered > 0 || flaggedQuestions.size > 0) {
+            const parts = [];
+            if (unanswered > 0) parts.push(`${unanswered} unanswered question(s)`);
+            if (flaggedQuestions.size > 0) parts.push(`${flaggedQuestions.size} flagged for review`);
+            warnText.textContent = `You still have ${parts.join(' and ')}.`;
+            warn.style.display = 'block';
+        } else {
+            warn.style.display = 'none';
         }
+        document.getElementById('submitModal').classList.add('is-open');
+    }
 
-        // Rebuild the answered set from what is actually on screen. Restored
-        // answers (localStorage, or server-side old() input) are set
-        // programmatically, so they never fire an input event; without this
-        // scan the counter, the green nav buttons and the submit warning all
-        // read them as unanswered.
-        function syncAnsweredQuestions() {
-            answeredQuestions.clear();
-            document.querySelectorAll('.question-card').forEach((card, index) => {
-                const answered = [...card.querySelectorAll('input, textarea')].some(input =>
-                    (input.type === 'radio' || input.type === 'checkbox') ? input.checked : input.value.trim() !== ''
-                );
-                if (answered) answeredQuestions.add(index);
-            });
-            updateNavigation();
-        }
+    function closeSubmitModal() {
+        confirmDialogOpen = false;
+        document.getElementById('submitModal').classList.remove('is-open');
+    }
 
-        function updateNavigation() {
-            // Update navigation buttons
-            const prevBtn = document.getElementById('prevBtn');
-            const nextBtn = document.getElementById('nextBtn');
+    function startTimer() {
+        @if($exam->duration_minutes)
+            const totalTime = {{ $exam->duration_minutes * 60 }};
+            let expiredHandled = false;
 
-            if (prevBtn) {
-                prevBtn.disabled = currentQuestion === 0;
-                prevBtn.style.opacity = currentQuestion === 0 ? '0.5' : '1';
-                prevBtn.style.cursor = currentQuestion === 0 ? 'not-allowed' : 'pointer';
-            }
+            function tick() {
+                timeRemaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                const minutes = Math.floor(timeRemaining / 60);
+                const seconds = timeRemaining % 60;
+                const timerBox = document.getElementById('timerBox');
+                const timerCircle = document.getElementById('timerCircle');
+                const timerProgress = document.getElementById('timerProgress');
 
-            if (nextBtn) {
-                nextBtn.style.display = currentQuestion === totalQuestions - 1 ? 'none' : 'flex';
-            }
-
-            // Update question navigation buttons
-            for (let i = 0; i < totalQuestions; i++) {
-                const btn = document.querySelector(`[data-question="${i}"]`);
-                if (btn) {
-                    btn.style.borderColor = '#e2e8f0';
-                    btn.style.background = 'white';
-                    btn.style.color = '#64748b';
-                    btn.style.boxShadow = 'none';
-
-                    if (i === currentQuestion) {
-                        btn.style.borderColor = '#3b82f6';
-                        btn.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
-                        btn.style.color = 'white';
-                        btn.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.3)';
-                    } else if (answeredQuestions.has(i)) {
-                        btn.style.borderColor = '#22c55e';
-                        btn.style.background = 'linear-gradient(135deg, #22c55e, #16a34a)';
-                        btn.style.color = 'white';
-                        btn.style.boxShadow = '0 4px 12px rgba(34, 197, 94, 0.3)';
-                    }
-                }
-            }
-
-            // Update progress
-            document.getElementById('progress').textContent = answeredQuestions.size + '/' + totalQuestions;
-            const progressPercent = Math.round((answeredQuestions.size / totalQuestions) * 100);
-            const progressText = document.querySelector('#progress').nextElementSibling;
-            if (progressText) {
-                progressText.textContent = progressPercent + '% Complete';
-            }
-        }
-
-        function startTimer() {
-            @if($exam->duration_minutes)
-                const totalTime = {{ $exam->duration_minutes * 60 }};
-                let expiredHandled = false;
-
-                function tick() {
-                    timeRemaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-
-                    const minutes = Math.floor(timeRemaining / 60);
-                    const seconds = timeRemaining % 60;
-                    const timerCircle = document.getElementById('timerCircle');
-                    const timerProgress = document.getElementById('timerProgress');
-
+                if (timerCircle) {
                     timerCircle.textContent = minutes.toString().padStart(2, '0') + ':' + seconds.toString().padStart(2, '0');
-
-                    // Update progress bar (clamped: an extension can outlive the
-                    // nominal duration, and a bar over 100% looks broken).
-                    const progressPercent = Math.max(0, Math.min(100, (timeRemaining / totalTime) * 100));
-                    timerProgress.style.width = progressPercent + '%';
-
-                    // Timer color states
-                    timerCircle.classList.remove('normal', 'warning', 'danger');
-                    timerProgress.classList.remove('warning', 'danger');
-
-                    if (timeRemaining <= 60) {
-                        timerCircle.classList.add('danger');
-                        timerProgress.classList.add('danger');
-                    } else if (timeRemaining <= 300) {
-                        timerCircle.classList.add('warning');
-                        timerProgress.classList.add('warning');
-                    } else {
-                        timerCircle.classList.add('normal');
-                    }
-
-                    // Warning when 5 minutes remaining
-                    if (timeRemaining === 300) {
-                        showNotification('⚠️ You have 5 minutes remaining!', 'warning');
-                    }
-
-                    // Warning when 1 minute remaining
-                    if (timeRemaining === 60) {
-                        showNotification('⚠️ You have 1 minute remaining!', 'danger');
-                    }
-
-                    // Warning when 30 seconds remaining
-                    if (timeRemaining === 30) {
-                        showNotification('⚠️ Only 30 seconds left!', 'danger');
-                    }
-
-                    // Auto-submit when time expires
-                    if (timeRemaining <= 0 && !expiredHandled) {
-                        expiredHandled = true;
-                        clearInterval(timerInterval);
-                        showNotification('⏰ Time has expired! Your answers will be auto-submitted.', 'danger');
-                        setTimeout(() => {
-                            document.getElementById('examForm').requestSubmit();
-                        }, 2000);
-                    }
                 }
+                const progressPercent = Math.max(0, Math.min(100, (timeRemaining / totalTime) * 100));
+                if (timerProgress) timerProgress.style.width = progressPercent + '%';
 
-                if (timeRemaining > 0) {
-                    // Paint at once so the progress bar matches the server-rendered
-                    // clock before the first interval fires.
-                    tick();
-                    timerInterval = setInterval(tick, 1000);
+                timerBox?.classList.remove('normal', 'warning', 'danger');
+                timerProgress?.classList.remove('warning', 'danger');
 
-                    // A tab that wakes up after being throttled must resync its
-                    // clock immediately, not wait for the next interval.
-                    document.addEventListener('visibilitychange', function () {
-                        if (document.visibilityState === 'visible') tick();
-                    });
-                }
-            @endif
-        }
-
-        function showNotification(message, type) {
-            const notification = document.createElement('div');
-            notification.style.cssText = `
-                position: fixed;
-                top: 20px;
-                left: 50%;
-                transform: translateX(-50%);
-                background: ${type === 'danger' ? '#ef4444' : type === 'warning' ? '#f59e0b' : '#10b981'};
-                color: white;
-                padding: 16px 24px;
-                border-radius: 12px;
-                font-weight: 600;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-                z-index: 10001;
-                animation: slideDown 0.3s ease;
-            `;
-            notification.textContent = message;
-            document.body.appendChild(notification);
-
-            setTimeout(() => {
-                notification.style.animation = 'slideUp 0.3s ease';
-                setTimeout(() => notification.remove(), 300);
-            }, 3000);
-        }
-
-        function toggleFocusMode() {
-            const container = document.getElementById('examContainer');
-            container.classList.toggle('focus-mode');
-
-            if (container.classList.contains('focus-mode')) {
-                document.body.style.overflow = 'hidden';
-            } else {
-                document.body.style.overflow = '';
-            }
-        }
-
-        let autoSaveTimer;
-
-        // Typing an essay must not write localStorage on every keystroke; the
-        // 30s interval started on page load is the safety net if the tab closes
-        // before the debounce fires.
-        function scheduleAutoSave() {
-            clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(autoSave, 800);
-        }
-
-        function autoSave() {
-            const formData = new FormData(document.getElementById('examForm'));
-            const answers = {};
-
-            for (const [key, value] of formData.entries()) {
-                // Only answers belong in the safety copy. Persisting _token would
-                // restore a stale CSRF token after a session rotation and make
-                // the real submit fail with 419.
-                if (!key.startsWith('answers')) continue;
-
-                if (key.endsWith('[]')) {
-                    const cleanKey = key.slice(0, -2);
-                    if (!answers[cleanKey]) {
-                        answers[cleanKey] = [];
-                    }
-                    answers[cleanKey].push(value);
+                if (timeRemaining <= 60) {
+                    timerBox?.classList.add('danger');
+                    timerProgress?.classList.add('danger');
+                } else if (timeRemaining <= 300) {
+                    timerBox?.classList.add('warning');
+                    timerProgress?.classList.add('warning');
                 } else {
-                    answers[key] = value;
+                    timerBox?.classList.add('normal');
+                }
+
+                if (timeRemaining === 300) showNotification('5 minutes remaining on your exam.', 'warning');
+                if (timeRemaining === 60) showNotification('1 minute remaining! Prepare to submit.', 'danger');
+                if (timeRemaining === 30) showNotification('Only 30 seconds remaining!', 'danger');
+
+                if (timeRemaining <= 0 && !expiredHandled) {
+                    expiredHandled = true;
+                    examSubmitting = true;
+                    clearInterval(timerInterval);
+                    showNotification('Time has expired. Submitting your answers automatically...', 'danger');
+                    setTimeout(() => {
+                        document.getElementById('examForm').requestSubmit();
+                    }, 1500);
                 }
             }
 
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(answers));
-            } catch (e) {
-                // Private mode or a full quota: the form still submits normally.
-                return;
-            }
-
-            // Show auto-save notification
-            const warning = document.getElementById('autoSaveWarning');
-            warning.style.display = 'block';
-            setTimeout(() => {
-                warning.style.display = 'none';
-            }, 2000);
-        }
-
-        function loadSavedAnswers() {
-            let answers;
-            try {
-                answers = JSON.parse(localStorage.getItem(storageKey) || '{}');
-            } catch (e) {
-                // Corrupt or blocked storage must not stop the timer/navigation.
-                return;
-            }
-
-            for (const [key, value] of Object.entries(answers || {})) {
-                // Older saves included _token; never write that back.
-                if (!key.startsWith('answers')) continue;
-
-                const elements = document.querySelectorAll(`[name="${key}"]`);
-                elements.forEach(el => {
-                    if (el.type === 'radio') {
-                        el.checked = el.value == value;
-                    } else if (el.type === 'checkbox') {
-                        el.checked = Array.isArray(value) ? value.includes(el.value) : el.value == value;
-                    } else {
-                        el.value = value;
-                    }
+            if (timeRemaining > 0) {
+                tick();
+                timerInterval = setInterval(tick, 1000);
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') tick();
                 });
             }
+        @endif
+    }
+
+    function showNotification(message, type) {
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: ${type === 'danger' ? '#dc2626' : type === 'warning' ? '#d97706' : '#059669'};
+            color: #fff; padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: .85rem;
+            box-shadow: 0 12px 30px rgba(0,0,0,.28); z-index: 10050;
+        `;
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 3500);
+    }
+
+    function toggleFocusMode() {
+        const container = document.getElementById('examContainer');
+        const active = container.classList.toggle('focus-mode');
+        document.body.style.overflow = active ? 'hidden' : '';
+        document.getElementById('focusModeIcon').className = active ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+        document.getElementById('focusModeLabel').textContent = active ? 'Exit Focus' : 'Focus Mode';
+    }
+
+    let autoSaveTimer;
+    function scheduleAutoSave() {
+        clearTimeout(autoSaveTimer);
+        const label = document.getElementById('autoSaveLabel');
+        if (label) label.textContent = 'Saving...';
+        autoSaveTimer = setTimeout(autoSave, 800);
+    }
+
+    function autoSave() {
+        const formData = new FormData(document.getElementById('examForm'));
+        const answers = {};
+        for (const [key, value] of formData.entries()) {
+            if (!key.startsWith('answers')) continue;
+            if (key.endsWith('[]')) {
+                const cleanKey = key.slice(0, -2);
+                if (!answers[cleanKey]) answers[cleanKey] = [];
+                answers[cleanKey].push(value);
+            } else {
+                answers[key] = value;
+            }
+        }
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(answers));
+        } catch (e) {
+            return;
+        }
+        const pill = document.getElementById('autoSaveWarning');
+        const label = document.getElementById('autoSaveLabel');
+        if (pill) pill.classList.add('is-saved');
+        if (label) label.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function loadSavedAnswers() {
+        let answers;
+        try {
+            answers = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        } catch (e) {
+            return;
+        }
+        for (const [key, value] of Object.entries(answers || {})) {
+            if (!key.startsWith('answers')) continue;
+            const elements = document.querySelectorAll(`[name="${key}"]`);
+            elements.forEach(el => {
+                if (el.type === 'radio') {
+                    el.checked = el.value == value;
+                } else if (el.type === 'checkbox') {
+                    el.checked = Array.isArray(value) ? value.includes(el.value) : el.value == value;
+                } else {
+                    el.value = value;
+                }
+            });
+        }
+    }
+
+    const examForm = document.getElementById('examForm');
+    examForm.addEventListener('input', function (e) {
+        if (e.target.matches('.assess-textarea[data-word-target]')) {
+            updateWordCount(e.target);
+        }
+        syncAnsweredQuestions();
+        scheduleAutoSave();
+    });
+
+    examForm.addEventListener('change', function () {
+        syncChoiceHighlights();
+        syncAnsweredQuestions();
+        scheduleAutoSave();
+    });
+
+    examForm.addEventListener('submit', function () {
+        examSubmitting = true;
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') autoSave();
+    });
+    window.addEventListener('pagehide', autoSave);
+
+    document.addEventListener('keydown', function (e) {
+        if (e.target.matches('textarea, input[type="text"], [contenteditable]')) return;
+        if (e.key === 'Escape') closeSubmitModal();
+        if (e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault();
+            nextQuestion();
+        } else if (allowNavigation && e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault();
+            prevQuestion();
+        }
+    });
+
+    function reportProctoringEvent(event) {
+        if (confirmDialogOpen || examSubmitting) {
+            return;
         }
 
-        function confirmSubmit() {
-            const unanswered = totalQuestions - answeredQuestions.size;
-            const message = unanswered > 0
-                ? `You have ${unanswered} unanswered question(s). Are you sure you want to submit?`
-                : 'Are you sure you want to submit your exam? This action cannot be undone.';
-
-            // Opening the browser confirm dialog can fire window.blur. That is
-            // the student submitting, not switching tabs, so it must not be
-            // recorded as a proctoring event.
-            confirmDialogOpen = true;
-            const confirmed = confirm(message);
-            confirmDialogOpen = false;
-
-            // Only the server knows whether the submission was accepted, so
-            // nothing is cleared here: the results page removes the safety
-            // copy once the attempt is stored. Cancelling loses nothing.
-            return confirmed;
+        const now = Date.now();
+        if (proctoringLastSent[event] && now - proctoringLastSent[event] < 2000) {
+            return;
         }
+        proctoringLastSent[event] = now;
 
-        // One delegated listener owns the answered state: restored answers,
-        // radios, checkboxes and textareas all take the same path.
-        document.getElementById('examForm').addEventListener('input', function () {
-            syncAnsweredQuestions();
-            scheduleAutoSave();
-        });
+        try {
+            fetch(proctoringUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': proctoringToken,
+                },
+                body: JSON.stringify({ event: event }),
+                keepalive: true,
+            }).catch(() => {});
+        } catch (e) {
+            // A blocked beacon must never interrupt the exam itself.
+        }
+    }
 
-        document.getElementById('examForm').addEventListener('submit', function () {
-            examSubmitting = true;
-        });
-
-        // A background tab never fires the 30s interval, and a sleeping laptop
-        // may unload the page without warning. Flush the debounce so the last
-        // answers are in the safety copy the server falls back to.
+    @if($exam->detect_tab_switch)
         document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden') autoSave();
-        });
-        window.addEventListener('pagehide', autoSave);
-
-        // Keyboard navigation
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'ArrowRight' && !e.ctrlKey) {
-                e.preventDefault();
-                nextQuestion();
-            } else if (allowNavigation && e.key === 'ArrowLeft' && !e.ctrlKey) {
-                e.preventDefault();
-                prevQuestion();
+            if (document.visibilityState === 'hidden') {
+                reportProctoringEvent('tab_switch');
             }
         });
+        window.addEventListener('blur', function () {
+            reportProctoringEvent('focus_lost');
+        });
+        window.addEventListener('focus', function () {
+            reportProctoringEvent('focus_regained');
+        });
+        window.addEventListener('beforeunload', function () {
+            if (!examSubmitting && !confirmDialogOpen) {
+                reportProctoringEvent('page_navigation');
+            }
+        });
+    @endif
 
-        // Style radio/checkbox selections
-        document.querySelectorAll('.choice-label').forEach(label => {
-            label.addEventListener('mouseenter', function() {
-                if (!this.querySelector('input').checked) {
-                    this.style.borderColor = '#3b82f6';
-                    this.style.background = '#eff6ff';
-                }
-            });
-
-            label.addEventListener('mouseleave', function() {
-                if (!this.querySelector('input').checked) {
-                    this.style.borderColor = '#e2e8f0';
-                    this.style.background = 'white';
-                }
+    @if($exam->detect_copy_paste)
+        ['copy', 'cut', 'paste'].forEach(function (type) {
+            document.addEventListener(type, function () {
+                reportProctoringEvent('copy_paste');
             });
         });
-
-        document.querySelectorAll('.choice-label input').forEach(input => {
-            input.addEventListener('change', function() {
-                const parent = this.closest('.choice-label');
-                const allLabels = document.querySelectorAll('.choice-label');
-
-                if (this.type === 'radio') {
-                    allLabels.forEach(label => {
-                        label.style.borderColor = '#e2e8f0';
-                        label.style.background = 'white';
-                        label.style.boxShadow = '0 2px 4px rgba(0,0,0,0.02)';
-                    });
-                }
-
-                if (this.checked) {
-                    parent.style.borderColor = '#3b82f6';
-                    parent.style.background = 'linear-gradient(135deg, #eff6ff, #dbeafe)';
-                    parent.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.2)';
-                }
-            });
-        });
-
-        // Proctoring beacons: only enabled detectors send anything.
-        const proctoringUrl = '{{ route('student.courses.exams.attempt.proctor', [$course, $exam]) }}';
-        const proctoringToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-        const proctoringLastSent = {};
-        let confirmDialogOpen = false;
-        let examSubmitting = false;
-
-        function reportProctoringEvent(event) {
-            if (confirmDialogOpen || examSubmitting) {
-                return;
-            }
-
-            const now = Date.now();
-
-            // visibilitychange and blur can both fire for one tab switch, and
-            // copy/cut/paste can overlap. One report per event per two seconds
-            // keeps the counters meaningful.
-            if (proctoringLastSent[event] && now - proctoringLastSent[event] < 2000) {
-                return;
-            }
-
-            proctoringLastSent[event] = now;
-
-            try {
-                fetch(proctoringUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': proctoringToken,
-                    },
-                    body: JSON.stringify({ event: event }),
-                    keepalive: true,
-                }).catch(() => {});
-            } catch (e) {
-                // A blocked beacon must never interrupt the exam itself.
-            }
-        }
-
-        @if($exam->detect_tab_switch)
-            document.addEventListener('visibilitychange', function () {
-                if (document.visibilityState === 'hidden') {
-                    reportProctoringEvent('tab_switch');
-                }
-            });
-            // Focus loss/regain are their own events so the risk rules can
-            // distinguish a tab switch from an alt-tab or an OS notification.
-            window.addEventListener('blur', function () {
-                reportProctoringEvent('focus_lost');
-            });
-            window.addEventListener('focus', function () {
-                reportProctoringEvent('focus_regained');
-            });
-
-            // Only a real navigation away (refresh/close/back) is reported; the
-            // submit path deliberately skips it.
-            window.addEventListener('beforeunload', function () {
-                if (! examSubmitting && ! confirmDialogOpen) {
-                    reportProctoringEvent('page_navigation');
-                }
-            });
-        @endif
-
-        @if($exam->detect_copy_paste)
-            ['copy', 'cut', 'paste'].forEach(function (type) {
-                document.addEventListener(type, function () {
-                    reportProctoringEvent('copy_paste');
-                });
-            });
-        @endif
-    </script>
+    @endif
+</script>
 @endsection

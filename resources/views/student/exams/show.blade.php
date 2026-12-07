@@ -1,167 +1,170 @@
 @extends('layouts.student')
 
-@section('title', 'Exam Details')
+@section('title', $exam->title)
 @php
     $activeNav = 'exams';
-    $pageTitle = 'Exam Details';
-    $pageIcon = '<i class="fa-solid fa-file-alt"></i>';
+    $questionsCount = $exam->questions_count ?? $exam->questions()->count();
+    $hasQuestions = $exam->questions->isNotEmpty();
 @endphp
 
 @section('content')
-    <div class="container py-8">
-        <div class="mb-8">
-            <a href="{{ route('student.courses.exams.index', $course) }}" class="text-blue-600 hover:text-blue-800 mb-4 inline-block">
-                <i class="fa-solid fa-arrow-left mr-2"></i> Back to Exams
-            </a>
-            <h1 class="text-3xl font-bold text-gray-900 mb-2">{{ $exam->title }}</h1>
-            <p class="text-gray-600">Course: {{ $course->title }}</p>
-        </div>
-
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-            <div class="flex justify-between items-start mb-4">
-                <div>
-                    @if($exam->status === 'published')
-                        <span class="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium mb-2 inline-block">
-                            Published
-                        </span>
-                    @else
-                        <span class="bg-gray-100 text-gray-800 px-3 py-1 rounded-full text-sm font-medium mb-2 inline-block">
-                            {{ ucfirst($exam->status) }}
-                        </span>
-                    @endif
-                </div>
-                @if($isOverdue)
-                    <span class="bg-red-100 text-red-800 px-3 py-1 rounded-full text-sm font-medium">
-                        Overdue
-                    </span>
-                @endif
-            </div>
-
-            @if($exam->description)
-                <p class="text-gray-700 mb-6">{{ $exam->description }}</p>
+<div class="assess-shell">
+    <x-user-page-header
+        title="{{ $exam->title }}"
+        subtitle="{{ $course->title }} — Exam Details"
+        icon="fa-file-signature"
+    >
+        <x-slot name="meta">
+            <x-user-status-badge status="{{ $exam->status }}" />
+            @if($exam->duration_minutes)
+                <span class="user-status"><i class="fa-solid fa-clock"></i> {{ $exam->duration_minutes }} min</span>
             @endif
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                @if($exam->duration_minutes)
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="text-sm text-gray-600 mb-1">Duration</div>
-                        <div class="text-lg font-semibold text-gray-900">{{ $exam->duration_minutes }} minutes</div>
-                    </div>
-                @endif
-                @if($exam->attempt_limit)
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="text-sm text-gray-600 mb-1">Attempt Limit</div>
-                        <div class="text-lg font-semibold text-gray-900">{{ $exam->attempt_limit }} attempt(s)</div>
-                    </div>
-                @endif
-                @if($exam->passing_score_percent)
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="text-sm text-gray-600 mb-1">Passing Score</div>
-                        <div class="text-lg font-semibold text-gray-900">{{ $exam->passing_score_percent }}%</div>
-                    </div>
-                @endif
-                @if($exam->questions_count ?? $exam->questions()->count())
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="text-sm text-gray-600 mb-1">Questions</div>
-                        <div class="text-lg font-semibold text-gray-900">{{ $exam->questions_count ?? $exam->questions()->count() }}</div>
-                    </div>
-                @endif
-            </div>
-
-            @if($effectiveDeadline)
-                <div class="bg-yellow-50 border border-yellow-200 p-4 rounded-lg mb-6">
-                    <div class="flex items-center">
-                        <i class="fa-solid fa-clock text-yellow-600 mr-2"></i>
-                        <div>
-                            <div class="font-semibold text-yellow-800">Deadline</div>
-                            <div class="text-sm text-yellow-700">{{ $effectiveDeadline->format('F d, Y g:i A') }}</div>
-                        </div>
-                    </div>
-                </div>
+            <span class="user-status"><i class="fa-solid fa-list-ol"></i> {{ $questionsCount }} {{ \Illuminate\Support\Str::plural('question', $questionsCount) }}</span>
+            @if($isOverdue)
+                <span class="user-status inactive">Overdue</span>
             @endif
-        </div>
-
-        <!-- Previous Attempts -->
-        @if($myAttempts->count() > 0)
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-                <h2 class="text-xl font-semibold text-gray-900 mb-4">Your Attempts</h2>
-                <div class="space-y-3">
-                    @foreach($myAttempts as $attempt)
-                        <div class="flex justify-between items-center p-4 bg-gray-50 rounded-lg">
-                            <div>
-                                <div class="font-medium text-gray-900">Attempt #{{ $attempt->attempt_number }}</div>
-                                <div class="text-sm text-gray-600">
-                                    {{ $attempt->submitted_at ? $attempt->submitted_at->format('M d, Y g:i A') : 'In progress' }}
-                                </div>
-                            </div>
-                            <div class="text-right">
-                                @if(in_array($attempt->status, ['submitted', 'auto_submitted', 'graded', 'reviewed'], true))
-                                    @if($exam->show_score)
-                                        <div class="text-lg font-semibold {{ $attempt->is_passed === null ? 'text-gray-700' : ($attempt->is_passed ? 'text-green-600' : 'text-red-600') }}">
-                                            {{ $attempt->score_percent }}%
-                                        </div>
-                                        <div class="text-sm text-gray-600">
-                                            @if($attempt->is_passed === null)
-                                                Pending grading
-                                            @elseif($attempt->is_passed)
-                                                Passed
-                                            @else
-                                                Failed
-                                            @endif
-                                        </div>
-                                    @else
-                                        <div class="text-sm text-gray-600">Score hidden</div>
-                                    @endif
-                                @else
-                                    <div class="text-sm text-gray-600">{{ ucfirst($attempt->status) }}</div>
-                                @endif
-                            </div>
-                            <a href="{{ route('student.courses.exams.attempts.show', [$course, $exam, $attempt]) }}"
-                               class="text-blue-600 hover:text-blue-800 ml-4">
-                                View Details
-                            </a>
-                        </div>
-                    @endforeach
-                </div>
-                {{ $myAttempts->links() }}
-            </div>
-        @endif
-
-        <!-- Action Buttons -->
-        <div class="flex gap-4">
-            @php $hasQuestions = $exam->questions->isNotEmpty(); @endphp
-
+        </x-slot>
+        <x-slot name="actions">
             @unless($hasQuestions)
-                {{-- An exam with nothing on it cannot be started, and the
-                     controller refuses it — so the button must not be offered. --}}
-                <button disabled class="bg-gray-400 text-white px-6 py-3 rounded-lg cursor-not-allowed font-medium">
-                    <i class="fa-solid fa-hourglass-half mr-2"></i> No Questions Yet
+                <button type="button" disabled class="btn btn-secondary" style="opacity:.6;cursor:not-allowed;">
+                    <i class="fa-solid fa-hourglass-half"></i> No Questions Yet
                 </button>
             @elseif($inProgressAttempt)
-                <a href="{{ route('student.courses.exams.attempt.start', [$course, $exam]) }}"
-                   class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors font-medium">
-                    <i class="fa-solid fa-play mr-2"></i> Continue Attempt
+                <a href="{{ route('student.courses.exams.attempt.start', [$course, $exam]) }}" class="btn btn-primary">
+                    <i class="fa-solid fa-play"></i> Continue Attempt
                 </a>
             @elseif($exam->available() && !$isOverdue)
                 @if($exam->attempt_limit && $myAttempts->count() >= $exam->attempt_limit)
-                    <button disabled class="bg-gray-400 text-white px-6 py-3 rounded-lg cursor-not-allowed font-medium">
-                        <i class="fa-solid fa-ban mr-2"></i> Attempt Limit Reached
+                    <button type="button" disabled class="btn btn-secondary" style="opacity:.6;cursor:not-allowed;">
+                        <i class="fa-solid fa-ban"></i> Attempt Limit Reached
                     </button>
                 @else
-                    <a href="{{ route('student.courses.exams.confirm', [$course, $exam]) }}"
-                       class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors font-medium">
-                        <i class="fa-solid fa-play mr-2"></i> Start Exam
+                    <a href="{{ route('student.courses.exams.confirm', [$course, $exam]) }}" class="btn btn-success">
+                        <i class="fa-solid fa-play"></i> Start Exam
                     </a>
                 @endif
             @elseif($isOverdue)
-                <button disabled class="bg-gray-400 text-white px-6 py-3 rounded-lg cursor-not-allowed font-medium">
-                    <i class="fa-solid fa-clock mr-2"></i> Exam Overdue
+                <button type="button" disabled class="btn btn-secondary" style="opacity:.6;cursor:not-allowed;">
+                    <i class="fa-solid fa-clock"></i> Exam Overdue
                 </button>
             @else
-                <button disabled class="bg-gray-400 text-white px-6 py-3 rounded-lg cursor-not-allowed font-medium">
-                    <i class="fa-solid fa-clock mr-2"></i> Not Available
+                <button type="button" disabled class="btn btn-secondary" style="opacity:.6;cursor:not-allowed;">
+                    <i class="fa-solid fa-clock"></i> Not Available
                 </button>
+            @endunless
+            <a href="{{ route('student.courses.exams.index', $course) }}" class="btn btn-secondary">
+                <i class="fa-solid fa-arrow-left"></i> Back to Exams
+            </a>
+        </x-slot>
+    </x-user-page-header>
+
+    @if($effectiveDeadline)
+        <div class="assess-notice {{ $isOverdue ? 'is-proctor' : '' }}">
+            <div class="assess-notice-title">
+                <i class="fa-solid fa-clock"></i>
+                Deadline: {{ $effectiveDeadline->format('F d, Y g:i A') }}
+            </div>
+        </div>
+    @endif
+
+    <div class="assess-stat-row">
+        <div class="assess-stat-tile">
+            <span><i class="fa-solid fa-clock"></i> Duration</span>
+            <strong>{{ $exam->duration_minutes ? $exam->duration_minutes.' min' : 'Untimed' }}</strong>
+        </div>
+        <div class="assess-stat-tile">
+            <span><i class="fa-solid fa-list-ol"></i> Questions</span>
+            <strong>{{ $questionsCount }}</strong>
+        </div>
+        <div class="assess-stat-tile">
+            <span><i class="fa-solid fa-rotate-right"></i> Attempt Limit</span>
+            <strong>{{ $exam->attempt_limit ? $exam->attempt_limit.' '. \Illuminate\Support\Str::plural('attempt', $exam->attempt_limit) : 'Unlimited' }}</strong>
+        </div>
+        <div class="assess-stat-tile">
+            <span><i class="fa-solid fa-award"></i> Passing Score</span>
+            <strong>{{ $exam->passing_score_percent ? $exam->passing_score_percent.'%' : '—' }}</strong>
+        </div>
+    </div>
+
+    @if($exam->description || $exam->instructions)
+        <div class="user-panel" style="margin-bottom:20px;">
+            <div class="user-panel-head">
+                <h3><i class="fa-solid fa-circle-info"></i> Overview &amp; Instructions</h3>
+            </div>
+            <div class="user-panel-body" style="line-height:1.65;">
+                @if($exam->description)
+                    <p style="margin:0 0 10px;">{{ $exam->description }}</p>
+                @endif
+                @if($exam->instructions)
+                    <div style="white-space:pre-line;color:var(--assess-muted);">{{ $exam->instructions }}</div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    <div class="user-panel">
+        <div class="user-panel-head">
+            <h3><i class="fa-solid fa-clock-rotate-left"></i> Your Attempts</h3>
+            <span class="user-status">{{ $myAttempts->total() }} {{ \Illuminate\Support\Str::plural('attempt', $myAttempts->total()) }}</span>
+        </div>
+        <div class="user-panel-body">
+            @if($myAttempts->count() > 0)
+                <div class="user-table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Attempt</th>
+                                <th>Submitted</th>
+                                <th>Result</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($myAttempts as $attempt)
+                                <tr>
+                                    <td><strong>Attempt #{{ $attempt->attempt_number }}</strong></td>
+                                    <td>{{ $attempt->submitted_at ? $attempt->submitted_at->format('M d, Y g:i A') : 'In progress' }}</td>
+                                    <td>
+                                        @if(in_array($attempt->status, ['submitted', 'auto_submitted', 'graded', 'reviewed'], true))
+                                            @if($exam->show_score)
+                                                <strong>{{ $attempt->score_percent }}%</strong>
+                                                <span style="margin-left:8px;font-size:.78rem;color:var(--assess-muted);">
+                                                    @if($attempt->is_passed === null)
+                                                        Pending grading
+                                                    @elseif($attempt->is_passed)
+                                                        Passed
+                                                    @else
+                                                        Failed
+                                                    @endif
+                                                </span>
+                                            @else
+                                                <span style="color:var(--assess-muted);">Score hidden</span>
+                                            @endif
+                                        @else
+                                            <x-user-status-badge status="{{ $attempt->status }}" />
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <a href="{{ route('student.courses.exams.attempts.show', [$course, $exam, $attempt]) }}" class="btn btn-secondary btn-sm">
+                                            <i class="fa-solid fa-eye"></i> View Details
+                                        </a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if($myAttempts->hasPages())
+                    <div class="pagination" style="margin-top:14px;">{{ $myAttempts->links() }}</div>
+                @endif
+            @else
+                <x-user-empty-state
+                    icon="fa-file-signature"
+                    title="No attempts yet"
+                    description="Start the exam when you are ready. Make sure you have a stable connection."
+                />
             @endif
         </div>
     </div>
+</div>
 @endsection

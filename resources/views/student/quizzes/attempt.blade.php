@@ -4,765 +4,617 @@
 @php
     $activeNav = 'quizzes';
     $pageTitle = 'Taking Quiz';
-    $pageIcon = '<i class="fa-solid fa-edit"></i>';
+    $pageIcon = '<i class="fa-solid fa-pen-to-square"></i>';
+    $questionCount = $inProgress->answers->count();
+    $choiceLetters = range('A', 'Z');
 @endphp
 
-@section('page-title-bar')
-    <div class="page-title-bar">
-        <h2 class="page-title">
-            <i class="fa-solid fa-edit"></i>
-            {{ $quiz->title }} - Attempt {{ $inProgress->attempt_number }}
-        </h2>
-    </div>
-@endsection
-
 @section('content')
-    <style>
-        .quiz-container {
-            transition: all 0.3s ease;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+<div class="assess-shell" id="quizContainer">
+    <div class="assess-workspace-inner">
+        {{-- Sticky Command Header --}}
+        <header class="assess-topbar">
+            <div class="assess-topbar-left">
+                <div class="assess-title-group">
+                    <div class="assess-title-row">
+                        <span class="assess-type-badge"><i class="fa-solid fa-circle-question"></i> Quiz</span>
+                        <h1>{{ $quiz->title }}</h1>
+                    </div>
+                    <div class="assess-subtitle">
+                        <span><i class="fa-solid fa-book"></i> {{ $course->code ?? $course->title }}</span>
+                        <span>·</span>
+                        <span><i class="fa-solid fa-list-ol"></i> {{ $questionCount }} {{ \Illuminate\Support\Str::plural('Question', $questionCount) }}</span>
+                        <span>·</span>
+                        <span><i class="fa-solid fa-rotate-right"></i> Attempt #{{ $inProgress->attempt_number }}</span>
+                    </div>
+                </div>
+            </div>
 
-        .quiz-container.focus-mode {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 9999;
-            background: #f8fafc;
-            overflow-y: auto;
-            padding: 20px;
-            max-width: none;
-        }
+            <div class="assess-topbar-controls">
+                <span class="assess-autosave-pill" id="autoSaveWarning">
+                    <i class="fa-solid fa-cloud-check"></i>
+                    <span id="autoSaveLabel">Auto-save ready</span>
+                </span>
 
-        .quiz-container.focus-mode .focus-btn {
-            display: block;
-        }
-
-        .focus-btn {
-            display: none;
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 10000;
-            background: #ef4444;
-            color: white;
-            border: none;
-            padding: 12px 24px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        }
-
-        .focus-btn:hover {
-            background: #dc2626;
-        }
-
-        .timer-circle {
-            width: 90px;
-            height: 90px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            font-weight: 700;
-            color: white;
-            transition: all 0.3s ease;
-            position: relative;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        }
-
-        .timer-circle.warning {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            animation: pulse 1s infinite;
-        }
-
-        .timer-circle.danger {
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            animation: pulse 0.5s infinite;
-        }
-
-        .timer-circle.normal {
-            background: linear-gradient(135deg, #10b981, #059669);
-        }
-
-        @keyframes pulse {
-            0%, 100% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-        }
-
-        @keyframes slideDown {
-            from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
-            to { transform: translateX(-50%) translateY(0); opacity: 1; }
-        }
-
-        @keyframes slideUp {
-            from { transform: translateX(-50%) translateY(0); opacity: 1; }
-            to { transform: translateX(-50%) translateY(-100%); opacity: 0; }
-        }
-
-        .timer-progress-bar {
-            height: 8px;
-            background: #e2e8f0;
-            border-radius: 4px;
-            overflow: hidden;
-            margin-top: 10px;
-        }
-
-        .timer-progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #10b981, #059669);
-            transition: width 1s linear, background 0.3s ease;
-        }
-
-        .timer-progress-fill.warning {
-            background: linear-gradient(90deg, #f59e0b, #d97706);
-        }
-
-        .timer-progress-fill.danger {
-            background: linear-gradient(90deg, #ef4444, #dc2626);
-        }
-
-        .choice-label {
-            position: relative;
-        }
-
-        .choice-label:hover {
-            border-color: #3b82f6 !important;
-            background: #f8fafc !important;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15) !important;
-        }
-
-        .choice-label input:checked + span {
-            color: #1e293b;
-            font-weight: 600;
-        }
-
-        .choice-label input:checked {
-            accent-color: #3b82f6;
-        }
-
-        .question-card {
-            animation: fadeIn 0.3s ease;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @media (max-width: 768px) {
-            .timer-circle {
-                width: 70px;
-                height: 70px;
-                font-size: 1.5rem;
-            }
-        }
-    </style>
-
-    <div class="quiz-container" id="quizContainer">
-        <!-- Focus Mode Button -->
-        <button type="button" class="focus-btn" onclick="toggleFocusMode()">
-            <i class="fa-solid fa-compress"></i> Exit Focus Mode
-        </button>
-
-        <!-- Quiz Info Bar -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 28px; border-radius: 20px; color: white; margin-bottom: 28px; box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 24px;">
-                <div style="flex: 1; min-width: 250px;">
-                    <div style="font-size: 1.5rem; font-weight: 800; margin-bottom: 8px; line-height: 1.3;">{{ $quiz->title }}</div>
-                    <div style="font-size: 1rem; opacity: 0.95; font-weight: 500;">
-                        <i class="fa-solid fa-list-ol" style="margin-right: 6px;"></i>
-                        {{ $inProgress->answers->count() }} Questions
-                        <span style="margin: 0 8px; opacity: 0.5;">•</span>
-                        <i class="fa-solid fa-redo" style="margin-right: 6px;"></i>
-                        Attempt {{ $inProgress->attempt_number }}
+                <div class="assess-progress-box">
+                    <div class="assess-progress-top">
+                        <span>Progress</span>
+                        <strong id="progress">0/{{ $questionCount }}</strong>
+                    </div>
+                    <div class="assess-progress-track">
+                        <div class="assess-progress-fill" id="progressBarFill"></div>
                     </div>
                 </div>
 
                 @if($quiz->time_limit_minutes)
-                    <div style="text-align: center; min-width: 140px;">
-                        <div style="font-size: 0.9rem; opacity: 0.95; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Time Remaining</div>
-                        <div class="timer-circle normal" id="timerCircle">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</div>
-                        <div class="timer-progress-bar">
-                            <div class="timer-progress-fill" id="timerProgress" style="width: 100%;"></div>
+                    <div class="assess-timer normal" id="timerBox">
+                        <div class="assess-timer-top">
+                            <span class="assess-timer-label">Time Left</span>
+                            <span class="assess-timer-clock" id="timerCircle">{{ sprintf('%02d:%02d', intdiv($remainingSeconds, 60), $remainingSeconds % 60) }}</span>
+                        </div>
+                        <div class="assess-timer-track">
+                            <div class="assess-timer-fill" id="timerProgress" style="width: 100%;"></div>
                         </div>
                     </div>
                 @endif
 
-                <div style="text-align: center; min-width: 120px;">
-                    <div style="font-size: 0.9rem; opacity: 0.95; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Progress</div>
-                    <div id="progress" style="font-size: 2rem; font-weight: 800; line-height: 1;">0/{{ $inProgress->answers->count() }}</div>
-                    <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 6px; font-weight: 500;">
-                        {{ $inProgress->answers->count() > 0 ? round((0 / $inProgress->answers->count()) * 100) : 0 }}&percnt; Complete
+                <button type="button" class="assess-focus-btn" id="focusModeBtn" onclick="toggleFocusMode()">
+                    <i class="fa-solid fa-expand" id="focusModeIcon"></i>
+                    <span id="focusModeLabel">Focus Mode</span>
+                </button>
+            </div>
+        </header>
+
+        <form action="{{ route('student.courses.quizzes.attempt.store', [$course, $quiz]) }}" method="POST" id="quizForm">
+            @csrf
+            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+
+            <div class="assess-grid">
+                {{-- Left/Main Question Paper --}}
+                <div>
+                    @foreach($inProgress->answers as $index => $quizAnswer)
+                        @php
+                            $snap = $quizAnswer->snapshotArray();
+                            $qid = $quizAnswer->question_id;
+                            $qtype = $snap['question_type'] ?? $quizAnswer->question?->question_type;
+                            $qpoints = $snap['points']
+                                ?? $quizAnswer->question?->quizzes->find($quiz->id)?->pivot->points
+                                ?? $quizAnswer->question?->default_points
+                                ?? 1;
+                            $qtext = $quizAnswer->renderedQuestionText();
+                            $qchoices = $quizAnswer->renderedChoices();
+
+                            $typeLabel = match ($qtype) {
+                                'multiple_choice' => 'Multiple Choice',
+                                'true_false' => 'True / False',
+                                'multiple_answer' => 'Multiple Answer',
+                                'identification' => 'Identification',
+                                'short_answer' => 'Short Answer',
+                                'essay' => 'Essay',
+                                default => 'Question',
+                            };
+                        @endphp
+
+                        <section class="question-card assess-paper" id="question-{{ $index }}" style="display: {{ $index === 0 ? 'block' : 'none' }};">
+                            <div class="assess-paper-head">
+                                <div class="assess-q-meta">
+                                    <span class="assess-q-number">Question {{ $index + 1 }} of {{ $questionCount }}</span>
+                                    <span class="assess-q-type">{{ $typeLabel }}</span>
+                                </div>
+                                <div class="assess-q-right">
+                                    <span class="assess-points-pill">
+                                        <i class="fa-solid fa-star"></i>
+                                        {{ rtrim(rtrim(number_format((float) $qpoints, 2), '0'), '.') }} pts
+                                    </span>
+                                    <button type="button" class="assess-flag-btn" data-flag-question="{{ $index }}" onclick="toggleFlag({{ $index }})">
+                                        <i class="fa-regular fa-flag"></i>
+                                        <span>Flag</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="assess-paper-body">
+                                <div class="assess-stem">{!! $qtext !!}</div>
+
+                                @if($qtype === 'multiple_choice' || $qtype === 'true_false')
+                                    <p class="assess-instruction-hint"><i class="fa-regular fa-circle-dot"></i> Select one best answer below.</p>
+                                    <div class="assess-options">
+                                        @foreach($qchoices as $choiceIdx => $choice)
+                                            @php
+                                                $isChecked = old('answers.'.$qid) == $choice['id'];
+                                                $letter = $choiceLetters[$choiceIdx] ?? ($choiceIdx + 1);
+                                            @endphp
+                                            <label class="choice-label assess-option {{ $isChecked ? 'is-selected' : '' }}">
+                                                <input type="radio"
+                                                       name="answers[{{ $qid }}]"
+                                                       value="{{ $choice['id'] }}"
+                                                       {{ $isChecked ? 'checked' : '' }}>
+                                                <span class="assess-option-key">{{ $letter }}</span>
+                                                <span class="assess-option-text">{!! $choice['text'] !!}</span>
+                                                <span class="assess-option-check"><i class="fa-solid fa-check"></i></span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($qtype === 'multiple_answer')
+                                    <p class="assess-instruction-hint"><i class="fa-regular fa-square-check"></i> Select all answers that apply.</p>
+                                    <div class="assess-options">
+                                        @foreach($qchoices as $choiceIdx => $choice)
+                                            @php
+                                                $isChecked = in_array($choice['id'], old('answers.'.$qid, []));
+                                                $letter = $choiceLetters[$choiceIdx] ?? ($choiceIdx + 1);
+                                            @endphp
+                                            <label class="choice-label assess-option is-checkbox {{ $isChecked ? 'is-selected' : '' }}">
+                                                <input type="checkbox"
+                                                       name="answers[{{ $qid }}][]"
+                                                       value="{{ $choice['id'] }}"
+                                                       {{ $isChecked ? 'checked' : '' }}>
+                                                <span class="assess-option-key">{{ $letter }}</span>
+                                                <span class="assess-option-text">{!! $choice['text'] !!}</span>
+                                                <span class="assess-option-check"><i class="fa-solid fa-check"></i></span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                @elseif($qtype === 'short_answer' || $qtype === 'essay' || $qtype === 'identification')
+                                    <p class="assess-instruction-hint">
+                                        <i class="fa-solid fa-keyboard"></i>
+                                        {{ $qtype === 'essay' ? 'Write a clear, complete response below.' : ($qtype === 'identification' ? 'Type the exact term or phrase below.' : 'Enter a concise answer below.') }}
+                                    </p>
+                                    <div class="assess-editor-wrap">
+                                        <textarea name="answers[{{ $qid }}]"
+                                                  class="assess-textarea"
+                                                  rows="{{ $qtype === 'essay' ? '10' : ($qtype === 'identification' ? '3' : '5') }}"
+                                                  data-word-target="wc-{{ $index }}"
+                                                  placeholder="{{ $qtype === 'identification' ? 'Type your answer...' : 'Write your answer here...' }}">{{ old('answers.'.$qid) }}</textarea>
+                                        <div class="assess-editor-bar">
+                                            <span><i class="fa-solid fa-shield-halved"></i> Draft protected by auto-save</span>
+                                            <span id="wc-{{ $index }}">0 words · 0 chars</span>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        </section>
+                    @endforeach
+
+                    {{-- Navigation Bar --}}
+                    <div class="assess-nav-footer">
+                        <button type="button" id="prevBtn" onclick="prevQuestion()" class="btn btn-secondary">
+                            <i class="fa-solid fa-arrow-left"></i> Previous
+                        </button>
+
+                        <span class="assess-nav-pos" id="questionPosLabel">Question 1 of {{ $questionCount }}</span>
+
+                        <div style="display:flex;gap:10px;align-items:center;">
+                            <button type="button" id="nextBtn" onclick="nextQuestion()" class="btn btn-primary">
+                                Next <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                            <button type="button" id="finishBtn" onclick="openSubmitModal()" class="btn btn-success" style="display:none;">
+                                <i class="fa-solid fa-paper-plane"></i> Review &amp; Submit
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <button type="button" onclick="toggleFocusMode()"
-                        style="background: rgba(255,255,255,0.25); border: 2px solid rgba(255,255,255,0.4); color: white; padding: 14px 24px; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 0.95rem; transition: all 0.2s; backdrop-filter: blur(10px);">
-                    <i class="fa-solid fa-expand" style="margin-right: 8px;"></i> Focus Mode
-                </button>
-            </div>
-        </div>
+                {{-- Right Sticky Question Navigator --}}
+                <aside class="assess-sidebar">
+                    <div class="assess-side-card">
+                        <div class="assess-side-head">
+                            <h3><i class="fa-solid fa-table-cells"></i> Question Navigation</h3>
+                            <span style="font-size:.72rem;color:var(--assess-muted);" id="progressPercentText">0%</span>
+                        </div>
+                        <div class="assess-side-body">
+                            <div class="assess-mini-stats">
+                                <div class="assess-mini-stat is-done">
+                                    <strong id="statAnswered">0</strong>
+                                    <span>Answered</span>
+                                </div>
+                                <div class="assess-mini-stat">
+                                    <strong id="statRemaining">{{ $questionCount }}</strong>
+                                    <span>Left</span>
+                                </div>
+                                <div class="assess-mini-stat is-flag">
+                                    <strong id="statFlagged">0</strong>
+                                    <span>Flagged</span>
+                                </div>
+                            </div>
 
-    <!-- Question Navigation -->
-    <div class="form-card" style="margin-bottom: 28px; background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 28px; border: 1px solid #e2e8f0;">
-        <h3 style="margin: 0 0 20px 0; color: #1e293b; font-size: 1.25rem; font-weight: 700; display: flex; align-items: center;">
-            <i class="fa-solid fa-list-ol" style="color: #3b82f6; margin-right: 10px; font-size: 1.1rem;"></i>
-            Question Navigation
-        </h3>
-        <div id="questionNav" style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px;">
-            @foreach($inProgress->answers as $index => $answer)
-                <button type="button"
-                        onclick="goToQuestion({{ $index }})"
-                        class="question-nav-btn"
-                        data-question="{{ $index }}"
-                        style="width: 48px; height: 48px; border: 2px solid #e2e8f0; border-radius: 12px; background: white; cursor: pointer; font-weight: 700; color: #64748b; transition: all 0.25s ease; font-size: 1.1rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-                    {{ $index + 1 }}
-                </button>
-            @endforeach
-        </div>
-        <div style="display: flex; gap: 24px; margin-top: 20px; font-size: 0.9rem; color: #64748b; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid #f1f5f9;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #3b82f6, #2563eb); border-radius: 8px; box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);"></div>
-                <span style="font-weight: 600; color: #1e293b;">Current</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: linear-gradient(135deg, #22c55e, #16a34a); border-radius: 8px; box-shadow: 0 2px 4px rgba(34, 197, 94, 0.3);"></div>
-                <span style="font-weight: 600; color: #1e293b;">Answered</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="width: 24px; height: 24px; background: #f8fafc; border: 2px solid #e2e8f0; border-radius: 8px;"></div>
-                <span style="font-weight: 600; color: #1e293b;">Unanswered</span>
-            </div>
-        </div>
-    </div>
+                            <div class="assess-nav-grid" id="questionNav">
+                                @foreach($inProgress->answers as $index => $answer)
+                                    <button type="button"
+                                            onclick="goToQuestion({{ $index }})"
+                                            class="question-nav-btn"
+                                            data-question="{{ $index }}">
+                                        {{ $index + 1 }}
+                                    </button>
+                                @endforeach
+                            </div>
 
-    <!-- Quiz Form -->
-    <form action="{{ route('student.courses.quizzes.attempt.store', [$course, $quiz]) }}"
-          method="POST" id="quizForm">
-        @csrf
-        <input type="hidden" name="_token" value="{{ csrf_token() }}">
-
-        @foreach($inProgress->answers as $index => $quizAnswer)
-            @php
-                // Read the frozen copy taken when the attempt opened (§14) so an
-                // instructor editing the Test Bank question mid-attempt does not
-                // change what this student is answering, and so a trashed
-                // question (Question uses SoftDeletes) cannot blank the screen.
-                $snap = $quizAnswer->snapshotArray();
-                $qid = $quizAnswer->question_id;
-                $qtype = $snap['question_type'] ?? $quizAnswer->question?->question_type;
-                $qpoints = $snap['points']
-                    ?? $quizAnswer->question?->quizzes->find($quiz->id)?->pivot->points
-                    ?? $quizAnswer->question?->default_points
-                    ?? 1;
-                $qtext = $quizAnswer->renderedQuestionText();
-                $qchoices = $quizAnswer->renderedChoices();
-
-                $typeLabel = match ($qtype) {
-                    'multiple_choice' => 'Multiple Choice',
-                    'true_false' => 'True/False',
-                    'multiple_answer' => 'Multiple Answer',
-                    'identification' => 'Identification',
-                    'short_answer' => 'Short Answer',
-                    'essay' => 'Essay',
-                    default => 'Question',
-                };
-            @endphp
-            <div class="question-card" id="question-{{ $index }}"
-                 style="display: {{ $index === 0 ? 'block' : 'none' }}; margin-bottom: 24px;">
-
-                <div class="form-card" style="background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); padding: 32px; border: 1px solid #e2e8f0;">
-                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
-                        <h3 style="margin: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-                            <span style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; padding: 10px 20px; border-radius: 30px; font-size: 0.95rem; font-weight: 700; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);">
-                                Question {{ $index + 1 }}
-                            </span>
-                            <span style="background: #f1f5f9; color: #64748b; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 600; border: 1px solid #e2e8f0;">
-                                {{ $typeLabel }}
-                            </span>
-                        </h3>
-                        <span style="background: linear-gradient(135deg, #fef3c7, #fde68a); color: #d97706; padding: 8px 16px; border-radius: 20px; font-size: 0.9rem; font-weight: 700; box-shadow: 0 2px 8px rgba(217, 119, 6, 0.2);">
-                            <i class="fa-solid fa-star" style="margin-right: 6px;"></i>
-                            {{ rtrim(rtrim(number_format((float) $qpoints, 2), '0'), '.') }} pts
-                        </span>
+                            <div class="assess-legend">
+                                <span><i class="assess-legend-dot" style="background:#2563eb;"></i> Current</span>
+                                <span><i class="assess-legend-dot" style="background:#10b981;"></i> Answered</span>
+                                <span><i class="assess-legend-dot" style="background:#f59e0b;"></i> Flagged</span>
+                                <span><i class="assess-legend-dot" style="background:rgba(148,163,184,.35);"></i> Unanswered</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <div style="font-size: 1.25rem; color: #1e293b; margin-bottom: 28px; line-height: 1.8; font-weight: 600; padding: 20px; background: #f8fafc; border-radius: 16px; border-left: 4px solid #3b82f6;">
-                        {!! $qtext !!}
+                    <div class="assess-side-card">
+                        <div class="assess-side-body">
+                            <button type="button" onclick="openSubmitModal()" class="btn btn-success assess-submit-card-btn">
+                                <i class="fa-solid fa-check-circle"></i> Submit Quiz
+                            </button>
+                            <p style="margin:10px 0 0;font-size:.72rem;color:var(--assess-muted);line-height:1.5;text-align:center;">
+                                Review flagged or unanswered items before final submission.
+                            </p>
+                        </div>
                     </div>
+                </aside>
+            </div>
 
-                    @if($qtype === 'multiple_choice' || $qtype === 'true_false')
-                        <div style="display: flex; flex-direction: column; gap: 16px;">
-                            @foreach($qchoices as $choice)
-                                <label class="choice-label"
-                                       style="display: flex; align-items: center; padding: 20px 24px; border: 2px solid #e2e8f0; border-radius: 14px; cursor: pointer; transition: all 0.3s ease; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
-                                    <input type="radio"
-                                           name="answers[{{ $qid }}]"
-                                           value="{{ $choice['id'] }}"
-                                           {{ old('answers.'.$qid) == $choice['id'] ? 'checked' : '' }}
-
-                                           style="width: 24px; height: 24px; margin-right: 16px; accent-color: #3b82f6; cursor: pointer;">
-                                    <span style="flex: 1; font-size: 1.05rem; color: #334155; line-height: 1.6;">{!! $choice['text'] !!}</span>
-                                </label>
-                            @endforeach
-                        </div>
-
-                    @elseif($qtype === 'multiple_answer')
-                        <div style="display: flex; flex-direction: column; gap: 16px;">
-                            @foreach($qchoices as $choice)
-                                <label class="choice-label"
-                                       style="display: flex; align-items: center; padding: 20px 24px; border: 2px solid #e2e8f0; border-radius: 14px; cursor: pointer; transition: all 0.3s ease; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
-                                    <input type="checkbox"
-                                           name="answers[{{ $qid }}][]"
-                                           value="{{ $choice['id'] }}"
-                                           {{ in_array($choice['id'], old('answers.'.$qid, [])) ? 'checked' : '' }}
-
-                                           style="width: 24px; height: 24px; margin-right: 16px; accent-color: #3b82f6; cursor: pointer;">
-                                    <span style="flex: 1; font-size: 1.05rem; color: #334155; line-height: 1.6;">{!! $choice['text'] !!}</span>
-                                </label>
-                            @endforeach
-                        </div>
-
-                    @elseif($qtype === 'short_answer' || $qtype === 'essay' || $qtype === 'identification')
-                        {{-- Identification shares the free-text field. Whether
-                             "CPU" and "cpu" are both right is decided by the
-                             grader using questions.is_case_sensitive, not here. --}}
+            {{-- In-Page Review & Submit Modal --}}
+            <div class="assess-modal-backdrop" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
+                <div class="assess-modal">
+                    <div class="assess-modal-head">
+                        <span class="assess-modal-icon"><i class="fa-solid fa-paper-plane"></i></span>
                         <div>
-                            <textarea name="answers[{{ $qid }}]"
-                                      rows="{{ $qtype === 'essay' ? '12' : '6' }}"
-                                      placeholder="{{ $qtype === 'identification' ? 'Type your answer...' : 'Enter your answer here...' }}"
-
-                                      style="width: 100%; padding: 20px; border: 2px solid #e2e8f0; border-radius: 14px; font-family: inherit; font-size: 1.05rem; resize: vertical; transition: all 0.2s; line-height: 1.7; background: #f8fafc;">{{ old('answers.'.$qid) }}</textarea>
+                            <h3 id="submitModalTitle">Submit Quiz?</h3>
                         </div>
-                    @endif
+                    </div>
+                    <div class="assess-modal-body">
+                        <p style="margin:0;">Once submitted, your answers are finalized and cannot be edited.</p>
+                        <div class="assess-modal-summary">
+                            <div class="assess-mini-stat is-done"><strong id="modalAnswered">0</strong><span>Answered</span></div>
+                            <div class="assess-mini-stat"><strong id="modalUnanswered">{{ $questionCount }}</strong><span>Unanswered</span></div>
+                            <div class="assess-mini-stat is-flag"><strong id="modalFlagged">0</strong><span>Flagged</span></div>
+                        </div>
+                        <div class="assess-modal-warn" id="modalWarning" style="display:none;">
+                            <i class="fa-solid fa-triangle-exclamation"></i> <span id="modalWarningText"></span>
+                        </div>
+                    </div>
+                    <div class="assess-modal-foot">
+                        <button type="button" class="btn btn-secondary" onclick="closeSubmitModal()">Continue Reviewing</button>
+                        <button type="submit" class="btn btn-success" id="confirmSubmitBtn">
+                            <i class="fa-solid fa-check-circle"></i> Confirm &amp; Submit
+                        </button>
+                    </div>
                 </div>
             </div>
-        @endforeach
-
-        <!-- Navigation Buttons -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 36px; gap: 20px;">
-            <button type="button" id="prevBtn" onclick="prevQuestion()"
-                    style="flex: 1; padding: 16px 32px; border-radius: 14px; cursor: pointer; background: #f1f5f9; color: #64748b; border: 2px solid #e2e8f0; font-weight: 700; font-size: 1.05rem; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
-                <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i> Previous
-            </button>
-
-            <button type="button" id="nextBtn" onclick="nextQuestion()"
-                    style="flex: 1; padding: 16px 32px; border-radius: 14px; cursor: pointer; background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; font-weight: 700; font-size: 1.05rem; transition: all 0.2s; box-shadow: 0 4px 16px rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center;">
-                Next <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
-            </button>
-        </div>
-
-        <!-- Submit Button -->
-        <div style="text-align: center; margin-top: 40px; padding-top: 40px; border-top: 2px solid #e2e8f0;">
-            <button type="submit" onclick="return confirmSubmit()"
-                    style="padding: 18px 48px; border-radius: 14px; cursor: pointer; font-size: 1.15rem; font-weight: 800; background: linear-gradient(135deg, #22c55e, #16a34a); color: white; border: none; box-shadow: 0 6px 20px rgba(34, 197, 94, 0.35); transition: all 0.2s;">
-                <i class="fa-solid fa-check-circle" style="margin-right: 10px;"></i> Submit Quiz
-            </button>
-            <div style="font-size: 0.95rem; color: #64748b; margin-top: 14px; font-weight: 600;">
-                <i class="fa-solid fa-info-circle" style="margin-right: 6px;"></i>
-                Make sure you have answered all questions before submitting
-            </div>
-        </div>
-    </form>
-
-    <!-- Auto-save Warning -->
-    <div id="autoSaveWarning" style="display: none; position: fixed; bottom: 24px; right: 24px; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 14px 24px; border-radius: 12px; box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3); font-weight: 600; z-index: 10000;">
-        <i class="fa-solid fa-save"></i> Answers auto-saved
+        </form>
     </div>
+</div>
 
-    <script>
-        const attemptId = {{ $inProgress->id }};
-        const storageKey = 'quizAnswers_' + attemptId;
-        let currentQuestion = 0;
-        let totalQuestions = {{ $inProgress->answers->count() }};
-        let answeredQuestions = new Set();
-        // Server-computed from started_at + time limit, so a refresh, reconnect
-        // or phone lock resumes the same clock instead of a fresh full one.
-        let timeRemaining = {{ $remainingSeconds }};
-        // Absolute deadline: background tabs throttle timers, so decrementing
-        // a counter would drift and submit late after the laptop wakes.
-        const deadline = Date.now() + timeRemaining * 1000;
-        let timerInterval;
+<script>
+    const attemptId = {{ $inProgress->id }};
+    const storageKey = 'quizAnswers_' + attemptId;
+    let currentQuestion = 0;
+    const totalQuestions = {{ $questionCount }};
+    let answeredQuestions = new Set();
+    let flaggedQuestions = new Set();
+    let timeRemaining = {{ $remainingSeconds }};
+    const deadline = Date.now() + timeRemaining * 1000;
+    let timerInterval;
 
-        // Refresh CSRF token periodically (every 30 minutes)
-        async function refreshCsrfToken() {
-            try {
-                const response = await fetch('/refresh-csrf', {
-                    method: 'GET',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    document.querySelector('meta[name="csrf-token"]').setAttribute('content', data.token);
-                    document.querySelector('input[name="_token"]').value = data.token;
-                }
-            } catch (error) {
-                console.error('Failed to refresh CSRF token:', error);
-            }
-        }
-
-        // Initialize
-        document.addEventListener('DOMContentLoaded', function() {
-            loadSavedAnswers();
-            syncAnsweredQuestions();
-            startTimer();
-
-            // Auto-save every 30 seconds
-            setInterval(autoSave, 30000);
-
-            // Refresh CSRF token every 30 minutes
-            setInterval(refreshCsrfToken, 1800000);
-        });
-
-        function goToQuestion(index) {
-            // Hide current question
-            document.getElementById('question-' + currentQuestion).style.display = 'none';
-
-            // Show new question
-            currentQuestion = index;
-            document.getElementById('question-' + currentQuestion).style.display = 'block';
-
-            updateNavigation();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        function nextQuestion() {
-            if (currentQuestion < totalQuestions - 1) {
-                goToQuestion(currentQuestion + 1);
-            }
-        }
-
-        function prevQuestion() {
-            if (currentQuestion > 0) {
-                goToQuestion(currentQuestion - 1);
-            }
-        }
-
-        // Rebuild the answered set from what is actually on screen. Restored
-        // answers (localStorage, or server-side old() input) are set
-        // programmatically, so they never fire an input event; without this
-        // scan the counter, the green nav buttons and the submit warning all
-        // read them as unanswered.
-        function syncAnsweredQuestions() {
-            answeredQuestions.clear();
-            document.querySelectorAll('.question-card').forEach((card, index) => {
-                const answered = [...card.querySelectorAll('input, textarea')].some(input =>
-                    (input.type === 'radio' || input.type === 'checkbox') ? input.checked : input.value.trim() !== ''
-                );
-                if (answered) answeredQuestions.add(index);
+    async function refreshCsrfToken() {
+        try {
+            const response = await fetch('/refresh-csrf', {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });
-            updateNavigation();
+            if (response.ok) {
+                const data = await response.json();
+                document.querySelector('meta[name="csrf-token"]')?.setAttribute('content', data.token);
+                const tokenInput = document.querySelector('#quizForm input[name="_token"]');
+                if (tokenInput) tokenInput.value = data.token;
+            }
+        } catch (error) {
+            console.error('Failed to refresh CSRF token:', error);
         }
+    }
 
-        function updateNavigation() {
-            // Update navigation buttons
-            const prevBtn = document.getElementById('prevBtn');
-            const nextBtn = document.getElementById('nextBtn');
+    document.addEventListener('DOMContentLoaded', function () {
+        loadSavedAnswers();
+        syncChoiceHighlights();
+        syncAllWordCounts();
+        syncAnsweredQuestions();
+        startTimer();
+        setInterval(autoSave, 30000);
+        setInterval(refreshCsrfToken, 1800000);
+    });
 
+    function goToQuestion(index) {
+        if (index < 0 || index >= totalQuestions) return;
+        const prevCard = document.getElementById('question-' + currentQuestion);
+        if (prevCard) prevCard.style.display = 'none';
+        currentQuestion = index;
+        const nextCard = document.getElementById('question-' + currentQuestion);
+        if (nextCard) nextCard.style.display = 'block';
+        updateNavigation();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function nextQuestion() {
+        if (currentQuestion < totalQuestions - 1) goToQuestion(currentQuestion + 1);
+    }
+
+    function prevQuestion() {
+        if (currentQuestion > 0) goToQuestion(currentQuestion - 1);
+    }
+
+    function toggleFlag(index) {
+        if (flaggedQuestions.has(index)) {
+            flaggedQuestions.delete(index);
+        } else {
+            flaggedQuestions.add(index);
+        }
+        const btn = document.querySelector(`[data-flag-question="${index}"]`);
+        if (btn) {
+            const active = flaggedQuestions.has(index);
+            btn.classList.toggle('is-flagged', active);
+            btn.innerHTML = active
+                ? '<i class="fa-solid fa-flag"></i><span>Flagged</span>'
+                : '<i class="fa-regular fa-flag"></i><span>Flag</span>';
+        }
+        updateNavigation();
+    }
+
+    function syncChoiceHighlights() {
+        document.querySelectorAll('.question-card .choice-label').forEach((label) => {
+            const input = label.querySelector('input');
+            label.classList.toggle('is-selected', Boolean(input && input.checked));
+        });
+    }
+
+    function syncAllWordCounts() {
+        document.querySelectorAll('.assess-textarea[data-word-target]').forEach(updateWordCount);
+    }
+
+    function updateWordCount(textarea) {
+        const target = document.getElementById(textarea.dataset.wordTarget);
+        if (!target) return;
+        const text = textarea.value.trim();
+        const words = text === '' ? 0 : text.split(/\s+/).length;
+        target.textContent = `${words} ${words === 1 ? 'word' : 'words'} · ${textarea.value.length} chars`;
+    }
+
+    function syncAnsweredQuestions() {
+        answeredQuestions.clear();
+        document.querySelectorAll('.question-card').forEach((card, index) => {
+            const answered = [...card.querySelectorAll('input, textarea')].some(input =>
+                (input.type === 'radio' || input.type === 'checkbox') ? input.checked : input.value.trim() !== ''
+            );
+            if (answered) answeredQuestions.add(index);
+        });
+        updateNavigation();
+    }
+
+    function updateNavigation() {
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const finishBtn = document.getElementById('finishBtn');
+        const posLabel = document.getElementById('questionPosLabel');
+
+        if (prevBtn) {
             prevBtn.disabled = currentQuestion === 0;
             prevBtn.style.opacity = currentQuestion === 0 ? '0.5' : '1';
-            prevBtn.style.cursor = currentQuestion === 0 ? 'not-allowed' : 'pointer';
-
-            nextBtn.style.display = currentQuestion === totalQuestions - 1 ? 'none' : 'flex';
-
-            // Update question navigation buttons
-            for (let i = 0; i < totalQuestions; i++) {
-                const btn = document.querySelector(`[data-question="${i}"]`);
-                if (btn) {
-                    btn.style.borderColor = '#e2e8f0';
-                    btn.style.background = 'white';
-                    btn.style.color = '#64748b';
-                    btn.style.boxShadow = 'none';
-
-                    if (i === currentQuestion) {
-                        btn.style.borderColor = '#3b82f6';
-                        btn.style.background = 'linear-gradient(135deg, #3b82f6, #2563eb)';
-                        btn.style.color = 'white';
-                        btn.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.3)';
-                    } else if (answeredQuestions.has(i)) {
-                        btn.style.borderColor = '#22c55e';
-                        btn.style.background = 'linear-gradient(135deg, #22c55e, #16a34a)';
-                        btn.style.color = 'white';
-                        btn.style.boxShadow = '0 4px 12px rgba(34, 197, 94, 0.3)';
-                    }
-                }
-            }
-
-            // Update progress
-            document.getElementById('progress').textContent = answeredQuestions.size + '/' + totalQuestions;
-            const progressPercent = Math.round((answeredQuestions.size / totalQuestions) * 100);
-            const progressText = document.querySelector('#progress').nextElementSibling;
-            if (progressText) {
-                progressText.textContent = progressPercent + '% Complete';
-            }
         }
 
-        function startTimer() {
-            @if($quiz->time_limit_minutes)
-                const totalTime = {{ $quiz->time_limit_minutes * 60 }};
-                let expiredHandled = false;
+        const isLast = currentQuestion >= totalQuestions - 1;
+        if (nextBtn) nextBtn.style.display = isLast ? 'none' : 'inline-flex';
+        if (finishBtn) finishBtn.style.display = isLast ? 'inline-flex' : 'none';
+        if (posLabel) posLabel.textContent = `Question ${currentQuestion + 1} of ${totalQuestions}`;
 
-                function tick() {
-                    timeRemaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        for (let i = 0; i < totalQuestions; i++) {
+            const btn = document.querySelector(`[data-question="${i}"]`);
+            if (!btn) continue;
+            btn.classList.toggle('is-current', i === currentQuestion);
+            btn.classList.toggle('is-answered', answeredQuestions.has(i));
+            btn.classList.toggle('is-flagged', flaggedQuestions.has(i));
+        }
 
-                    const minutes = Math.floor(timeRemaining / 60);
-                    const seconds = timeRemaining % 60;
-                    const timerCircle = document.getElementById('timerCircle');
-                    const timerProgress = document.getElementById('timerProgress');
+        const answeredCount = answeredQuestions.size;
+        const remainingCount = Math.max(0, totalQuestions - answeredCount);
+        const pct = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
 
+        const progEl = document.getElementById('progress');
+        if (progEl) progEl.textContent = `${answeredCount}/${totalQuestions}`;
+        const barEl = document.getElementById('progressBarFill');
+        if (barEl) barEl.style.width = pct + '%';
+        const pctEl = document.getElementById('progressPercentText');
+        if (pctEl) pctEl.textContent = pct + '%';
+
+        const statAns = document.getElementById('statAnswered');
+        const statRem = document.getElementById('statRemaining');
+        const statFlg = document.getElementById('statFlagged');
+        if (statAns) statAns.textContent = answeredCount;
+        if (statRem) statRem.textContent = remainingCount;
+        if (statFlg) statFlg.textContent = flaggedQuestions.size;
+    }
+
+    function openSubmitModal() {
+        const answeredCount = answeredQuestions.size;
+        const unanswered = Math.max(0, totalQuestions - answeredCount);
+        document.getElementById('modalAnswered').textContent = answeredCount;
+        document.getElementById('modalUnanswered').textContent = unanswered;
+        document.getElementById('modalFlagged').textContent = flaggedQuestions.size;
+
+        const warn = document.getElementById('modalWarning');
+        const warnText = document.getElementById('modalWarningText');
+        if (unanswered > 0 || flaggedQuestions.size > 0) {
+            const parts = [];
+            if (unanswered > 0) parts.push(`${unanswered} unanswered question(s)`);
+            if (flaggedQuestions.size > 0) parts.push(`${flaggedQuestions.size} flagged for review`);
+            warnText.textContent = `You still have ${parts.join(' and ')}.`;
+            warn.style.display = 'block';
+        } else {
+            warn.style.display = 'none';
+        }
+        document.getElementById('submitModal').classList.add('is-open');
+    }
+
+    function closeSubmitModal() {
+        document.getElementById('submitModal').classList.remove('is-open');
+    }
+
+    function startTimer() {
+        @if($quiz->time_limit_minutes)
+            const totalTime = {{ $quiz->time_limit_minutes * 60 }};
+            let expiredHandled = false;
+
+            function tick() {
+                timeRemaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                const minutes = Math.floor(timeRemaining / 60);
+                const seconds = timeRemaining % 60;
+                const timerBox = document.getElementById('timerBox');
+                const timerCircle = document.getElementById('timerCircle');
+                const timerProgress = document.getElementById('timerProgress');
+
+                if (timerCircle) {
                     timerCircle.textContent = minutes.toString().padStart(2, '0') + ':' + seconds.toString().padStart(2, '0');
-
-                    // Update progress bar (clamped: an extension can outlive the
-                    // nominal duration, and a bar over 100% looks broken).
-                    const progressPercent = Math.max(0, Math.min(100, (timeRemaining / totalTime) * 100));
-                    timerProgress.style.width = progressPercent + '%';
-
-                    // Timer color states
-                    timerCircle.classList.remove('normal', 'warning', 'danger');
-                    timerProgress.classList.remove('warning', 'danger');
-
-                    if (timeRemaining <= 60) {
-                        timerCircle.classList.add('danger');
-                        timerProgress.classList.add('danger');
-                    } else if (timeRemaining <= 300) {
-                        timerCircle.classList.add('warning');
-                        timerProgress.classList.add('warning');
-                    } else {
-                        timerCircle.classList.add('normal');
-                    }
-
-                    // Warning when 5 minutes remaining
-                    if (timeRemaining === 300) {
-                        showNotification('⚠️ You have 5 minutes remaining!', 'warning');
-                    }
-
-                    // Warning when 1 minute remaining
-                    if (timeRemaining === 60) {
-                        showNotification('⚠️ You have 1 minute remaining!', 'danger');
-                    }
-
-                    // Warning when 30 seconds remaining
-                    if (timeRemaining === 30) {
-                        showNotification('⚠️ Only 30 seconds left!', 'danger');
-                    }
-
-                    // Auto-submit when time expires
-                    if (timeRemaining <= 0 && !expiredHandled) {
-                        expiredHandled = true;
-                        clearInterval(timerInterval);
-                        showNotification('⏰ Time has expired! Your answers will be auto-submitted.', 'danger');
-                        setTimeout(() => {
-                            document.getElementById('quizForm').requestSubmit();
-                        }, 2000);
-                    }
                 }
+                const progressPercent = Math.max(0, Math.min(100, (timeRemaining / totalTime) * 100));
+                if (timerProgress) timerProgress.style.width = progressPercent + '%';
 
-                if (timeRemaining > 0) {
-                    // Paint at once so the progress bar matches the server-rendered
-                    // clock before the first interval fires.
-                    tick();
-                    timerInterval = setInterval(tick, 1000);
+                timerBox?.classList.remove('normal', 'warning', 'danger');
+                timerProgress?.classList.remove('warning', 'danger');
 
-                    // A tab that wakes up after being throttled must resync its
-                    // clock immediately, not wait for the next interval.
-                    document.addEventListener('visibilitychange', function () {
-                        if (document.visibilityState === 'visible') tick();
-                    });
-                }
-            @endif
-        }
-
-        function showNotification(message, type) {
-            const notification = document.createElement('div');
-            notification.style.cssText = `
-                position: fixed;
-                top: 20px;
-                left: 50%;
-                transform: translateX(-50%);
-                background: ${type === 'danger' ? '#ef4444' : type === 'warning' ? '#f59e0b' : '#10b981'};
-                color: white;
-                padding: 16px 24px;
-                border-radius: 12px;
-                font-weight: 600;
-                box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-                z-index: 10001;
-                animation: slideDown 0.3s ease;
-            `;
-            notification.textContent = message;
-            document.body.appendChild(notification);
-
-            setTimeout(() => {
-                notification.style.animation = 'slideUp 0.3s ease';
-                setTimeout(() => notification.remove(), 300);
-            }, 3000);
-        }
-
-        function toggleFocusMode() {
-            const container = document.getElementById('quizContainer');
-            container.classList.toggle('focus-mode');
-
-            if (container.classList.contains('focus-mode')) {
-                document.body.style.overflow = 'hidden';
-            } else {
-                document.body.style.overflow = '';
-            }
-        }
-
-        let autoSaveTimer;
-
-        // Typing an essay must not write localStorage on every keystroke; the
-        // 30s interval started on page load is the safety net if the tab closes
-        // before the debounce fires.
-        function scheduleAutoSave() {
-            clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(autoSave, 800);
-        }
-
-        function autoSave() {
-            const formData = new FormData(document.getElementById('quizForm'));
-            const answers = {};
-
-            for (const [key, value] of formData.entries()) {
-                // Only answers belong in the safety copy. Persisting _token would
-                // restore a stale CSRF token after a session rotation and make
-                // the real submit fail with 419.
-                if (!key.startsWith('answers')) continue;
-
-                if (key.endsWith('[]')) {
-                    const cleanKey = key.slice(0, -2);
-                    if (!answers[cleanKey]) {
-                        answers[cleanKey] = [];
-                    }
-                    answers[cleanKey].push(value);
+                if (timeRemaining <= 60) {
+                    timerBox?.classList.add('danger');
+                    timerProgress?.classList.add('danger');
+                } else if (timeRemaining <= 300) {
+                    timerBox?.classList.add('warning');
+                    timerProgress?.classList.add('warning');
                 } else {
-                    answers[key] = value;
+                    timerBox?.classList.add('normal');
+                }
+
+                if (timeRemaining === 300) showNotification('5 minutes remaining on your quiz.', 'warning');
+                if (timeRemaining === 60) showNotification('1 minute remaining! Prepare to submit.', 'danger');
+                if (timeRemaining === 30) showNotification('Only 30 seconds remaining!', 'danger');
+
+                if (timeRemaining <= 0 && !expiredHandled) {
+                    expiredHandled = true;
+                    clearInterval(timerInterval);
+                    showNotification('Time has expired. Submitting your answers automatically...', 'danger');
+                    setTimeout(() => {
+                        document.getElementById('quizForm').requestSubmit();
+                    }, 1500);
                 }
             }
 
-            try {
-                localStorage.setItem(storageKey, JSON.stringify(answers));
-            } catch (e) {
-                // Private mode or a full quota: the form still submits normally.
-                return;
-            }
-
-            // Show auto-save notification
-            const warning = document.getElementById('autoSaveWarning');
-            warning.style.display = 'block';
-            setTimeout(() => {
-                warning.style.display = 'none';
-            }, 2000);
-        }
-
-        function loadSavedAnswers() {
-            let answers;
-            try {
-                answers = JSON.parse(localStorage.getItem(storageKey) || '{}');
-            } catch (e) {
-                // Corrupt or blocked storage must not stop the timer/navigation.
-                return;
-            }
-
-            for (const [key, value] of Object.entries(answers || {})) {
-                // Older saves included _token; never write that back.
-                if (!key.startsWith('answers')) continue;
-
-                const elements = document.querySelectorAll(`[name="${key}"]`);
-                elements.forEach(el => {
-                    if (el.type === 'radio') {
-                        el.checked = el.value == value;
-                    } else if (el.type === 'checkbox') {
-                        el.checked = Array.isArray(value) ? value.includes(el.value) : el.value == value;
-                    } else {
-                        el.value = value;
-                    }
+            if (timeRemaining > 0) {
+                tick();
+                timerInterval = setInterval(tick, 1000);
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') tick();
                 });
             }
-        }
+        @endif
+    }
 
-        function confirmSubmit() {
-            const unanswered = totalQuestions - answeredQuestions.size;
-            const message = unanswered > 0
-                ? `You have ${unanswered} unanswered question(s). Are you sure you want to submit?`
-                : 'Are you sure you want to submit your quiz? This action cannot be undone.';
+    function showNotification(message, type) {
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: ${type === 'danger' ? '#dc2626' : type === 'warning' ? '#d97706' : '#059669'};
+            color: #fff; padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: .85rem;
+            box-shadow: 0 12px 30px rgba(0,0,0,.28); z-index: 10050;
+        `;
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 3500);
+    }
 
-            // Only the server knows whether the submission was accepted, so
-            // nothing is cleared here: the results page removes the safety
-            // copy once the attempt is stored. Cancelling loses nothing.
-            return confirm(message);
-        }
+    function toggleFocusMode() {
+        const container = document.getElementById('quizContainer');
+        const active = container.classList.toggle('focus-mode');
+        document.body.style.overflow = active ? 'hidden' : '';
+        document.getElementById('focusModeIcon').className = active ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+        document.getElementById('focusModeLabel').textContent = active ? 'Exit Focus' : 'Focus Mode';
+    }
 
-        // One delegated listener owns the answered state: restored answers,
-        // radios, checkboxes and textareas all take the same path.
-        document.getElementById('quizForm').addEventListener('input', function () {
-            syncAnsweredQuestions();
-            scheduleAutoSave();
-        });
+    let autoSaveTimer;
+    function scheduleAutoSave() {
+        clearTimeout(autoSaveTimer);
+        const label = document.getElementById('autoSaveLabel');
+        if (label) label.textContent = 'Saving...';
+        autoSaveTimer = setTimeout(autoSave, 800);
+    }
 
-        // A background tab never fires the 30s interval, and a sleeping laptop
-        // may unload the page without warning. Flush the debounce so the last
-        // answers are in the safety copy the server falls back to.
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'hidden') autoSave();
-        });
-        window.addEventListener('pagehide', autoSave);
-
-        // Keyboard navigation
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'ArrowRight' && !e.ctrlKey) {
-                e.preventDefault();
-                nextQuestion();
-            } else if (e.key === 'ArrowLeft' && !e.ctrlKey) {
-                e.preventDefault();
-                prevQuestion();
+    function autoSave() {
+        const formData = new FormData(document.getElementById('quizForm'));
+        const answers = {};
+        for (const [key, value] of formData.entries()) {
+            if (!key.startsWith('answers')) continue;
+            if (key.endsWith('[]')) {
+                const cleanKey = key.slice(0, -2);
+                if (!answers[cleanKey]) answers[cleanKey] = [];
+                answers[cleanKey].push(value);
+            } else {
+                answers[key] = value;
             }
-        });
+        }
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(answers));
+        } catch (e) {
+            return;
+        }
+        const pill = document.getElementById('autoSaveWarning');
+        const label = document.getElementById('autoSaveLabel');
+        if (pill) pill.classList.add('is-saved');
+        if (label) label.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
 
-        // Style radio/checkbox selections
-        document.querySelectorAll('.choice-label').forEach(label => {
-            label.addEventListener('mouseenter', function() {
-                if (!this.querySelector('input').checked) {
-                    this.style.borderColor = '#3b82f6';
-                    this.style.background = '#eff6ff';
+    function loadSavedAnswers() {
+        let answers;
+        try {
+            answers = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        } catch (e) {
+            return;
+        }
+        for (const [key, value] of Object.entries(answers || {})) {
+            if (!key.startsWith('answers')) continue;
+            const elements = document.querySelectorAll(`[name="${key}"]`);
+            elements.forEach(el => {
+                if (el.type === 'radio') {
+                    el.checked = el.value == value;
+                } else if (el.type === 'checkbox') {
+                    el.checked = Array.isArray(value) ? value.includes(el.value) : el.value == value;
+                } else {
+                    el.value = value;
                 }
             });
+        }
+    }
 
-            label.addEventListener('mouseleave', function() {
-                if (!this.querySelector('input').checked) {
-                    this.style.borderColor = '#e2e8f0';
-                    this.style.background = 'white';
-                }
-            });
-        });
+    const quizForm = document.getElementById('quizForm');
+    quizForm.addEventListener('input', function (e) {
+        if (e.target.matches('.assess-textarea[data-word-target]')) {
+            updateWordCount(e.target);
+        }
+        syncAnsweredQuestions();
+        scheduleAutoSave();
+    });
 
-        document.querySelectorAll('.choice-label input').forEach(input => {
-            input.addEventListener('change', function() {
-                const parent = this.closest('.choice-label');
-                const allLabels = document.querySelectorAll('.choice-label');
+    quizForm.addEventListener('change', function () {
+        syncChoiceHighlights();
+        syncAnsweredQuestions();
+        scheduleAutoSave();
+    });
 
-                if (this.type === 'radio') {
-                    allLabels.forEach(label => {
-                        label.style.borderColor = '#e2e8f0';
-                        label.style.background = 'white';
-                        label.style.boxShadow = '0 2px 4px rgba(0,0,0,0.02)';
-                    });
-                }
+    document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') autoSave();
+    });
+    window.addEventListener('pagehide', autoSave);
 
-                if (this.checked) {
-                    parent.style.borderColor = '#3b82f6';
-                    parent.style.background = 'linear-gradient(135deg, #eff6ff, #dbeafe)';
-                    parent.style.boxShadow = '0 4px 12px rgba(59, 130, 246, 0.2)';
-                }
-            });
-        });
-    </script>
+    document.addEventListener('keydown', function (e) {
+        if (e.target.matches('textarea, input[type="text"], [contenteditable]')) return;
+        if (e.key === 'Escape') closeSubmitModal();
+        if (e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault();
+            nextQuestion();
+        } else if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault();
+            prevQuestion();
+        }
+    });
+</script>
 @endsection
