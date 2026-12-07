@@ -20,9 +20,6 @@
                 Local LMS Mode
             </span>
         @endif
-        <a href="{{ route('student.ai-trainer.index') }}" class="btn btn-secondary btn-sm">
-            <i class="fa-solid fa-sliders"></i> Train Your AI
-        </a>
     </div>
 </div>
 @endsection

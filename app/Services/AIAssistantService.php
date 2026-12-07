@@ -694,13 +694,13 @@ class AIAssistantService
                 ."- **Deadlines & schedule** — upcoming assignments and quizzes\n"
                 ."- **Progress & readiness** — how you're doing across your enrolled subjects\n"
                 ."- **Priorities & catch-up plans** — what to finish first\n"
-                ."- **Course lessons & study notes** — ask about topics from your enrolled lessons or Train Your AI notes";
+                ."- **Course lessons & school guides** — ask about topics from your enrolled lessons or LMS guides";
 
             return [$reply, 'chat_greeting'];
         }
 
         if ($classIds->isEmpty()) {
-            $reply = 'You are not enrolled in any active class yet. Enrollment is handled by the school through Academic Affairs — once your subjects are synced, I can help you plan your studies. You can still teach me custom study notes in **Train Your AI** or ask general school questions.';
+            $reply = 'You are not enrolled in any active class yet. Enrollment is handled by the school through Academic Affairs — once your subjects are synced, I can help you plan your studies. You can still ask general school or study questions anytime.';
 
             return [$reply, 'chat'];
         }
@@ -731,7 +731,7 @@ class AIAssistantService
                 ."**Quick active-recall routine:**\n"
                 ."1. Pick one lesson from your current module and read its objectives.\n"
                 ."2. Close your notes and write 3 key concepts you remember.\n"
-                ."3. Save difficult Q&As in **Train Your AI** so I can quiz you anytime.\n\n"
+                ."3. Ask me to explain tricky terms or give you practice questions anytime.\n\n"
                 .'_Tip: Once an AI LLM provider (OpenAI, Gemini, Groq, etc.) is connected in Admin -> Chatbot Training, I can generate interactive ChatGPT-style practice quizzes and step-by-step explanations on any topic._';
 
             return [$reply, 'chat_study_tips'];
@@ -762,7 +762,7 @@ class AIAssistantService
             $parts[] = 'There are no upcoming assignment deadlines right now — a great time to review your lessons.';
         }
 
-        $parts[] = 'Try asking: *"What\'s due this week?"*, *"How am I doing?"*, *"What should I work on first?"*, or ask about a specific lesson title or note you added in **Train Your AI**.';
+        $parts[] = 'Try asking: *"What\'s due this week?"*, *"How am I doing?"*, *"What should I work on first?"*, or ask about a specific lesson title from your enrolled courses.';
 
         return [implode("\n\n", $parts), 'chat_fallback'];
     }

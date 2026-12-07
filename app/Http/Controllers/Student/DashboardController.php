@@ -24,7 +24,6 @@ use App\Models\QuizAttempt;
 use App\Models\QuizExtension;
 use App\Models\VirtualClass;
 use App\Services\ContentProgressService;
-use App\Services\StudentAiTrainerService;
 use App\Services\StudentPerformanceAssessmentService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -39,7 +38,6 @@ class DashboardController extends Controller
     public function __construct(
         private StudentPerformanceAssessmentService $performanceAssessment,
         private \App\Services\ContentProgressService $contentProgress,
-        private StudentAiTrainerService $aiTrainer,
     ) {}
 
     public function __invoke(): View
@@ -448,7 +446,6 @@ class DashboardController extends Controller
             // Engagement
             'learning_streak' => $learningStreak,
             'performance_assessment' => $performanceAssessment,
-            'ai_trainer' => $this->aiTrainer->workspacePayload(auth()->user()),
 
             // Upcoming Activities (combined)
             'upcoming_activities' => $upcomingActivities,

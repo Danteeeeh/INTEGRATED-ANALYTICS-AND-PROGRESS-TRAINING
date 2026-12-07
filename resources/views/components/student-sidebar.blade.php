@@ -157,12 +157,6 @@
         <div class="nav-group">
             <button type="button" class="nav-group-label" data-sidebar-group="ai" aria-expanded="true">AI Assistant</button>
             <ul class="nav-list">
-                <li class="nav-item {{ $activeNav === 'ai_trainer' ? 'active' : '' }}">
-                    <a href="{{ route('student.ai-trainer.index') }}" class="nav-link" @if($activeNav === 'ai_trainer') aria-current="page" @endif>
-                        <i class="fa-solid fa-sliders"></i>
-                        <span>Train Your AI</span>
-                    </a>
-                </li>
                 <li class="nav-item {{ $activeNav === 'assistant' ? 'active' : '' }}">
                     <a href="{{ route('student.assistant.index') }}" class="nav-link" @if($activeNav === 'assistant') aria-current="page" @endif>
                         <i class="fa-solid fa-robot"></i>

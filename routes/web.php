@@ -83,7 +83,6 @@ use App\Http\Controllers\Instructor\QuestionLibraryController as InstructorQuest
 use App\Http\Controllers\Instructor\QuestionStatisticsController as InstructorQuestionStatisticsController;
 use App\Http\Controllers\Instructor\StudentModuleAssignmentController;
 use App\Http\Controllers\Instructor\SectionModuleAssignmentController;
-use App\Http\Controllers\Student\AiTrainerController as StudentAiTrainerController;
 use App\Http\Controllers\Student\AnnouncementController as StudentAnnouncementController;
 use App\Http\Controllers\Student\AssignmentController as StudentAssignmentController;
 use App\Http\Controllers\Student\AssistantController as StudentAssistantController;
@@ -917,16 +916,6 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 ->whereNumber('conversation')->name('conversations.destroy');
         });
 
-        Route::prefix('ai-trainer')->name('ai-trainer.')->group(function () {
-            Route::get('/', [StudentAiTrainerController::class, 'index'])->name('index');
-            Route::post('/train', [StudentAiTrainerController::class, 'train'])->name('train')->middleware('throttle:15,1');
-            Route::post('/simulate', [StudentAiTrainerController::class, 'simulate'])->name('simulate')->middleware('throttle:30,1');
-            Route::post('/samples', [StudentAiTrainerController::class, 'storeSample'])->name('samples.store');
-            Route::delete('/samples/{sample}', [StudentAiTrainerController::class, 'destroySample'])->name('samples.destroy');
-            Route::post('/knowledge', [StudentAiTrainerController::class, 'storeKnowledge'])->name('knowledge.store');
-            Route::delete('/knowledge/{knowledge}', [StudentAiTrainerController::class, 'destroyKnowledge'])->name('knowledge.destroy');
-            Route::post('/preferences', [StudentAiTrainerController::class, 'updatePreferences'])->name('preferences.update');
-        });
 
         Route::get('/progress', ProgressController::class)->name('progress');
         Route::get('/grades', [StudentOfficialGradeController::class, 'index'])->name('grades.index');
