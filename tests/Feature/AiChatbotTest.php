@@ -462,4 +462,65 @@ class AiChatbotTest extends TestCase
         $response->assertOk();
         $this->assertStringNotContainsString('xyz123', (string) $response->json('reply'));
     }
+
+    public function test_student_can_use_study_modes_and_rename_own_conversation_only(): void
+    {
+        config([
+            'ai_usage.integration.provider' => 'mistral',
+            'ai_usage.integration.model' => 'mistral-small-latest',
+            'ai_usage.integration.api_key' => 'mistral-free-test-key',
+        ]);
+
+        Http::fake([
+            'https://api.mistral.ai/v1/chat/completions' => Http::response([
+                'model' => 'mistral-small-latest',
+                'choices' => [['message' => ['role' => 'assistant', 'content' => '1. What is normalization?']]],
+                'usage' => ['prompt_tokens' => 90, 'completion_tokens' => 20, 'total_tokens' => 110],
+            ], 200),
+        ]);
+
+        $chat = $this->actingAs($this->student)
+            ->postJson(route('student.assistant.store'), [
+                'message' => 'Quiz me on database normalization',
+                'study_mode' => 'quiz',
+            ])
+            ->assertOk()
+            ->assertJsonPath('mode', 'llm')
+            ->assertJsonPath('provider', 'mistral')
+            ->assertJsonPath('study_mode', 'quiz');
+
+        Http::assertSent(function ($request) {
+            $system = $request['messages'][0]['content'] ?? '';
+
+            return str_contains($system, 'ACTIVE STUDY MODE: Quiz Me');
+        });
+
+        $convId = $chat->json('conversation_id');
+
+        // Another student cannot rename
+        $this->actingAs($this->otherStudent)
+            ->patchJson(route('student.assistant.conversations.rename', $convId), ['title' => 'Hijacked'])
+            ->assertForbidden();
+
+        // Owner can rename
+        $this->actingAs($this->student)
+            ->patchJson(route('student.assistant.conversations.rename', $convId), ['title' => 'DBMS Quiz Reviewer'])
+            ->assertOk()
+            ->assertJsonPath('title', 'DBMS Quiz Reviewer');
+
+        $this->assertDatabaseHas('ai_chat_conversations', [
+            'id' => $convId,
+            'title' => 'DBMS Quiz Reviewer',
+        ]);
+
+        // Verify all 10 free-tier providers are configured
+        $freeProviders = collect(config('ai_usage.providers'))
+            ->filter(fn ($meta) => ! empty($meta['free_tier']))
+            ->keys()
+            ->all();
+
+        foreach (['gemini', 'groq', 'openrouter', 'cerebras', 'huggingface', 'mistral', 'github_models', 'nvidia', 'sambanova', 'ollama'] as $expected) {
+            $this->assertContains($expected, $freeProviders);
+        }
+    }
 }

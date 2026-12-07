@@ -928,6 +928,8 @@ Route::middleware(['auth', 'activity'])->group(function () {
             Route::post('/', [StudentAssistantController::class, 'store'])->name('store')->middleware('throttle:20,1');
             Route::get('/conversations/{conversation}', [StudentAssistantController::class, 'show'])
                 ->whereNumber('conversation')->name('conversations.show');
+            Route::patch('/conversations/{conversation}', [StudentAssistantController::class, 'rename'])
+                ->whereNumber('conversation')->name('conversations.rename');
             Route::delete('/conversations/{conversation}', [StudentAssistantController::class, 'destroy'])
                 ->whereNumber('conversation')->name('conversations.destroy');
         });

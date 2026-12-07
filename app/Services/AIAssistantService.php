@@ -22,6 +22,34 @@ use Throwable;
 
 class AIAssistantService
 {
+    public const STUDY_MODES = [
+        'tutor' => [
+            'label' => 'Study Tutor',
+            'icon' => 'fa-graduation-cap',
+            'instruction' => 'Act as an encouraging, structured ChatGPT-style tutor. Explain clearly with short sections and concrete examples.',
+        ],
+        'explain' => [
+            'label' => 'Explain Simply',
+            'icon' => 'fa-lightbulb',
+            'instruction' => 'Explain the topic in the simplest possible terms using everyday analogies and step-by-step breakdowns. Match English or Taglish naturally.',
+        ],
+        'quiz' => [
+            'label' => 'Quiz Me',
+            'icon' => 'fa-circle-question',
+            'instruction' => 'Generate 3 to 5 interactive practice review questions (mix of multiple-choice and short answer) based on the student\'s topic or enrolled course, with an Answer Key & brief explanation at the bottom.',
+        ],
+        'plan' => [
+            'label' => 'Study Plan',
+            'icon' => 'fa-calendar-check',
+            'instruction' => 'Create a realistic, prioritized action plan with time blocks using the student\'s actual deadlines, overdue items, and enrolled courses.',
+        ],
+        'summarize' => [
+            'label' => 'Summarize',
+            'icon' => 'fa-list-check',
+            'instruction' => 'Condense the topic or lesson into a clean reviewer: Key Takeaways, Important Terms/Formulas, and Common Mistakes to Avoid.',
+        ],
+    ];
+
     private const STOPWORDS = [
         'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'her',
         'was', 'one', 'our', 'out', 'has', 'have', 'had', 'this', 'that', 'with',
@@ -70,9 +98,11 @@ class AIAssistantService
         User $student,
         string $message,
         ?AiChatConversation $conversation = null,
-        ?int $courseId = null
+        ?int $courseId = null,
+        string $studyMode = 'tutor'
     ): array {
         $cleanMessage = trim($message);
+        $studyMode = array_key_exists($studyMode, self::STUDY_MODES) ? $studyMode : 'tutor';
         $setting = AiChatbotSetting::current();
 
         if (! $setting->is_enabled) {
@@ -160,7 +190,7 @@ class AIAssistantService
         $fallbackError = null;
 
         if ($this->llm->isConfigured($setting)) {
-            $systemPrompt = $this->composeSystemPrompt($setting, $bundle['context_text']);
+            $systemPrompt = $this->composeSystemPrompt($setting, $bundle['context_text'], $studyMode);
             $llmResult = $this->llm->complete($history, $systemPrompt, $setting);
 
             if ($llmResult['ok'] && is_string($llmResult['reply'])) {
@@ -214,7 +244,7 @@ class AIAssistantService
         }
 
         if ($mode !== 'llm') {
-            [$reply, $localAction] = $this->buildLocalGroundedReply($student, $cleanMessage, $bundle, $setting);
+            [$reply, $localAction] = $this->buildLocalGroundedReply($student, $cleanMessage, $bundle, $setting, $studyMode);
             if ($fallback) {
                 $reply .= "\n\n_Note: The external AI model was temporarily unavailable, so this reply was generated from local LMS data._";
             }
@@ -258,6 +288,7 @@ class AIAssistantService
             'user_message' => $userMsg,
             'assistant_message' => $assistantMsg,
             'mode' => $mode,
+            'study_mode' => $studyMode,
             'provider' => $mode === 'llm' ? $provider : null,
             'model' => $mode === 'llm' ? $model : null,
             'sources' => $sources,
@@ -415,11 +446,15 @@ class AIAssistantService
             ->get(['id', 'code', 'title', 'description']);
     }
 
-    private function composeSystemPrompt(AiChatbotSetting $setting, string $contextText): string
+    private function composeSystemPrompt(AiChatbotSetting $setting, string $contextText, string $studyMode = 'tutor'): string
     {
+        $modeInstruction = self::STUDY_MODES[$studyMode]['instruction'] ?? self::STUDY_MODES['tutor']['instruction'];
+        $modeLabel = self::STUDY_MODES[$studyMode]['label'] ?? 'Study Tutor';
+
         $parts = [
             'Bot Identity: '.($setting->bot_name ?: 'LMS Study Assistant'),
             trim((string) ($setting->system_prompt ?: AiChatbotSetting::defaultSystemPrompt())),
+            "=== ACTIVE STUDY MODE: {$modeLabel} ===\n{$modeInstruction}",
         ];
 
         $guardrails = trim((string) ($setting->guardrails ?: AiChatbotSetting::defaultGuardrails()));
@@ -638,12 +673,36 @@ class AIAssistantService
         User $student,
         string $message,
         array $bundle,
-        AiChatbotSetting $setting
+        AiChatbotSetting $setting,
+        string $studyMode = 'tutor'
     ): array {
         $text = mb_strtolower(trim($message));
         $prefs = $bundle['prefs'] ?? [];
         $lang = $prefs['language'] ?? 'auto';
         $classIds = $bundle['class_ids'];
+
+        // Respect explicit Study Plan mode even on short prompts
+        if ($studyMode === 'plan' && $classIds->isNotEmpty()) {
+            return [$this->prioritize($student, $classIds)."\n\n".$this->recover($student, $classIds), 'chat_study_plan'];
+        }
+
+        // Respect explicit Quiz Me mode using matched lessons or enrolled courses
+        if ($studyMode === 'quiz' && $classIds->isNotEmpty()) {
+            /** @var Collection $lessonMatches */
+            $lessonMatches = $bundle['lesson_matches'];
+            if ($lessonMatches->isNotEmpty()) {
+                $top = $lessonMatches->first();
+                $lesson = $top['lesson'];
+                $reply = "### Practice Review: {$lesson->title}\n\n"
+                    ."Use these active-recall prompts based on your lesson:\n"
+                    ."1. In your own words, what is the main concept covered in **{$lesson->title}**?\n"
+                    ."2. What real-world example demonstrates this topic?\n"
+                    ."3. Which part of this lesson could show up on a quiz or exam, and how would you solve it?\n\n"
+                    ."**Lesson Reference Excerpt:**\n".$top['excerpt'];
+
+                return [$reply, 'chat_quiz_mode'];
+            }
+        }
 
         // 1. Direct match from student's own study notes
         if (! empty($bundle['student_note_match'])) {

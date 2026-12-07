@@ -57,6 +57,7 @@ class AssistantController extends Controller
             'conversations' => $conversations,
             'activeConversation' => $activeConversation,
             'suggestedPrompts' => $suggestedPrompts,
+            'studyModes' => AIAssistantService::STUDY_MODES,
         ]);
     }
 
@@ -66,6 +67,7 @@ class AssistantController extends Controller
             'message' => ['required', 'string', 'max:2000'],
             'conversation_id' => ['nullable', 'integer'],
             'course_id' => ['nullable', 'integer'],
+            'study_mode' => ['nullable', 'string', 'in:'.implode(',', array_keys(AIAssistantService::STUDY_MODES))],
         ]);
 
         $conversation = null;
@@ -80,7 +82,8 @@ class AssistantController extends Controller
             $request->user(),
             $validated['message'],
             $conversation,
-            isset($validated['course_id']) ? (int) $validated['course_id'] : null
+            isset($validated['course_id']) ? (int) $validated['course_id'] : null,
+            (string) ($validated['study_mode'] ?? 'tutor')
         );
 
         return response()->json([
@@ -90,6 +93,7 @@ class AssistantController extends Controller
             'course_id' => $result['conversation']?->course_id,
             'message_id' => $result['assistant_message']?->id,
             'mode' => $result['mode'],
+            'study_mode' => $result['study_mode'],
             'provider' => $result['provider'],
             'model' => $result['model'],
             'sources' => $result['sources'],
@@ -125,6 +129,27 @@ class AssistantController extends Controller
                 'sources' => $m->metadata['sources'] ?? [],
                 'created_at' => $m->created_at?->format('M d, g:i A'),
             ])->values(),
+        ]);
+    }
+
+    public function rename(Request $request, AiChatConversation $conversation): JsonResponse
+    {
+        if ($conversation->user_id !== $request->user()->id) {
+            abort(403, 'You do not have access to this conversation.');
+        }
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+        ]);
+
+        $conversation->update([
+            'title' => trim($validated['title']),
+        ]);
+
+        return response()->json([
+            'id' => $conversation->id,
+            'title' => $conversation->title,
+            'csrf_token' => csrf_token(),
         ]);
     }
 
