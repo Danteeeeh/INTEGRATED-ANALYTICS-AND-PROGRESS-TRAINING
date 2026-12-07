@@ -39,6 +39,7 @@ export default defineConfig({
                 'resources/css/lms-polish.css',
                 'resources/css/sidebar-layout-fix.css',
                 'resources/css/clean-ui.css',
+                'resources/css/assessment-pro.css',
             ],
             refresh: true,
         }),

@@ -40,14 +40,11 @@ class AiLlmClient
         $presets = (array) config('ai_usage.providers', []);
 
         $dbProvider = filled($setting->provider) ? strtolower(trim((string) $setting->provider)) : null;
-        $envProvider = filled(config('ai_usage.integration.provider'))
-            ? strtolower(trim((string) config('ai_usage.integration.provider')))
-            : null;
+        $envProviderRaw = $this->resolveEnvValue(config('ai_usage.integration.provider'), 'AI_API_PROVIDER');
+        $envProvider = $envProviderRaw !== null ? strtolower($envProviderRaw) : null;
 
         $dbKey = $setting->safeApiKey();
-        $envKey = filled(config('ai_usage.integration.api_key'))
-            ? trim((string) config('ai_usage.integration.api_key'))
-            : null;
+        $envKey = $this->resolveEnvValue(config('ai_usage.integration.api_key'), 'AI_API_KEY');
 
         $provider = $dbProvider ?? $envProvider;
         $preset = $provider && isset($presets[$provider])
@@ -60,17 +57,15 @@ class AiLlmClient
                 'requires_key' => true,
             ];
 
+        $envModel = $this->resolveEnvValue(config('ai_usage.integration.model'), 'AI_API_MODEL');
         $model = filled($setting->model)
             ? trim((string) $setting->model)
-            : (filled(config('ai_usage.integration.model'))
-                ? trim((string) config('ai_usage.integration.model'))
-                : ($preset['default_model'] ?? null));
+            : ($envModel ?? ($preset['default_model'] ?? null));
 
+        $envBaseUrl = $this->resolveEnvValue(config('ai_usage.integration.base_url'), 'AI_API_BASE_URL');
         $baseUrl = filled($setting->base_url)
             ? trim((string) $setting->base_url)
-            : (filled(config('ai_usage.integration.base_url'))
-                ? trim((string) config('ai_usage.integration.base_url'))
-                : ($preset['default_base_url'] ?? ''));
+            : ($envBaseUrl ?? ($preset['default_base_url'] ?? ''));
 
         $apiKey = $dbKey ?? $envKey;
         $requiresKey = (bool) ($preset['requires_key'] ?? true);
@@ -104,6 +99,31 @@ class AiLlmClient
     public function isConfigured(?AiChatbotSetting $setting = null): bool
     {
         return $this->resolveConfig($setting)['configured'];
+    }
+
+    /**
+     * Read from Laravel config first, falling back to live runtime env outside
+     * unit tests so HostForge container env updates work even before recaching.
+     */
+    private function resolveEnvValue(mixed $configValue, string $envKey): ?string
+    {
+        $trimmed = trim((string) ($configValue ?? ''));
+        if ($trimmed !== '') {
+            return $trimmed;
+        }
+
+        if (app()->runningUnitTests()) {
+            return null;
+        }
+
+        $runtime = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? getenv($envKey);
+        if ($runtime === false || $runtime === null) {
+            return null;
+        }
+
+        $runtimeTrimmed = trim((string) $runtime);
+
+        return $runtimeTrimmed !== '' ? $runtimeTrimmed : null;
     }
 
     /**
