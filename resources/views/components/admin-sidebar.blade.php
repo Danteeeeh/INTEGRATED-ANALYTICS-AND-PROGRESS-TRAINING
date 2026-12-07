@@ -126,6 +126,12 @@
                         <span>Train Your AI</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'chatbot_training' ? 'active' : '' }}">
+                    <a href="{{ route('admin.chatbot-training.index') }}" class="nav-link" @if($activeNav === 'chatbot_training') aria-current="page" @endif>
+                        <i class="fa-solid fa-robot"></i>
+                        <span>Chatbot Training</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'backup' ? 'active' : '' }}">
                     <a href="{{ route('admin.backup.index') }}" class="nav-link" @if($activeNav === 'backup') aria-current="page" @endif>
                         <i class="fa-solid fa-cloud-arrow-down"></i>

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AcademicPeriodController;
 use App\Http\Controllers\Admin\AcademicRecordController;
 use App\Http\Controllers\Admin\AiRuleController;
+use App\Http\Controllers\Admin\ChatbotTrainingController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\AssignmentController as AdminAssignmentController;
@@ -451,6 +452,22 @@ Route::middleware(['auth', 'activity'])->group(function () {
 
         Route::get('/ai-monitoring', [AiMonitoringController::class, 'index'])->name('ai-monitoring.index');
 
+        Route::prefix('chatbot-training')->name('chatbot-training.')->group(function () {
+            Route::get('/', [ChatbotTrainingController::class, 'index'])->name('index');
+            Route::put('/settings', [ChatbotTrainingController::class, 'updateSettings'])->name('settings.update');
+            Route::post('/test-connection', [ChatbotTrainingController::class, 'testConnection'])
+                ->name('test-connection')->middleware('throttle:10,1');
+            Route::post('/sandbox', [ChatbotTrainingController::class, 'sandbox'])
+                ->name('sandbox')->middleware('throttle:20,1');
+            Route::post('/knowledge', [ChatbotTrainingController::class, 'storeKnowledge'])->name('knowledge.store');
+            Route::put('/knowledge/{knowledge}', [ChatbotTrainingController::class, 'updateKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.update');
+            Route::post('/knowledge/{knowledge}/toggle', [ChatbotTrainingController::class, 'toggleKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.toggle');
+            Route::delete('/knowledge/{knowledge}', [ChatbotTrainingController::class, 'destroyKnowledge'])
+                ->whereNumber('knowledge')->name('knowledge.destroy');
+        });
+
         // Completed F2F vs Online session analytics (institution-wide).
         Route::get('modality', [AdminLearningModalityController::class, 'index'])->name('modality.index');
         Route::get('modality/export', [AdminLearningModalityController::class, 'export'])->name('modality.export');
@@ -891,6 +908,10 @@ Route::middleware(['auth', 'activity'])->group(function () {
         Route::prefix('assistant')->name('assistant.')->group(function () {
             Route::get('/', [StudentAssistantController::class, 'index'])->name('index');
             Route::post('/', [StudentAssistantController::class, 'store'])->name('store')->middleware('throttle:20,1');
+            Route::get('/conversations/{conversation}', [StudentAssistantController::class, 'show'])
+                ->whereNumber('conversation')->name('conversations.show');
+            Route::delete('/conversations/{conversation}', [StudentAssistantController::class, 'destroy'])
+                ->whereNumber('conversation')->name('conversations.destroy');
         });
 
         Route::prefix('ai-trainer')->name('ai-trainer.')->group(function () {
