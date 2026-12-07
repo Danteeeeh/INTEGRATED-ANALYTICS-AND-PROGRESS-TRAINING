@@ -32,7 +32,7 @@ class VirtualClassController extends Controller
             }])
             ->orderBy('meeting_date', 'asc')
             ->orderBy('start_time', 'asc')
-            ->paginate(20);
+            ->paginate(10);
 
         $virtualClasses->getCollection()->each->syncStatus();
 

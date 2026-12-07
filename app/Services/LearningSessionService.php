@@ -23,22 +23,28 @@ class LearningSessionService
         $status = $this->statusFor($virtualClass);
         $classId = $virtualClass->class_id;
         $periodId = $virtualClass->class()->value('academic_period_id');
+        $dedupeKey = 'virtual_class:'.$virtualClass->id;
 
-        $session = LearningSession::withTrashed()->firstOrNew([
-            'virtual_class_id' => $virtualClass->id,
-        ]);
+        // Match by either virtual_class_id OR dedupe_key so rows backfilled
+        // without virtual_class_id are updated in place instead of colliding
+        // with the unique dedupe_key constraint.
+        $session = LearningSession::withTrashed()
+            ->where('virtual_class_id', $virtualClass->id)
+            ->orWhere('dedupe_key', $dedupeKey)
+            ->first() ?? new LearningSession();
 
         $session->fill([
+            'virtual_class_id' => $virtualClass->id,
             'class_id' => $classId,
             'academic_period_id' => $periodId,
             'title' => $virtualClass->title,
-            'session_date' => $virtualClass->meeting_date?->toDateString(),
+            'session_date' => $virtualClass->meeting_date?->toDateString() ?? now()->toDateString(),
             'start_time' => $virtualClass->start_time,
             'end_time' => $virtualClass->end_time,
             'modality' => LearningSession::MODALITY_ONLINE,
             'status' => $status,
             'source' => LearningSession::SOURCE_VIRTUAL_CLASS,
-            'dedupe_key' => 'virtual_class:'.$virtualClass->id,
+            'dedupe_key' => $dedupeKey,
             'created_by' => $virtualClass->created_by ?? $virtualClass->instructor_id,
         ]);
 

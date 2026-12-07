@@ -56,27 +56,27 @@
     <div class="form-card">
         <h3><i class="fa-solid fa-chart-line"></i> Learning Analytics</h3>
         
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 16px;">
-            <div style="padding: 16px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; color: white;">
-                <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 8px;">Avg. Completion Time</div>
-                <div style="font-size: 1.8rem; font-weight: 700;">{{ number_format($stats['learning_analytics']['average_time_to_complete'], 1) }} days</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin-top: 16px;">
+            <div class="clean-kpi-card" style="border-left: 4px solid #3b82f6;">
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px;">Avg. Completion Time</div>
+                <div style="font-size: 1.65rem; font-weight: 800;">{{ number_format($stats['learning_analytics']['average_time_to_complete'], 1) }} days</div>
             </div>
-            
-            <div style="padding: 16px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); border-radius: 12px; color: white;">
-                <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 8px;">Student Retention</div>
-                <div style="font-size: 1.8rem; font-weight: 700;">{{ number_format($stats['learning_analytics']['student_retention_rate'], 1) }}%</div>
+
+            <div class="clean-kpi-card" style="border-left: 4px solid #ec4899;">
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px;">Student Retention</div>
+                <div style="font-size: 1.65rem; font-weight: 800;">{{ number_format($stats['learning_analytics']['student_retention_rate'], 1) }}%</div>
             </div>
-            
-            <div style="padding: 16px; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); border-radius: 12px; color: white;">
-                <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 8px;">Most Popular Course</div>
-                <div style="font-size: 1.2rem; font-weight: 700;">{{ $stats['learning_analytics']['most_popular_courses'][0]['title'] ?? 'N/A' }}</div>
-                <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 4px;">{{ $stats['learning_analytics']['most_popular_courses'][0]['enrollments'] ?? 0 }} enrollments</div>
+
+            <div class="clean-kpi-card" style="border-left: 4px solid #0ea5e9;">
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px;">Most Popular Course</div>
+                <div style="font-size: 1.05rem; font-weight: 800;">{{ $stats['learning_analytics']['most_popular_courses'][0]['title'] ?? 'N/A' }}</div>
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">{{ $stats['learning_analytics']['most_popular_courses'][0]['enrollments'] ?? 0 }} enrollments</div>
             </div>
-            
-            <div style="padding: 16px; background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); border-radius: 12px; color: white;">
-                <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 8px;">Top Program</div>
-                <div style="font-size: 1.2rem; font-weight: 700;">{{ collect($stats['learning_analytics']['completion_by_program'])->sortByDesc('rate')->first()['name'] ?? 'N/A' }}</div>
-                <div style="font-size: 0.85rem; opacity: 0.9; margin-top: 4px;">{{ number_format(collect($stats['learning_analytics']['completion_by_program'])->sortByDesc('rate')->first()['rate'] ?? 0, 1) }}&percnt; completion</div>
+
+            <div class="clean-kpi-card" style="border-left: 4px solid #10b981;">
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px;">Top Program</div>
+                <div style="font-size: 1.05rem; font-weight: 800;">{{ collect($stats['learning_analytics']['completion_by_program'])->sortByDesc('rate')->first()['name'] ?? 'N/A' }}</div>
+                <div style="font-size: 0.78rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">{{ number_format(collect($stats['learning_analytics']['completion_by_program'])->sortByDesc('rate')->first()['rate'] ?? 0, 1) }}&percnt; completion</div>
             </div>
         </div>
     </div>
@@ -109,31 +109,31 @@
             $dailyActive = $engagement['daily_active_users'] ?: [];
         @endphp
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px;">
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #3b82f6;">{{ number_format($consumption['total_lessons_viewed']) }}</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Lessons Completed</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px;">
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #3b82f6;">{{ number_format($consumption['total_lessons_viewed']) }}</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Lessons Completed</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #16a34a;">{{ number_format($consumption['total_videos_watched']) }}</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Videos Watched</div>
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #10b981;">{{ number_format($consumption['total_videos_watched']) }}</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Videos Watched</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #d97706;">{{ number_format((float) $consumption['average_lesson_completion'], 1) }}%</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Avg. Lesson Progress</div>
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #f59e0b;">{{ number_format((float) $consumption['average_lesson_completion'], 1) }}%</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Avg. Lesson Progress</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #8b5cf6;">{{ number_format((float) $vClassAttendance['attendance_rate'], 1) }}%</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Class Attendance</div>
-                <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #a78bfa;">{{ number_format((float) $vClassAttendance['attendance_rate'], 1) }}%</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Class Attendance</div>
+                <div style="font-size: 0.74rem; color: var(--dash-muted, #94a3b8); margin-top: 2px;">
                     across {{ number_format($vClassAttendance['total_classes']) }} virtual class{{ (int) $vClassAttendance['total_classes'] === 1 ? '' : 'es' }}
                 </div>
             </div>
         </div>
-        
+
         <!-- Daily Active Users Chart -->
         <div style="margin-top: 24px;">
             <h4 style="margin-bottom: 12px;">Daily Active Users (Last 30 Days)</h4>
@@ -144,19 +144,19 @@
             @endphp
 
             @if ($dailyActive)
-                <div id="dailyActiveUsersChart" style="height: 300px; background: #f8fafc; border-radius: 8px; display: flex; align-items: flex-end; padding: 20px 20px 40px; gap: 4px;">
+                <div id="dailyActiveUsersChart" class="clean-subcard" style="height: 280px; display: flex; align-items: flex-end; padding: 24px 20px 38px; gap: 4px;">
                     @foreach ($dailyActive as $date => $count)
                         @php
                             $count = (int) $count;
                             $dauHeight = $dauMax > 0 ? max(round(($count / $dauMax) * 100, 1), 2) : 2;
                         @endphp
-                        <div style="flex: 1; background: {{ $count > 0 ? '#3b82f6' : '#cbd5e1' }}; border-radius: 4px 4px 0 0; transition: height 0.3s; position: relative; height: {{ $dauHeight }}&percnt;;"
+                        <div style="flex: 1; background: {{ $count > 0 ? '#3b82f6' : 'rgba(148,163,184,.25)' }}; border-radius: 4px 4px 0 0; transition: height 0.3s; position: relative; height: {{ $dauHeight }}&percnt;;"
                              title="{{ \Carbon\Carbon::parse($date)->format('M d, Y') }}: {{ $count }} user{{ $count === 1 ? '' : 's' }}">
-                            <div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 0.65rem; color: #94a3b8; white-space: nowrap;">
+                            <div style="position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); font-size: 0.65rem; color: var(--dash-muted, #94a3b8); white-space: nowrap;">
                                 {{ \Carbon\Carbon::parse($date)->format('M d') }}
                             </div>
                             @if ($count > 0)
-                                <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 600; color: #3b82f6;">
+                                <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 0.7rem; font-weight: 700; color: #60a5fa;">
                                     {{ $count }}
                                 </div>
                             @endif
@@ -164,8 +164,8 @@
                     @endforeach
                 </div>
             @else
-                <div style="padding: 40px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px;">
-                    <i class="fa-solid fa-chart-column" style="font-size: 2rem; margin-bottom: 8px; color: #94a3b8;"></i>
+                <div class="clean-subcard" style="padding: 36px; text-align: center; color: var(--dash-muted, #94a3b8);">
+                    <i class="fa-solid fa-chart-column" style="font-size: 1.8rem; margin-bottom: 8px; display: block;"></i>
                     No login activity recorded yet
                 </div>
             @endif
@@ -175,77 +175,77 @@
     <!-- Performance Trends -->
     <div class="form-card">
         <h3><i class="fa-solid fa-chart-bar"></i> Performance Trends</h3>
-        
+
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 16px;">
             <!-- Grade Distribution -->
             <div>
                 <h4 style="margin-bottom: 12px;">Grade Distribution</h4>
                 <div style="display: flex; flex-direction: column; gap: 8px;">
-                    @foreach(['A' => '#16a34a', 'B' => '#22c55e', 'C' => '#eab308', 'D' => '#f97316', 'F' => '#ef4444'] as $grade => $color)
+                    @foreach(['A' => '#10b981', 'B' => '#22c55e', 'C' => '#eab308', 'D' => '#f97316', 'F' => '#ef4444'] as $grade => $color)
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="width: 30px; font-weight: 600;">{{ $grade }}</span>
-                            <div style="flex: 1; height: 24px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                            <span style="width: 30px; font-weight: 700;">{{ $grade }}</span>
+                            <div style="flex: 1; height: 22px; background: rgba(148,163,184,.16); border-radius: 6px; overflow: hidden;">
                                 <div style="height: 100%; background: {{ $color }}; width: {{ 
                                     ($stats['performance_trends']['grade_distribution'][strtolower($grade)] ?? 0) / max(array_sum($stats['performance_trends']['grade_distribution']), 1) * 100 
                                 }}&percnt;; transition: width 0.5s ease;"></div>
                             </div>
-                            <span style="width: 50px; text-align: right; font-size: 0.85rem;">{{ $stats['performance_trends']['grade_distribution'][strtolower($grade)] ?? 0 }}</span>
+                            <span style="width: 50px; text-align: right; font-size: 0.85rem; color: var(--dash-muted, #94a3b8);">{{ $stats['performance_trends']['grade_distribution'][strtolower($grade)] ?? 0 }}</span>
                         </div>
                     @endforeach
                 </div>
             </div>
-            
+
             <!-- Improvement Rate -->
             <div>
                 <h4 style="margin-bottom: 12px;">Monthly Improvement</h4>
-                <div style="text-align: center; padding: 24px; background: {{ $stats['performance_trends']['improvement_rate'] >= 0 ? '#dcfce7' : '#fee2e2' }}; border-radius: 8px;">
-                    <div style="font-size: 3rem; font-weight: 700; color: {{ $stats['performance_trends']['improvement_rate'] >= 0 ? '#16a34a' : '#dc2626' }};">
+                <div class="clean-subcard" style="text-align: center; padding: 24px; border-color: {{ $stats['performance_trends']['improvement_rate'] >= 0 ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)' }}; background: {{ $stats['performance_trends']['improvement_rate'] >= 0 ? 'rgba(16,185,129,.12)' : 'rgba(239,68,68,.12)' }};">
+                    <div style="font-size: 2.6rem; font-weight: 800; color: {{ $stats['performance_trends']['improvement_rate'] >= 0 ? '#10b981' : '#ef4444' }};">
                         {{ $stats['performance_trends']['improvement_rate'] >= 0 ? '+' : '' }}{{ number_format($stats['performance_trends']['improvement_rate'], 1) }}%
                     </div>
-                    <div style="font-size: 0.9rem; color: #64748b; margin-top: 8px;">
+                    <div style="font-size: 0.86rem; color: var(--dash-muted, #94a3b8); margin-top: 8px;">
                         {{ $stats['performance_trends']['improvement_rate'] >= 0 ? 'Improvement' : 'Decline' }} vs last month
                     </div>
                 </div>
             </div>
         </div>
-        
+
         <!-- At-Risk Students -->
         <div style="margin-top: 24px;">
             <h4 style="margin-bottom: 12px;">At-Risk Students ({{ count($stats['performance_trends']['at_risk_students']) }})</h4>
             @if(!empty($stats['performance_trends']['at_risk_students']))
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;">
                     @foreach($stats['performance_trends']['at_risk_students'] as $student)
-                        <div style="padding: 12px; background: #fee2e2; border-radius: 8px; border-left: 4px solid #ef4444;">
-                            <div style="font-weight: 600; color: #1e293b;">{{ $student['student']['name'] }}</div>
-                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">{{ $student['student']['email'] }}</div>
+                        <div class="clean-subcard" style="padding: 12px 14px; background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.3); border-left: 4px solid #ef4444;">
+                            <div style="font-weight: 700;">{{ $student['student']['name'] }}</div>
+                            <div style="font-size: 0.82rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">{{ $student['student']['email'] }}</div>
                         </div>
                     @endforeach
                 </div>
             @else
-                <div style="padding: 20px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px;">
-                    <i class="fa-solid fa-check-circle" style="font-size: 2rem; margin-bottom: 8px; color: #16a34a;"></i>
+                <div class="clean-subcard" style="padding: 20px; text-align: center; color: var(--dash-muted, #94a3b8);">
+                    <i class="fa-solid fa-check-circle" style="font-size: 1.6rem; margin-bottom: 6px; color: #10b981; display: block;"></i>
                     No at-risk students
                 </div>
             @endif
         </div>
-        
+
         <!-- Top Performers -->
         <div style="margin-top: 24px;">
             <h4 style="margin-bottom: 12px;">Top Performers</h4>
             @if(!empty($stats['performance_trends']['top_performers']))
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px;">
                     @foreach($stats['performance_trends']['top_performers'] as $performer)
-                        <div style="padding: 12px; background: #dcfce7; border-radius: 8px; border-left: 4px solid #16a34a;">
+                        <div class="clean-subcard" style="padding: 12px 14px; background: rgba(16,185,129,.1); border-color: rgba(16,185,129,.3); border-left: 4px solid #10b981;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
-                                <div style="font-weight: 600; color: #1e293b;">{{ $performer['name'] }}</div>
-                                <div style="font-size: 1.2rem; font-weight: 700; color: #16a34a;">{{ number_format($performer['average_grade'], 1) }}%</div>
+                                <div style="font-weight: 700;">{{ $performer['name'] }}</div>
+                                <div style="font-size: 1.1rem; font-weight: 800; color: #10b981;">{{ number_format($performer['average_grade'], 1) }}%</div>
                             </div>
-                            <div style="font-size: 0.85rem; color: #64748b; margin-top: 4px;">{{ $performer['total_grades'] }} graded items</div>
+                            <div style="font-size: 0.82rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">{{ $performer['total_grades'] }} graded items</div>
                         </div>
                     @endforeach
                 </div>
             @else
-                <div style="padding: 20px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px;">
+                <div class="clean-subcard" style="padding: 20px; text-align: center; color: var(--dash-muted, #94a3b8);">
                     No performance data available
                 </div>
             @endif
@@ -258,33 +258,33 @@
         
         <div style="margin-top: 16px;">
             <h4 style="margin-bottom: 12px;">Most Popular Courses</h4>
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse;">
+            <div class="table-responsive">
+                <table class="data-table">
                     <thead>
-                        <tr style="background: #f8fafc;">
-                            <th style="padding: 12px; text-align: left; border-bottom: 2px solid #e2e8f0;">Course</th>
-                            <th style="padding: 12px; text-align: center; border-bottom: 2px solid #e2e8f0;">Enrollments</th>
-                            <th style="padding: 12px; text-align: center; border-bottom: 2px solid #e2e8f0;">Completion Rate</th>
-                            <th style="padding: 12px; text-align: center; border-bottom: 2px solid #e2e8f0;">Trend</th>
+                        <tr>
+                            <th>Course</th>
+                            <th style="text-align: center;">Enrollments</th>
+                            <th style="text-align: center;">Completion Rate</th>
+                            <th style="text-align: center;">Trend</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($stats['learning_analytics']['most_popular_courses'] as $course)
-                            <tr style="border-bottom: 1px solid #e2e8f0;">
-                                <td style="padding: 12px; font-weight: 600;">{{ $course['title'] }}</td>
-                                <td style="padding: 12px; text-align: center;">{{ $course['enrollments'] }}</td>
-                                <td style="padding: 12px; text-align: center;">
+                            <tr>
+                                <td style="font-weight: 600;">{{ $course['title'] }}</td>
+                                <td style="text-align: center;">{{ $course['enrollments'] }}</td>
+                                <td style="text-align: center;">
                                     @php
                                         $cr = $course['completion_rate'];
-                                        $crBg = ($cr >= 70 ? '#dcfce7' : ($cr >= 50 ? '#fef3c7' : '#fee2e2'));
-                                        $crFg = ($cr >= 70 ? '#16a34a' : ($cr >= 50 ? '#d97706' : '#dc2626'));
+                                        $crBg = ($cr >= 70 ? 'rgba(16,185,129,.16)' : ($cr >= 50 ? 'rgba(245,158,11,.16)' : 'rgba(239,68,68,.16)'));
+                                        $crFg = ($cr >= 70 ? '#10b981' : ($cr >= 50 ? '#f59e0b' : '#ef4444'));
                                     @endphp
-                                    <span style="background: {{ $crBg }}; color: {{ $crFg }}; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                                    <span style="background: {{ $crBg }}; color: {{ $crFg }}; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
                                         {{ number_format($course['completion_rate'], 1) }}%
                                     </span>
                                 </td>
-                                <td style="padding: 12px; text-align: center;">
-                                    <i class="fa-solid fa-arrow-up" style="color: #16a34a;"></i>
+                                <td style="text-align: center;">
+                                    <i class="fa-solid fa-arrow-up" style="color: #10b981;"></i>
                                 </td>
                             </tr>
                         @endforeach
@@ -292,19 +292,19 @@
                 </table>
             </div>
         </div>
-        
+
         <div style="margin-top: 24px;">
             <h4 style="margin-bottom: 12px;">Completion by Program</h4>
-            <div style="display: flex; flex-wrap: wrap; gap: 16px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 14px;">
                 @foreach($stats['learning_analytics']['completion_by_program'] as $program)
-                    <div style="flex: 1; min-width: 200px; padding: 16px; background: #f8fafc; border-radius: 8px;">
-                        <div style="font-weight: 600; color: #1e293b; margin-bottom: 8px;">{{ $program['name'] }}</div>
+                    <div class="clean-subcard" style="flex: 1; min-width: 200px;">
+                        <div style="font-weight: 700; margin-bottom: 8px;">{{ $program['name'] }}</div>
                         <div style="margin-bottom: 8px;">
-                            <div style="background: #e2e8f0; border-radius: 4px; height: 8px; overflow: hidden;">
+                            <div style="background: rgba(148,163,184,.2); border-radius: 999px; height: 8px; overflow: hidden;">
                                 <div style="background: #3b82f6; height: 100%; width: {{ $program['rate'] }}&percnt;;"></div>
                             </div>
                         </div>
-                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: #64748b;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--dash-muted, #94a3b8);">
                             <span>{{ $program['completed'] }}/{{ $program['total'] }}</span>
                             <span>{{ number_format($program['rate'], 1) }}%</span>
                         </div>
@@ -317,28 +317,28 @@
     <!-- System Health -->
     <div class="form-card">
         <h3><i class="fa-solid fa-server"></i> System Health</h3>
-        
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 16px;">
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: {{ $stats['database_status'] === 'healthy' ? '#16a34a' : '#ef4444' }};">
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 16px;">
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: {{ $stats['database_status'] === 'healthy' ? '#10b981' : '#ef4444' }};">
                     {{ $stats['database_status'] === 'healthy' ? '✓' : '✗' }}
                 </div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Database</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Database</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #3b82f6;">{{ $stats['storage_usage']['percentage'] }}%</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Storage Used</div>
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #3b82f6;">{{ $stats['storage_usage']['percentage'] }}%</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Storage Used</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #16a34a;">{{ $stats['total_notifications'] }}</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Notifications</div>
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #10b981;">{{ $stats['total_notifications'] }}</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Notifications</div>
             </div>
-            
-            <div style="text-align: center; padding: 20px; background: #f8fafc; border-radius: 8px;">
-                <div style="font-size: 2rem; font-weight: 700; color: #d97706;">{{ $stats['unread_notifications'] }}</div>
-                <div style="font-size: 0.9rem; color: #64748b; margin-top: 4px;">Unread</div>
+
+            <div class="clean-subcard" style="text-align: center; padding: 20px;">
+                <div style="font-size: 1.9rem; font-weight: 800; color: #f59e0b;">{{ $stats['unread_notifications'] }}</div>
+                <div style="font-size: 0.84rem; color: var(--dash-muted, #94a3b8); margin-top: 4px;">Unread</div>
             </div>
         </div>
     </div>

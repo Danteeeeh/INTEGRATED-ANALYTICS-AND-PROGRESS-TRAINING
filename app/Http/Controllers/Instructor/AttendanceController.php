@@ -39,7 +39,7 @@ class AttendanceController extends Controller
         }
 
         $attendanceRecords = $query->orderBy('attendance_date', 'desc')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('instructor.attendance.index', compact('class', 'attendanceRecords'));
     }

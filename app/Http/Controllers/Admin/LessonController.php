@@ -71,7 +71,7 @@ class LessonController extends Controller
             }
         }
 
-        $lessons = $query->orderBy('module_id')->orderBy('position')->orderBy('id')->paginate(20);
+        $lessons = $query->orderBy('module_id')->orderBy('position')->orderBy('id')->paginate(10);
 
         $modules = \App\Models\Module::with('course')->orderBy('title')->get(['id', 'title', 'course_id']);
         $courses = \App\Models\Course::orderBy('code')->get(['id', 'code', 'title']);

@@ -14,7 +14,7 @@ class ProgramController extends Controller
     public function index(): View
     {
         $this->authorize('viewAny', Program::class);
-        $programs = Program::with('department')->withCount('sections')->orderBy('code')->paginate(15);
+        $programs = Program::with('department')->withCount('sections')->orderBy('code')->paginate(10);
 
         return view('admin.programs.index', compact('programs'));
     }
@@ -49,7 +49,7 @@ class ProgramController extends Controller
         $program->load(['department', 'sections']);
 
         $courses = $program->courses()->orderBy('code')->get();
-        $students = $program->students()->orderBy('last_name')->orderBy('first_name')->paginate(25);
+        $students = $program->students()->orderBy('last_name')->orderBy('first_name')->paginate(10);
         $instructors = $program->instructors()->orderBy('last_name')->orderBy('first_name')->get();
 
         return view('admin.programs.show', compact('program', 'courses', 'students', 'instructors'));

@@ -140,7 +140,7 @@ class ClassController extends Controller
             $query->where('instructor_id', $request->integer('instructor_id'));
         }
 
-        $classes = $query->paginate(15)->withQueryString();
+        $classes = $query->paginate(10)->withQueryString();
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get();
         $courses = Course::orderBy('title')->get();
         $instructors = User::whereHas('role', fn ($q) => $q->where('slug', Role::INSTRUCTOR))

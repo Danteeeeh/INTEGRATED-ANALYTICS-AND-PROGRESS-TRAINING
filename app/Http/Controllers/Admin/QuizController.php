@@ -45,7 +45,7 @@ class QuizController extends Controller
             });
         }
 
-        $quizzes = $query->orderByDesc('created_at')->paginate(15);
+        $quizzes = $query->orderByDesc('created_at')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
 

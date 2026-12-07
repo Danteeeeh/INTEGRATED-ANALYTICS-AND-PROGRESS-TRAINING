@@ -39,7 +39,7 @@ class QuizController extends Controller
             })
             ->with(['class', 'module', 'questions', 'attempts'])
             ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.quizzes.index', compact('course', 'quizzes'));
     }
@@ -416,7 +416,7 @@ class QuizController extends Controller
         abort_if(! $course->isManagedBy(auth()->user()), 403);
 
         $quiz->load('attempts.student');
-        $attempts = $quiz->attempts()->with('student')->orderBy('created_at', 'desc')->paginate(20);
+        $attempts = $quiz->attempts()->with('student')->orderBy('created_at', 'desc')->paginate(10);
 
         return view('instructor.courses.quizzes.attempts', compact('course', 'quiz', 'attempts'));
     }

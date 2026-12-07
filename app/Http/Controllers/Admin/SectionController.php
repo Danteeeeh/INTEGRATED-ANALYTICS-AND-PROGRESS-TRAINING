@@ -18,7 +18,7 @@ class SectionController extends Controller
         $sections = Section::with(['program.department', 'academicPeriod'])
             ->withCount('classes')
             ->orderBy('code')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('admin.sections.index', compact('sections'));
     }
@@ -59,7 +59,7 @@ class SectionController extends Controller
             ->with('role')
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->paginate(25);
+            ->paginate(10);
 
         return view('admin.sections.show', compact('section', 'students'));
     }

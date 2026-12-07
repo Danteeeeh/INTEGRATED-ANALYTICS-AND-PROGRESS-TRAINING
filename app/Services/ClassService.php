@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class ClassService
 {
-    public function getAllClasses(array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getAllClasses(array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = ClassModel::with(['course', 'instructor', 'academicPeriod']);
 
@@ -50,7 +50,7 @@ class ClassService
             });
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate(min(10, max(1, $perPage)));
     }
 
     public function getClassById(int $id): ClassModel
@@ -123,7 +123,7 @@ class ClassService
         return $class->fresh();
     }
 
-    public function getClassesByInstructor(User $instructor, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getClassesByInstructor(User $instructor, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = $instructor->classesInstructing()
             ->with(['course', 'academicPeriod', 'enrollments.student']);
@@ -136,10 +136,10 @@ class ClassService
             $query->where('status', $filters['status']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate(min(10, max(1, $perPage)));
     }
 
-    public function getClassesByStudent(User $student, array $filters = [], int $perPage = 15): LengthAwarePaginator
+    public function getClassesByStudent(User $student, array $filters = [], int $perPage = 10): LengthAwarePaginator
     {
         $query = $student->enrolledClasses()
             ->with(['course', 'instructor', 'academicPeriod'])
@@ -149,7 +149,7 @@ class ClassService
             $query->where('academic_period_id', $filters['academic_period_id']);
         }
 
-        return $query->orderBy('created_at', 'desc')->paginate($perPage);
+        return $query->orderBy('created_at', 'desc')->paginate(min(10, max(1, $perPage)));
     }
 
     public function getClassRoster(int $classId): array

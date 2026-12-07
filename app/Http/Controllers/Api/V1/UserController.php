@@ -34,7 +34,7 @@ class UserController extends Controller
             $query->where('role_id', $request->role_id);
         }
 
-        $users = $query->latest()->paginate($request->input('per_page', 15));
+        $users = $query->latest()->paginate(min(10, max(1, (int) $request->input('per_page', 10))));
 
         return UserResource::collection($users);
     }

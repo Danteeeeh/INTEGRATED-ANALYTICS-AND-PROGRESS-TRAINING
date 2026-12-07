@@ -22,7 +22,7 @@ class ModuleController extends Controller
         $modules = Module::where('course_id', $course->id)
             ->with('course', 'lessons')
             ->orderBy('position', 'asc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.modules.index', compact('course', 'modules'));
     }

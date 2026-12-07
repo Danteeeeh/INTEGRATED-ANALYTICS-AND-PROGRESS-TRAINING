@@ -31,7 +31,7 @@ class VirtualClassController extends Controller
             ->with(['course', 'class', 'instructor', 'attendees'])
             ->orderByDesc('meeting_date')
             ->orderByDesc('start_time')
-            ->paginate(20);
+            ->paginate(10);
 
         $virtualClasses->getCollection()->each->syncStatus();
 
@@ -52,7 +52,7 @@ class VirtualClassController extends Controller
             ->with(['course', 'class', 'instructor', 'attendees'])
             ->orderBy('meeting_date', 'desc')
             ->orderBy('start_time', 'asc')
-            ->paginate(15);
+            ->paginate(10);
 
         // Meetings whose end time has passed close themselves on view.
         $virtualClasses->getCollection()->each->syncStatus();
@@ -199,7 +199,7 @@ class VirtualClassController extends Controller
             ->with('success', 'Virtual class cancelled.');
     }
 
-    public function start(ClassModel $class, VirtualClass $virtualClass): RedirectResponse
+    public function start(Request $request, ClassModel $class, VirtualClass $virtualClass): RedirectResponse
     {
         $this->authorize('update', $virtualClass);
 
@@ -210,8 +210,17 @@ class VirtualClassController extends Controller
         // — a completed or cancelled class cannot be force-reopened.
         abort_unless($virtualClass->canStart(), 403, 'This virtual class cannot be started in its current state.');
 
-        $virtualClass->update(['status' => VirtualClass::STATUS_ONGOING]);
+        $updates = ['status' => VirtualClass::STATUS_ONGOING];
+        if ($virtualClass->isLiveKit() && blank($virtualClass->livekit_room_name)) {
+            $updates['livekit_room_name'] = 'lms-class-'.$virtualClass->class_id.'-'.Str::lower(Str::random(20));
+        }
+
+        $virtualClass->update($updates);
         app(NotificationService::class)->sendVirtualClassStartedNotification($virtualClass->fresh());
+
+        if ($request->boolean('join') && $virtualClass->isLiveKit()) {
+            return redirect()->route('instructor.classes.virtual_classes.room', [$class, $virtualClass]);
+        }
 
         return redirect()->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
             ->with('success', 'Virtual class started successfully.');

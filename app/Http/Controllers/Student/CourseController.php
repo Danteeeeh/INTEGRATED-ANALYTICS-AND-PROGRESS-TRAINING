@@ -28,7 +28,7 @@ class CourseController extends Controller
     {
         $this->authorize('viewAny', Course::class);
 
-        $enrollments = request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(15);
+        $enrollments = request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(10);
         $courseIds = $enrollments->getCollection()
             ->map(fn ($enrollment) => $enrollment->class?->course_id)
             ->filter()

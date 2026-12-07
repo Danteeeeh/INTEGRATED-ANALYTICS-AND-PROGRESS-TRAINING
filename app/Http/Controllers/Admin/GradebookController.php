@@ -59,7 +59,7 @@ class GradebookController extends Controller
             });
         }
 
-        $classes = $query->orderBy('code')->paginate(15);
+        $classes = $query->orderBy('code')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $programs = \App\Models\Program::orderBy('code')->get(['id', 'code', 'name']);
         $sections = $request->filled('program_id')
@@ -233,7 +233,7 @@ class GradebookController extends Controller
             $query->where('academic_period_id', $request->integer('academic_period_id'));
         }
 
-        $classes = $query->paginate(15)->withQueryString();
+        $classes = $query->paginate(10)->withQueryString();
         $academicPeriods = AcademicPeriod::orderBy('start_date', 'desc')->get();
 
         return view('admin.gradebook.status', compact('classes', 'academicPeriods'));
@@ -297,7 +297,7 @@ class GradebookController extends Controller
             $query->where('changed_at', '<=', $request->date_to);
         }
 
-        $gradeHistory = $query->orderByDesc('changed_at')->paginate(20);
+        $gradeHistory = $query->orderByDesc('changed_at')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
 

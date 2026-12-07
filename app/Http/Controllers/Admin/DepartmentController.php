@@ -13,7 +13,7 @@ class DepartmentController extends Controller
     public function index(): View
     {
         $this->authorize('viewAny', Department::class);
-        $departments = Department::withCount('programs')->orderBy('name')->paginate(15);
+        $departments = Department::withCount('programs')->orderBy('name')->paginate(10);
 
         return view('admin.departments.index', compact('departments'));
     }

@@ -14,7 +14,7 @@ class EnrollmentController extends Controller
             ->where('student_id', auth()->id())
             ->with(['class.course', 'class.instructor', 'class.academicPeriod'])
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('student.enrollments.index', compact('enrollments'));
     }

@@ -43,7 +43,7 @@ class GradebookController extends Controller
         $students = $class->enrollments()
             ->where('status', 'active')
             ->with(['student', 'student.submissions' => fn ($q) => $q->latest('submitted_at')])
-            ->paginate(20);
+            ->paginate(10);
 
         $gradeItems = GradeItem::where('class_id', $class->id)
             ->with('grades')

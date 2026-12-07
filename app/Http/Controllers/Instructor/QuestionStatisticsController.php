@@ -63,7 +63,7 @@ class QuestionStatisticsController extends Controller
             default => 'quizzes_count',
         });
 
-        $questions = $query->paginate(25)->withQueryString();
+        $questions = $query->paginate(10)->withQueryString();
 
         $this->usage->annotate($questions);
 

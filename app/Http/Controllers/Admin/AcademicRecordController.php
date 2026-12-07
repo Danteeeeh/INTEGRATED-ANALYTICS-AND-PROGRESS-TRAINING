@@ -40,7 +40,7 @@ class AcademicRecordController extends Controller
             })
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->paginate(25)
+            ->paginate(10)
             ->withQueryString();
 
         return view('admin.academic-records.index', [

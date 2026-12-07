@@ -65,7 +65,7 @@ class AttendanceController extends Controller
             $query->whereDate('attendance_date', '<=', $request->date_to);
         }
 
-        $attendanceRecords = $query->orderByDesc('attendance_date')->orderBy('class_id')->paginate(15);
+        $attendanceRecords = $query->orderByDesc('attendance_date')->orderBy('class_id')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $classes = ClassModel::with('course')->orderBy('code')->get(['id', 'code', 'course_id']);
         $virtualClasses = VirtualClass::orderByDesc('meeting_date')->get(['id', 'title', 'meeting_date']);

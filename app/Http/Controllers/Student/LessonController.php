@@ -40,7 +40,7 @@ class LessonController extends Controller
             ->with(['module.course', 'module'])
             ->orderBy('module_id')
             ->orderBy('position')
-            ->paginate(20);
+            ->paginate(10);
 
         return view('student.lessons.index', compact('lessons', 'enrollments'));
     }

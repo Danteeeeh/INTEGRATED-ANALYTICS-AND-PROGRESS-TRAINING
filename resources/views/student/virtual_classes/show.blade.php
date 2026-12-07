@@ -44,13 +44,13 @@
     @endif
 
     <!-- Meeting Status Card -->
-    <div class="form-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+    <div class="form-card" style="background: linear-gradient(135deg, rgba(16,43,103,.96) 0%, rgba(14,116,144,.92) 100%); border-color: rgba(98,201,245,.28); color: #fff;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
             <div>
-                <h3 style="margin: 0 0 8px 0;"><i class="fa-solid fa-video"></i> {{ $virtualClass->title }}</h3>
+                <h3 style="margin: 0 0 8px 0; color: #fff;"><i class="fa-solid fa-video"></i> {{ $virtualClass->title }}</h3>
                 {{-- The poll below rewrites this badge in place, so it has to say
                      which state it is showing rather than re-deriving it. --}}
-                <div id="classStatusBadge" data-status="{{ $virtualClass->status }}" style="opacity: 0.9; font-size: 0.9rem;">
+                <div id="classStatusBadge" data-status="{{ $virtualClass->status }}" style="opacity: 0.95; font-size: 0.9rem;">
                     @if($virtualClass->status === 'scheduled')
                         <span style="background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
                             <i class="fa-solid fa-calendar"></i> Scheduled
@@ -73,13 +73,13 @@
                 {{-- The schedule sits on the same card as the badge: "Scheduled"
                      or "Live Now" alone says nothing about when the session was
                      meant to run. Static — the poll only changes the badge. --}}
-                <p id="classScheduleLine" style="margin: 8px 0 0 0; opacity: 0.9; font-size: 0.85rem;">
+                <p id="classScheduleLine" style="margin: 8px 0 0 0; opacity: 0.9; font-size: 0.85rem; color: #dbeafe;">
                     <i class="fa-solid fa-calendar-day"></i>
-                    {{ $virtualClass->meeting_date->format('l, M d, Y') }}
+                    {{ $virtualClass->meeting_date?->format('l, M d, Y') ?? 'TBD' }}
                     &middot;
-                    {{ \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') }}
+                    {{ $virtualClass->start_time ? \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') : 'TBD' }}
                     &ndash;
-                    {{ \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') }}
+                    {{ $virtualClass->end_time ? \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') : 'TBD' }}
                 </p>
             </div>
 
@@ -125,10 +125,10 @@
         <div class="modal-row">
             <span>Date:</span>
             <span>
-                {{ $virtualClass->meeting_date->format('l, F d, Y') }}
+                {{ $virtualClass->meeting_date?->format('l, F d, Y') ?? 'TBD' }}
                 {{-- Shown for a live class, and switched on by the poll when the
                      instructor opens the room while the page is open. --}}
-                <span id="dateLiveChip" style="display: {{ $virtualClass->status === 'ongoing' ? 'inline-flex' : 'none' }}; align-items: center; gap: 5px; margin-left: 8px; background: #dcfce7; color: #16a34a; padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;">
+                <span id="dateLiveChip" style="display: {{ $virtualClass->status === 'ongoing' ? 'inline-flex' : 'none' }}; align-items: center; gap: 5px; margin-left: 8px; background: rgba(16,185,129,.16); color: #10b981; border: 1px solid rgba(16,185,129,.35); padding: 2px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700;">
                     <i class="fa-solid fa-circle fa-spin" style="font-size: 0.5rem;"></i> Live now
                 </span>
             </span>
@@ -137,9 +137,9 @@
         <div class="modal-row">
             <span>Time:</span>
             <span>
-                {{ \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') }}
+                {{ $virtualClass->start_time ? \Carbon\Carbon::parse($virtualClass->start_time)->format('g:i A') : 'TBD' }}
                 &ndash;
-                {{ \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') }}
+                {{ $virtualClass->end_time ? \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') : 'TBD' }}
             </span>
         </div>
 
@@ -150,7 +150,7 @@
 
         <div class="modal-row">
             <span>Instructor:</span>
-            <span>{{ $virtualClass->instructor->full_name }}</span>
+            <span>{{ $virtualClass->instructor?->full_name ?? '—' }}</span>
         </div>
 
         <div class="modal-row">
@@ -168,9 +168,7 @@
         @if($virtualClass->meeting_password)
             <div class="modal-row" style="margin-top: 8px;">
                 <span>Password:</span>
-                <span style="font-family: monospace; background: #f1f5f9; padding: 4px 8px; border-radius: 4px;">
-                    {{ $virtualClass->meeting_password }}
-                </span>
+                <span><code>{{ $virtualClass->meeting_password }}</code></span>
             </div>
         @endif
     </div>
@@ -179,14 +177,12 @@
     @if($virtualClass->meeting_url)
         <div class="form-card">
             <h3><i class="fa-solid fa-link"></i> Meeting Link</h3>
-            <div style="display: flex; gap: 8px; margin-top: 16px;">
-                <input type="text" value="{{ $virtualClass->meeting_url }}" readonly
-                       style="flex: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc;">
-                <button type="button" onclick="copyMeetingLink()" class="btn-add" style="padding: 12px 20px; border-radius: 8px; cursor: pointer;">
+            <div style="display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap;">
+                <input type="text" value="{{ $virtualClass->meeting_url }}" readonly class="form-control" style="flex: 1;">
+                <button type="button" onclick="copyMeetingLink()" class="btn btn-secondary">
                     <i class="fa-solid fa-copy"></i> Copy
                 </button>
-                <a href="{{ $virtualClass->meeting_url }}" target="_blank"
-                   class="btn-add" style="padding: 12px 20px; border-radius: 8px; text-decoration: none; display: inline-flex; align-items: center;">
+                <a href="{{ $virtualClass->meeting_url }}" target="_blank" rel="noopener" class="btn btn-primary">
                     <i class="fa-solid fa-external-link-alt"></i> Open
                 </a>
             </div>
@@ -198,20 +194,20 @@
         <h3><i class="fa-solid fa-user-check"></i> Your Attendance</h3>
 
         @if($myAttendance)
-            <div style="padding: 16px; background: #f8fafc; border-radius: 8px; margin-top: 16px;">
+            <div class="clean-subcard" style="margin-top: 14px;">
                 <div class="modal-row">
                     <span>Status:</span>
                     <span>
                         @if($myAttendance->attendance_status === 'present')
-                            <span style="background: #dcfce7; color: #16a34a; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                            <span style="background: rgba(16,185,129,.16); color: #10b981; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
                                 <i class="fa-solid fa-check-circle"></i> Present
                             </span>
                         @elseif($myAttendance->attendance_status === 'late')
-                            <span style="background: #fef3c7; color: #d97706; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                            <span style="background: rgba(245,158,11,.16); color: #f59e0b; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
                                 <i class="fa-solid fa-clock"></i> Late
                             </span>
                         @else
-                            <span style="background: #fee2e2; color: #dc2626; padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600;">
+                            <span style="background: rgba(239,68,68,.16); color: #ef4444; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700;">
                                 <i class="fa-solid fa-times-circle"></i> Absent
                             </span>
                         @endif
@@ -240,10 +236,10 @@
                 @endif
             </div>
         @else
-            <div style="padding: 20px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px; margin-top: 16px;">
-                <i class="fa-solid fa-user-clock" style="font-size: 2rem; margin-bottom: 8px;"></i>
-                <div>Attendance not yet recorded</div>
-                <div style="font-size: 0.85rem; margin-top: 4px;">Join the meeting to record your attendance</div>
+            <div class="clean-subcard" style="padding: 20px; text-align: center; color: var(--dash-muted, #94a3b8); margin-top: 14px;">
+                <i class="fa-solid fa-user-clock" style="font-size: 1.8rem; margin-bottom: 8px; opacity: .75;"></i>
+                <div style="font-weight: 700; color: var(--dash-text, #eef4ff);">Attendance not yet recorded</div>
+                <div style="font-size: 0.82rem; margin-top: 4px;">Join the meeting to record your attendance</div>
             </div>
         @endif
     </div>
@@ -251,7 +247,7 @@
     <!-- Meeting Guidelines -->
     <div class="form-card">
         <h3><i class="fa-solid fa-lightbulb"></i> Meeting Guidelines</h3>
-        <ul style="margin-top: 16px; padding-left: 20px; color: #475569;">
+        <ul style="margin-top: 14px; padding-left: 20px; color: var(--dash-muted, #94a3b8); line-height: 1.65;">
             <li style="margin-bottom: 8px;">Join the meeting 5-10 minutes before the scheduled start time.</li>
             <li style="margin-bottom: 8px;">Test your microphone and camera before joining.</li>
             <li style="margin-bottom: 8px;">Ensure you have a stable internet connection.</li>

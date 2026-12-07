@@ -156,7 +156,7 @@ class QuestionLibraryController extends Controller
             });
         }
 
-        $questions = $query->orderByDesc('id')->paginate(20)->withQueryString();
+        $questions = $query->orderByDesc('id')->paginate(10)->withQueryString();
 
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
         $categories = QuestionCategory::orderBy('name')->get(['id', 'name', 'course_id']);

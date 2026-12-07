@@ -25,7 +25,7 @@
                         <span>·</span>
                         <span><i class="fa-solid fa-list-ol"></i> {{ $questionCount }} {{ \Illuminate\Support\Str::plural('Question', $questionCount) }}</span>
                         <span>·</span>
-                        <span><i class="fa-solid fa-rotate-right"></i> Attempt #{{ $inProgress->attempt_number }}</span>
+                        <span><i class="fa-solid fa-rotate-right"></i> Attempt {{ $inProgress->attempt_number }}</span>
                     </div>
                 </div>
             </div>

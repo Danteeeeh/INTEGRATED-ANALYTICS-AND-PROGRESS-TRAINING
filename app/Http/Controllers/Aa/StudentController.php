@@ -30,7 +30,7 @@ class StudentController extends Controller
             })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->orderBy('last_name')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         return view('aa.students.index', compact('students'));

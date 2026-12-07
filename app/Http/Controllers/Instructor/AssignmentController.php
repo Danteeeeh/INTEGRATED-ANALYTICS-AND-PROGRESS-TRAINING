@@ -42,7 +42,7 @@ class AssignmentController extends Controller
             })
             ->with(['class', 'module', 'rubric', 'submissions'])
             ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->paginate(10);
 
         return view('instructor.courses.assignments.index', compact('course', 'assignments'));
     }
@@ -226,7 +226,7 @@ class AssignmentController extends Controller
         $this->authorize('view', $assignment);
 
         $assignment->load('submissions.student');
-        $submissions = $assignment->submissions()->with('student', 'files')->paginate(20);
+        $submissions = $assignment->submissions()->with('student', 'files')->paginate(10);
 
         return view('instructor.courses.assignments.submissions', compact('course', 'assignment', 'submissions'));
     }

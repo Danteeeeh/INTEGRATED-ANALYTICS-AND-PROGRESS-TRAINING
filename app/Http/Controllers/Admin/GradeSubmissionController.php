@@ -31,7 +31,7 @@ class GradeSubmissionController extends Controller
             $query->where('class_id', $classId);
         }
 
-        $submissions = $query->latest('id')->paginate(20)->withQueryString();
+        $submissions = $query->latest('id')->paginate(10)->withQueryString();
 
         $stats = [
             'total' => GradeSubmission::count(),

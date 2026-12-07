@@ -58,7 +58,7 @@ class ModuleController extends Controller
             }
         }
 
-        $modules = $query->orderBy('course_id')->orderBy('position')->orderBy('id')->paginate(15);
+        $modules = $query->orderBy('course_id')->orderBy('position')->orderBy('id')->paginate(10);
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
 
         return view('admin.modules.index', compact('modules', 'courses'));

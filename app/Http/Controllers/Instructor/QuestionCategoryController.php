@@ -55,7 +55,7 @@ class QuestionCategoryController extends Controller
             $query->where('created_by', $user->id);
         }
 
-        $categories = $query->paginate(20)->withQueryString();
+        $categories = $query->paginate(10)->withQueryString();
 
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
 

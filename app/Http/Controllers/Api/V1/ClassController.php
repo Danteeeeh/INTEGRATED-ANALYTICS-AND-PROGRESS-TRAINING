@@ -37,7 +37,7 @@ class ClassController extends Controller
             $query->where('instructor_id', $request->instructor_id);
         }
 
-        $classes = $query->latest()->paginate($request->input('per_page', 15));
+        $classes = $query->latest()->paginate(min(10, max(1, (int) $request->input('per_page', 10))));
 
         return ClassResource::collection($classes);
     }

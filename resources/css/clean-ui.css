@@ -575,3 +575,297 @@ body.light-mode .alert-warning {
         min-height: 40px !important;
     }
 }
+
+/* ── 5. UNIFIED THEME-AWARE PAGINATION (ALL 4 ROLES) ──────────────────── */
+.pagination,
+.crud-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 14px 18px;
+    border-top: 1px solid var(--dash-line, rgba(148, 163, 184, .18));
+}
+
+.clean-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    width: 100%;
+}
+
+.clean-page-info {
+    font-size: .78rem;
+    color: var(--dash-muted, #94a3b8);
+}
+
+.clean-page-info strong {
+    color: var(--dash-text, #eef4ff);
+    font-weight: 700;
+}
+
+.clean-page-list {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.clean-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid var(--dash-line, rgba(148, 163, 184, .22));
+    background: rgba(148, 163, 184, .06);
+    color: var(--dash-text, #e2e8f0);
+    font-size: .78rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .14s ease;
+}
+
+.clean-page-btn i {
+    font-size: .68rem;
+}
+
+a.clean-page-btn:hover {
+    border-color: var(--clean-primary);
+    background: rgba(37, 99, 235, .14);
+    color: #93c5fd;
+    transform: translateY(-1px);
+}
+
+.clean-page-item.is-active .clean-page-btn {
+    border-color: var(--clean-primary);
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, .32);
+}
+
+.clean-page-item.is-disabled .clean-page-btn {
+    opacity: .42;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.clean-page-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 34px;
+    color: var(--dash-muted, #94a3b8);
+    font-weight: 700;
+}
+
+body.light-mode .clean-page-info {
+    color: #64748b;
+}
+body.light-mode .clean-page-info strong {
+    color: #0f172a;
+}
+body.light-mode .clean-page-btn {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #334155;
+}
+body.light-mode a.clean-page-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+body.light-mode .clean-page-item.is-active .clean-page-btn {
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .clean-pagination {
+        flex-direction: column;
+        align-items: center;
+    }
+    .clean-page-text {
+        display: none;
+    }
+}
+
+/* ── 6. DEEP INNER PAGES: LEGACY CARDS, KEY-VALUE ROWS & TABLES ───────── */
+.form-card,
+.table-card,
+.crud-card {
+    background: var(--dash-surface, #131b2e);
+    border: 1px solid var(--dash-line, rgba(148, 163, 184, .18));
+    color: var(--dash-text, #eef4ff);
+    margin-bottom: 20px;
+}
+
+.form-card > h3,
+.table-card > h3,
+.crud-header h3 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--dash-text, #eef4ff);
+    font-size: .98rem;
+    font-weight: 800;
+    letter-spacing: -.01em;
+}
+
+.modal-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 8px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--dash-line, rgba(148, 163, 184, .18));
+    color: var(--bcp-cyan-400, #62c9f5);
+    font-size: .74rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.modal-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(148, 163, 184, .1);
+    font-size: .85rem;
+}
+
+.modal-row:last-child {
+    border-bottom: 0;
+}
+
+.modal-row > span:first-child {
+    color: var(--dash-muted, #94a3b8);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.modal-row > span:last-child {
+    color: var(--dash-text, #eef4ff);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+body.light-mode .modal-section-title {
+    color: #2563eb;
+}
+
+body.light-mode .modal-row > span:first-child {
+    color: #64748b;
+}
+
+body.light-mode .modal-row > span:last-child {
+    color: #0f172a;
+}
+
+/* Inline code tags stay readable in dark mode */
+.content code {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: .82em;
+    background: rgba(148, 163, 184, .15);
+    color: var(--dash-text, #e2e8f0);
+}
+
+body.light-mode .content code {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+/* Smooth horizontal table scrollbars across all roles */
+.table-responsive,
+.user-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th {
+    padding: 11px 14px;
+    text-align: left;
+    font-size: .69rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--dash-muted, #94a3b8);
+    border-bottom: 1px solid var(--dash-line, rgba(148, 163, 184, .2));
+    white-space: nowrap;
+}
+
+.data-table td {
+    padding: 11px 14px;
+    font-size: .84rem;
+    color: var(--dash-text, #eef4ff);
+    border-bottom: 1px solid rgba(148, 163, 184, .1);
+    vertical-align: middle;
+}
+
+.data-table tbody tr:hover {
+    background: rgba(59, 130, 246, .06);
+}
+
+body.light-mode .data-table td {
+    color: #1e293b;
+}
+
+/* Subtle custom scrollbars */
+.sidebar-nav::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar,
+.user-table-wrap::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb,
+.table-responsive::-webkit-scrollbar-thumb,
+.user-table-wrap::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, .28);
+    border-radius: 999px;
+}
+
+/* Theme-aware subtle inner card helper used by upgraded sub-pages */
+.clean-subcard {
+    padding: 16px 18px;
+    border-radius: var(--clean-radius-md);
+    border: 1px solid var(--dash-line, rgba(148, 163, 184, .18));
+    background: rgba(148, 163, 184, .06);
+    color: var(--dash-text, #eef4ff);
+}
+
+body.light-mode .clean-subcard {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    color: #0f172a;
+}
+
+.clean-kpi-card {
+    padding: 18px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--dash-line, rgba(148, 163, 184, .2));
+    background: var(--dash-surface, #131b2e);
+    color: var(--dash-text, #eef4ff);
+}
+
+body.light-mode .clean-kpi-card {
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #0f172a;
+}

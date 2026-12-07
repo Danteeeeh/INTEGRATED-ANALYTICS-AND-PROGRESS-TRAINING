@@ -19,7 +19,7 @@ class GradeSubmissionController extends Controller
     {
         $submissions = GradeSubmission::with(['class.course', 'instructor'])
             ->latest('id')
-            ->paginate(20);
+            ->paginate(10);
 
         $stats = [
             'total' => GradeSubmission::count(),

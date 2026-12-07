@@ -59,7 +59,7 @@ class ChatbotTrainingController extends Controller
             }
         }
 
-        $knowledgeEntries = $knowledgeQuery->paginate(15)->withQueryString();
+        $knowledgeEntries = $knowledgeQuery->paginate(10)->withQueryString();
         $courses = Course::orderBy('code')->get(['id', 'code', 'title']);
 
         $stats = [

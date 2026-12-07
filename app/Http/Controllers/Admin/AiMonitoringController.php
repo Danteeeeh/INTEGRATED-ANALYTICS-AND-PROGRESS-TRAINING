@@ -31,7 +31,7 @@ class AiMonitoringController extends Controller
         $logs = $this->filteredQuery($request)
             ->with('user.role')
             ->latest('id')
-            ->paginate(25)
+            ->paginate(10)
             ->withQueryString();
 
         $summary = [

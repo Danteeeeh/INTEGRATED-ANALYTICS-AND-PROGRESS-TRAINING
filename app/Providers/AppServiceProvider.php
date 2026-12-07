@@ -72,6 +72,7 @@ use App\Policies\UserPreferencePolicy;
 use App\Policies\VirtualClassPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -279,6 +280,10 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('formatFileSize', function ($bytes) {
             return "<?php echo \\App\\Helpers\\FileHelper::formatFileSize($bytes); ?>";
         });
+
+        // Unified dark/light theme-aware pagination across all panels (Admin, AA, Faculty, Student).
+        Paginator::defaultView('vendor.pagination.clean');
+        Paginator::defaultSimpleView('vendor.pagination.clean');
 
         // Share unread notifications with every view (admin/instructor/student
         // shell). Memoized per request: composer('*') fires for every rendered

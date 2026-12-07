@@ -29,6 +29,7 @@ return new class extends Migration
                     $key = 'virtual_class:'.$virtualClass->id;
 
                     $values = [
+                        'virtual_class_id' => $virtualClass->id,
                         'class_id' => $virtualClass->class_id,
                         'academic_period_id' => $periodByClass[$virtualClass->class_id] ?? null,
                         'title' => $virtualClass->title,

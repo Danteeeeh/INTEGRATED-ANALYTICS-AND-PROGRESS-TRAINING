@@ -68,6 +68,19 @@
                             <td>{{ $vc->attendees->count() }}</td>
                             <td style="white-space:nowrap;">
                                 @if($vc->class)
+                                    @if($vc->canStart() && $vc->isLiveKit())
+                                        <form method="POST" action="{{ route('instructor.classes.virtual_classes.start', [$vc->class, $vc]) }}" style="display:inline;">
+                                            @csrf
+                                            <input type="hidden" name="join" value="1">
+                                            <button type="submit" class="btn btn-primary btn-sm">
+                                                <i class="fa-solid fa-video"></i> Start &amp; Join
+                                            </button>
+                                        </form>
+                                    @elseif($vc->isLiveKit() && $vc->status === 'ongoing' && ! $vc->hasEnded())
+                                        <a href="{{ route('instructor.classes.virtual_classes.room', [$vc->class, $vc]) }}" class="btn btn-primary btn-sm">
+                                            <i class="fa-solid fa-video"></i> Join Classroom
+                                        </a>
+                                    @endif
                                     <a href="{{ route('instructor.classes.virtual_classes.show', [$vc->class, $vc]) }}" class="btn btn-secondary btn-sm">
                                         <i class="fa-solid fa-eye"></i> View
                                     </a>
