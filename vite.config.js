@@ -38,6 +38,7 @@ export default defineConfig({
                 'resources/css/student-progress-ui.css',
                 'resources/css/lms-polish.css',
                 'resources/css/sidebar-layout-fix.css',
+                'resources/css/clean-ui.css',
             ],
             refresh: true,
         }),
