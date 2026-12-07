@@ -29,7 +29,7 @@ class GradeWorkflowService
 
     public function ensureSheet(ClassModel $class, User $actor): GradeSheet
     {
-        $periodId = $class->academic_period_id ?? $class->course?->academic_period_id;
+        $periodId = $this->schemes->resolvePeriodId($class);
 
         if (! $periodId) {
             throw ValidationException::withMessages([
@@ -37,13 +37,7 @@ class GradeWorkflowService
             ]);
         }
 
-        $scheme = $this->schemes->activeFor($class, $periodId);
-
-        if (! $scheme) {
-            throw ValidationException::withMessages([
-                'grading_scheme' => 'Configure the WW/PT/QA weights before computing grades.',
-            ]);
-        }
+        $scheme = $this->schemes->ensureActiveFor($class, $actor, $periodId);
 
         $sheet = GradeSheet::firstOrCreate(
             [

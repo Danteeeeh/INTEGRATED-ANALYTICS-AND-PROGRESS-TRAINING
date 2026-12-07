@@ -656,4 +656,28 @@ class AdvancedGradingTest extends TestCase
         $this->assertSame(86.5, $result['initial_grade']);
         $this->assertSame(1.5, $result['final_grade']);
     }
+
+    public function test_opening_grade_sheet_without_preconfigured_scheme_auto_initializes_default_weights(): void
+    {
+        $this->assertDatabaseMissing('grading_schemes', ['class_id' => $this->class->id]);
+
+        $response = $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.gradebook.sheet.show', $this->class));
+
+        $response->assertOk()
+            ->assertSee('Grade Sheet')
+            ->assertSee('WW 30%')
+            ->assertSee('PT 50%')
+            ->assertSee('QA 20%')
+            ->assertDontSee('Configure the WW/PT/QA weights before computing grades.');
+
+        $this->assertDatabaseHas('grading_schemes', [
+            'class_id' => $this->class->id,
+            'version' => 1,
+            'ww_weight' => 30.0,
+            'pt_weight' => 50.0,
+            'qa_weight' => 20.0,
+            'status' => GradingScheme::STATUS_ACTIVE,
+        ]);
+    }
 }

@@ -13,6 +13,17 @@
 
 @if($__env->hasSection('sidebar'))
     @yield('sidebar')
+    <script>
+        (function () {
+            try {
+                var nav = document.querySelector('#sidebar .sidebar-nav');
+                if (!nav) return;
+                var roleKey = Array.prototype.find.call(document.body.classList, function (c) { return c.indexOf('role-') === 0; }) || 'default';
+                var saved = parseInt(sessionStorage.getItem('lms-sidebar-scroll-' + roleKey) || '', 10);
+                if (!isNaN(saved) && saved > 0) nav.scrollTop = saved;
+            } catch (_) {}
+        })();
+    </script>
 @endif
 
 <div class="main">
@@ -20,7 +31,18 @@
         <button type="button" class="hamburger" id="hamburgerBtn" aria-expanded="true" aria-controls="sidebar" aria-label="Hide sidebar" title="Hide sidebar">
             <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
-        <a class="bcp-topbar-brand" href="{{ url('/') }}" aria-label="{{ config('app.name') }} home">
+        @php
+            $topbarHomeUrl = auth()->check()
+                ? match (auth()->user()->role?->slug) {
+                    \App\Models\Role::ADMIN => route('admin.dashboard'),
+                    \App\Models\Role::INSTRUCTOR => route('instructor.dashboard'),
+                    \App\Models\Role::AA_STAFF => route('aa.dashboard'),
+                    \App\Models\Role::STUDENT => route('student.dashboard'),
+                    default => url('/'),
+                }
+                : url('/');
+        @endphp
+        <a class="bcp-topbar-brand" href="{{ $topbarHomeUrl }}" aria-label="{{ config('app.name') }} dashboard">
             <img src="{{ asset('images/BCP_LOGO.png') }}" alt="BCP logo">
             <span>Bestlink College of the Philippines</span>
         </a>
@@ -189,7 +211,11 @@ document.addEventListener('DOMContentLoaded', function() {
             sidebar.classList.toggle('collapsed');
             syncSidebarState();
         });
-        window.addEventListener('resize', syncSidebarForViewport);
+        if (typeof mobileQuery.addEventListener === 'function') {
+            mobileQuery.addEventListener('change', syncSidebarForViewport);
+        } else {
+            window.addEventListener('resize', syncSidebarForViewport);
+        }
         syncSidebarForViewport();
     }
 
@@ -281,6 +307,43 @@ document.addEventListener('DOMContentLoaded', function() {
             expandableLink.setAttribute('aria-expanded', 'true');
             nestedList.classList.remove('hidden');
         }
+    }
+
+    // Preserve sidebar scroll position across page navigation (all roles) and keep active nav link visible without scrolling main page.
+    const sidebarNav = document.querySelector('#sidebar .sidebar-nav');
+    if (sidebarNav) {
+        const roleKey = Array.from(document.body.classList).find(function (c) { return c.startsWith('role-'); }) || 'default';
+        const scrollKey = 'lms-sidebar-scroll-' + roleKey;
+
+        const saveSidebarScroll = function () {
+            try { sessionStorage.setItem(scrollKey, String(Math.round(sidebarNav.scrollTop))); } catch (_) {}
+        };
+
+        try {
+            const savedScroll = parseInt(sessionStorage.getItem(scrollKey) || '', 10);
+            if (!Number.isNaN(savedScroll) && savedScroll >= 0) {
+                sidebarNav.scrollTop = savedScroll;
+            }
+        } catch (_) {}
+
+        const activeNavLink = sidebarNav.querySelector('.nav-item.active .nav-link, .nav-link[aria-current="page"]');
+        if (activeNavLink) {
+            const navRect = sidebarNav.getBoundingClientRect();
+            const linkRect = activeNavLink.getBoundingClientRect();
+            const pad = 18;
+            if (linkRect.top < navRect.top + pad) {
+                sidebarNav.scrollTop -= (navRect.top + pad - linkRect.top);
+            } else if (linkRect.bottom > navRect.bottom - pad) {
+                sidebarNav.scrollTop += (linkRect.bottom - (navRect.bottom - pad));
+            }
+            saveSidebarScroll();
+        }
+
+        sidebarNav.addEventListener('scroll', saveSidebarScroll, { passive: true });
+        sidebarNav.querySelectorAll('a.nav-link').forEach(function (link) {
+            link.addEventListener('click', saveSidebarScroll);
+        });
+        window.addEventListener('pagehide', saveSidebarScroll);
     }
 
     // Prevent duplicate submissions and give every POST/PUT/DELETE form immediate feedback.
@@ -406,7 +469,9 @@ document.addEventListener('DOMContentLoaded', function() {
 (function () {
     // Disable submit buttons while their (non-download) form is submitting
     document.querySelectorAll('form').forEach(function (form) {
-        form.addEventListener('submit', function () {
+        if (form.hasAttribute('data-no-loading') || form.dataset.noLoading === 'true') return;
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
             var btn = form.querySelector('button[type="submit"]');
             if (!btn || btn.disabled) return;
             btn.disabled = true;
@@ -597,6 +662,7 @@ document.addEventListener('DOMContentLoaded', function() {
 @endif
 @endauth
 
+@include('components.student-chatbot-shortcut')
 @include('components.inactivity-watchdog')
 </body>
 </html>

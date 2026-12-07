@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\LiveKitTokenService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class SecurityHeaders
 {
@@ -31,11 +33,23 @@ class SecurityHeaders
         // everything else is locked to this origin plus the embeds in use.
         if (! app()->environment('local')) {
             $connectSrc = "'self'";
-            $livekitUrl = (string) config('services.livekit.url', '');
+            $livekitUrl = '';
+            try {
+                $livekitUrl = app(LiveKitTokenService::class)->serverUrl();
+            } catch (Throwable) {
+                $livekitUrl = (string) config('services.livekit.url', '');
+            }
             if ($livekitUrl !== '') {
                 $host = parse_url($livekitUrl, PHP_URL_HOST);
+                $port = parse_url($livekitUrl, PHP_URL_PORT);
+                $scheme = strtolower((string) parse_url($livekitUrl, PHP_URL_SCHEME));
                 if ($host) {
-                    $connectSrc .= ' https://'.$host.' wss://'.$host;
+                    $authority = $port ? $host.':'.$port : $host;
+                    if ($scheme === 'ws' || $scheme === 'http') {
+                        $connectSrc .= ' http://'.$authority.' ws://'.$authority;
+                    } else {
+                        $connectSrc .= ' https://'.$authority.' wss://'.$authority;
+                    }
                 }
             }
 

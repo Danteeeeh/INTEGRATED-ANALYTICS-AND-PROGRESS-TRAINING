@@ -72,8 +72,8 @@ class AssistantController extends Controller
 
         $conversation = null;
         if (! empty($validated['conversation_id']) && Schema::hasTable('ai_chat_conversations')) {
-            $conversation = AiChatConversation::findOrFail((int) $validated['conversation_id']);
-            if ($conversation->user_id !== $request->user()->id) {
+            $conversation = AiChatConversation::find((int) $validated['conversation_id']);
+            if ($conversation !== null && $conversation->user_id !== $request->user()->id) {
                 abort(403, 'You do not have access to this conversation.');
             }
         }

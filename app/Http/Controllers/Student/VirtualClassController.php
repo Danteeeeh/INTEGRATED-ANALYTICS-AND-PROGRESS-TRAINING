@@ -60,24 +60,49 @@ class VirtualClassController extends Controller
             app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $class->course_id, 'virtual_classes');
         }
 
+        $allClassMeetings = VirtualClass::where('class_id', $class->id)
+            ->orderBy('meeting_date')
+            ->orderBy('start_time')
+            ->get();
+        $allClassMeetings->each->syncStatus();
+
         $virtualClasses = VirtualClass::where('class_id', $class->id)
             ->with(['instructor', 'attendees' => function ($q) use ($studentId) {
                 $q->where('user_id', $studentId);
             }])
+            ->orderByRaw("CASE WHEN status = 'ongoing' THEN 0 WHEN status = 'scheduled' THEN 1 WHEN status = 'completed' THEN 2 ELSE 3 END")
             ->orderBy('meeting_date', 'asc')
             ->orderBy('start_time', 'asc')
             ->paginate(10);
 
+        $liveSession = $allClassMeetings->first(fn (VirtualClass $vc) => $vc->studentCanJoin() && $vc->isLiveNow());
+        $attendedCount = VirtualClassAttendee::whereIn('virtual_class_id', $allClassMeetings->pluck('id'))
+            ->where('user_id', $studentId)
+            ->whereIn('attendance_status', [VirtualClassAttendee::STATUS_PRESENT, VirtualClassAttendee::STATUS_LATE])
+            ->count();
+
+        $summary = [
+            'total' => $allClassMeetings->count(),
+            'live' => $allClassMeetings->filter(fn (VirtualClass $vc) => $vc->isLiveNow())->count(),
+            'upcoming' => $allClassMeetings->filter(fn (VirtualClass $vc) => $vc->status === VirtualClass::STATUS_SCHEDULED && ! $vc->hasEnded())->count(),
+            'completed' => $allClassMeetings->where('status', VirtualClass::STATUS_COMPLETED)->count(),
+            'attended' => $attendedCount,
+        ];
+
         // A broken video setup is worth knowing about while scanning the list,
         // not only after opening a class. One warning for the page, drawn from
-        // every meeting of this class rather than just the visible page (this
-        // list is oldest-first, so an upcoming meeting may be on a later page).
+        // every meeting of this class rather than just the visible page.
         // The "could still be joined" rule lives in diagnoseForClass.
-        $livekitProblem = $tokens->diagnoseForClasses(
-            VirtualClass::where('class_id', $class->id)->orderBy('meeting_date')->get()
-        );
+        $livekitProblem = $tokens->diagnoseForClasses($allClassMeetings);
 
-        return view('student.virtual_classes.index', compact('class', 'enrollment', 'virtualClasses', 'livekitProblem'));
+        return view('student.virtual_classes.index', compact(
+            'class',
+            'enrollment',
+            'virtualClasses',
+            'livekitProblem',
+            'liveSession',
+            'summary'
+        ));
     }
 
     public function show(ClassModel $class, VirtualClass $virtualClass, LiveKitTokenService $tokens): View

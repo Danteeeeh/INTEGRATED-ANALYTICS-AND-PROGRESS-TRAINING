@@ -135,6 +135,7 @@
                     </div>
                 </div>
                 @if($aaSyncRecent->isNotEmpty())
+                    <div class="table-responsive">
                     <table class="crud-table">
                         <thead>
                             <tr>
@@ -165,6 +166,7 @@
                             @endforeach
                         </tbody>
                     </table>
+                    </div>
                 @else
                     <ul class="dash-list">
                         <li class="dash-list-empty"><i class="fa-solid fa-rotate"></i> No synchronization runs recorded yet.</li>
@@ -194,31 +196,6 @@
                     <li><a href="{{ route('aa.enrollments.index') }}"><i class="fa-solid fa-user-plus"></i> Enrolment records <span class="dash-link-go">View <i class="fa-solid fa-arrow-right"></i></span></a></li>
                 </ul>
             </section>
-
-            <section class="dash-panel">
-                <div class="dash-panel-head">
-                    <h4><i class="fa-solid fa-clock-rotate-left"></i> Recent system updates</h4>
-                    <span class="panel-count">{{ $aaSyncRecent->count() }}</span>
-                </div>
-                <ul class="dash-list">
-                    @forelse($aaSyncRecent as $log)
-                        <li class="dash-list-item">
-                            <span class="dash-list-icon {{ $log->status === 'success' ? 'i-green' : ($log->status === 'failed' ? 'i-rose' : 'i-amber') }}">
-                                <i class="fa-solid {{ $log->status === 'success' ? 'fa-circle-check' : ($log->status === 'failed' ? 'fa-circle-exclamation' : 'fa-clock') }}"></i>
-                            </span>
-                            <div class="dash-list-body">
-                                <p class="dash-list-title">Sync {{ ucfirst($log->status) }}</p>
-                                <p class="dash-list-sub">{{ ($log->records_created ?? 0) }} new · {{ ($log->records_updated ?? 0) }} updated · {{ ($log->records_failed ?? 0) }} failed</p>
-                            </div>
-                            <div class="dash-list-meta">
-                                <span class="dash-list-date">{{ $log->started_at?->diffForHumans() }}</span>
-                            </div>
-                        </li>
-                    @empty
-                        <li class="dash-list-empty"><i class="fa-solid fa-clock"></i> No updates recorded yet</li>
-                    @endforelse
-                </ul>
-            </section>
         </div>
     </div>
 
@@ -237,6 +214,7 @@
                     <h4><i class="fa-solid fa-book"></i> Courses by enrollment</h4>
                     <a href="{{ route('aa.courses.index') }}" class="view-all">View all courses</a>
                 </div>
+                <div class="table-responsive">
                 <table class="crud-table">
                     <thead>
                         <tr>
@@ -249,7 +227,7 @@
                     <tbody>
                         @forelse($courseOverview as $course)
                             <tr>
-                                <td>{{ $course->title }}</td>
+                                <td><a href="{{ route('aa.courses.show', $course) }}" style="color:var(--dash-cyan);font-weight:600;text-decoration:none;">{{ $course->title }}</a></td>
                                 <td>{{ $course->code }}</td>
                                 <td style="text-align:center;">{{ $course->classes_count }}</td>
                                 <td style="text-align:center;">{{ $course->enrollments_count }}</td>
@@ -259,6 +237,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
             </section>
         </div>
 

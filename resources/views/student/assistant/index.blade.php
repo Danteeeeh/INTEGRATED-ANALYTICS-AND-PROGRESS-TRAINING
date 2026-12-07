@@ -572,7 +572,11 @@
         })
         .then(function (r) {
             if (r.ok) return r.json();
-            return Promise.reject(new Error('HTTP ' + r.status));
+            return r.json().catch(function () { return null; }).then(function (body) {
+                const err = new Error((body && body.message) ? body.message : ('HTTP ' + r.status));
+                err.status = r.status;
+                throw err;
+            });
         })
         .then(function (data) {
             const reply = (data && data.reply) || 'Sorry, I could not answer that right now.';
@@ -605,6 +609,12 @@
         .catch(function (err) {
             if (err && err.name === 'AbortError') {
                 pending.contentEl.innerHTML = '<em>Generation stopped.</em>';
+            } else if (err && err.status === 419) {
+                pending.contentEl.textContent = 'Your session expired. Please refresh the page and try again.';
+            } else if (err && err.status === 429) {
+                pending.contentEl.textContent = 'You are sending messages too quickly. Please wait a few seconds and try again.';
+            } else if (err && err.status === 422 && err.message) {
+                pending.contentEl.textContent = err.message;
             } else {
                 console.error('Chat error:', err);
                 pending.contentEl.textContent = 'Something went wrong while contacting the assistant. Please try again.';
@@ -839,6 +849,7 @@
         if (openBtn) loadConversation(Number(openBtn.dataset.conversationId));
     });
 
+    setBusy(false);
     hydrateExistingMarkdown();
     scrollToBottom(false);
 })();
@@ -941,6 +952,7 @@ body.light-mode .gpt-mode-pill:not(.is-active):hover { color: #0f172a; }
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     box-shadow: 0 6px 18px rgba(0,0,0,.28);
 }
+.gpt-scroll-btn[hidden] { display: none !important; }
 body.light-mode .gpt-scroll-btn { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
 
 .gpt-welcome { margin: auto; max-width: 680px; text-align: center; padding: 18px 8px; }
@@ -1030,6 +1042,7 @@ body.light-mode .gpt-textarea { color: #0f172a !important; }
     width: 38px; height: 38px; min-height: 38px !important; border-radius: 10px; border: none;
     color: #fff; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
 }
+.gpt-send-btn[hidden], .gpt-stop-btn[hidden] { display: none !important; }
 .gpt-send-btn { background: #2563eb; }
 .gpt-send-btn:hover:not(:disabled) { background: #1d4ed8; }
 .gpt-stop-btn { background: #e11d48; }

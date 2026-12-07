@@ -28,7 +28,7 @@ class F2fGradingService
 
     public function activeSheet(ClassModel $class): ?GradeSheet
     {
-        $periodId = $class->academic_period_id ?? $class->course?->academic_period_id;
+        $periodId = $this->schemes->resolvePeriodId($class);
 
         return GradeSheet::query()
             ->where('class_id', $class->id)
@@ -332,15 +332,14 @@ class F2fGradingService
         $recomputeNote = null;
 
         if ($recomputeSheet) {
-            $periodId = $class->academic_period_id ?? $class->course?->academic_period_id;
-            $scheme = $periodId ? $this->schemes->activeFor($class, $periodId) : null;
+            $periodId = $this->schemes->resolvePeriodId($class);
 
-            if ($periodId && $scheme) {
+            if ($periodId) {
                 $sheet = $this->workflow->ensureSheet($class, $actor);
                 $this->workflow->compute($sheet, $actor);
                 $recomputed = true;
             } else {
-                $recomputeNote = 'F2F scores saved. Configure a WW/PT/QA Grading Scheme to compute the Grade Sheet.';
+                $recomputeNote = 'F2F scores saved. Assign an academic period to compute the Grade Sheet.';
             }
         }
 

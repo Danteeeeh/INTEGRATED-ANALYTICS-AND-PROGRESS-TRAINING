@@ -270,8 +270,8 @@ class AIAssistantService
                 'role' => AiChatMessage::ROLE_ASSISTANT,
                 'content' => $reply,
                 'source' => $mode === 'llm' ? AiUsageLog::SOURCE_EXTERNAL_API : AiUsageLog::SOURCE_LOCAL_FEATURE,
-                'provider' => $mode === 'llm' ? $provider : null,
-                'model' => $mode === 'llm' ? $model : null,
+                'provider' => ($mode === 'llm' && $provider !== null) ? Str::limit((string) $provider, 40, '') : null,
+                'model' => ($mode === 'llm' && $model !== null) ? Str::limit((string) $model, 80, '') : null,
                 'tokens_used' => $tokensUsed,
                 'metadata' => [
                     'mode' => $mode,
@@ -485,7 +485,7 @@ class AIAssistantService
     ): array {
         $activeEnrollments = $student->enrollments()
             ->where('status', 'active')
-            ->with('class:id,course_id,class_code')
+            ->with('class:id,course_id,code')
             ->get();
 
         $allClassIds = $activeEnrollments->pluck('class_id')->filter()->values();
@@ -524,11 +524,11 @@ class AIAssistantService
             ? Quiz::whereIn('class_id', $effectiveClassIds)
                 ->where('status', 'published')
                 ->where(function ($q) {
-                    $q->whereNull('available_until')->orWhere('available_until', '>=', Carbon::now());
+                    $q->whereNull('availability_until')->orWhere('availability_until', '>=', Carbon::now());
                 })
-                ->orderBy('available_until')
+                ->orderBy('availability_until')
                 ->limit(5)
-                ->get(['id', 'class_id', 'title', 'available_until'])
+                ->get(['id', 'class_id', 'title', 'availability_until'])
             : collect();
 
         $knowledgeMatches = $this->searchSchoolKnowledge($message, $searchCourseIds, true);
@@ -608,7 +608,7 @@ class AIAssistantService
 
         if ($upcomingQuizzes->isNotEmpty()) {
             $quizLines = $upcomingQuizzes->map(function ($q) {
-                $due = $q->available_until ? 'until '.$q->available_until->format('M d, Y') : 'open';
+                $due = $q->availability_until ? 'until '.$q->availability_until->format('M d, Y') : 'open';
 
                 return "- {$q->title} ({$due})";
             })->implode("\n");

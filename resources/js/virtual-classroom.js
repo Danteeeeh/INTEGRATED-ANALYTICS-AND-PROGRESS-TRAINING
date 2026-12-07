@@ -280,7 +280,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             lobbyStream = await navigator.mediaDevices.getUserMedia({ video: lobbyCamOn, audio: lobbyMicOn });
             lobbyStream.getVideoTracks().forEach(t => t.enabled = lobbyCamOn); lobbyStream.getAudioTracks().forEach(t => t.enabled = lobbyMicOn);
             el.lobbyVideo.srcObject = lobbyStream; el.lobbyVideo.hidden = !lobbyCamOn; el.lobbyAvatar.hidden = lobbyCamOn;
-            if (el.lobbyDeviceState) el.lobbyDeviceState.textContent = lobbyCamOn || lobbyMicOn ? 'Preview ready â€” join when you are ready' : 'Joining with camera and microphone off';
+            if (el.lobbyDeviceState) el.lobbyDeviceState.textContent = lobbyCamOn || lobbyMicOn ? 'Preview ready — join when you are ready' : 'Joining with camera and microphone off';
             el.lobbyHint.textContent = lobbyCamOn || lobbyMicOn ? 'Preview on. Leave them off to join silently.' : 'All devices off — join muted.';
             return true;
         } catch (e) { lobbyStream = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false; el.lobbyHint.textContent = 'Camera/microphone unavailable or denied — join anyway with chat.'; return false; }
@@ -292,16 +292,35 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     setLobbyControlState();
 
     /* ── Join / reconnect ── */
+    function setLobbyError(message) {
+        if (!el.lobbyHint) return;
+        el.lobbyHint.textContent = message || '';
+        el.lobbyHint.classList.toggle('is-error', Boolean(message));
+    }
+
     async function join() {
-        if (connecting || leaving) return; connecting = true; failQuietly = false; el.join.disabled = true; setMeetingState('connecting', 'Joiningâ€¦');
+        if (connecting || leaving) return; connecting = true; failQuietly = false; el.join.disabled = true; setMeetingState('connecting', 'Joining…'); setLobbyError('');
         if (room) { failQuietly = true; try { await room.disconnect(); } catch (_) { } failQuietly = false; room = null; }
         tiles.forEach(t => t.remove()); tiles.clear(); spotlightKey = null; el.videoGrid.classList.remove('single', 'spotlight-mode');
         stopLobbyPreview(); setStatus('Requesting access token…');
         let data;
         try {
             const r = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}', credentials: 'same-origin' });
-            data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.message || ('Token failed ' + r.status)); if (!data.url || !data.token) throw new Error('No valid token returned.');
-        } catch (e) { connecting = false; el.join.disabled = false; setMeetingState('error', 'Join failed'); el.join.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again'; setStatus(e.message, true); return; }
+            const rawText = await r.text().catch(() => '');
+            try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = {}; }
+            if (!r.ok) {
+                let errMsg = data && typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
+                if (!errMsg && r.status === 503) {
+                    errMsg = 'Virtual classroom service unavailable (503). Verify LiveKit URL, API Key, and API Secret in Super Admin → Settings → Virtual Classroom (LiveKit).';
+                } else if (!errMsg && r.status === 419) {
+                    errMsg = 'Your session expired (419). Reload this page and click Join classroom again.';
+                } else if (!errMsg) {
+                    errMsg = 'Token failed ' + r.status;
+                }
+                throw new Error(errMsg);
+            }
+            if (!data.url || !data.token) throw new Error('No valid token returned.');
+        } catch (e) { connecting = false; el.join.disabled = false; setMeetingState('error', 'Join failed'); el.join.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again'; setStatus(e.message, true); setLobbyError(e.message); return; }
         setStatus('Connecting to classroom…');
         room = new Room({ adaptiveStream: true, dynacast: true });
         room.on(RoomEvent.Connected, () => {
@@ -372,9 +391,13 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             const detail = sanitizeConnectionError(raw);
             const statusSuffix = e?.status ? 'HTTP ' + e.status + ': ' + detail : detail;
             if (isTokenRejectionError(e, raw)) {
-                setStatus('Token rejected (' + statusSuffix + '). Check LIVEKIT_API_KEY / LIVEKIT_API_SECRET / LIVEKIT_URL (no extra spaces or quotes) and server clock sync, then run "php artisan config:clear".', true);
+                const msg = 'Token rejected (' + statusSuffix + '). Check LIVEKIT_API_KEY / LIVEKIT_API_SECRET / LIVEKIT_URL (no extra spaces or quotes) and server clock sync, then run "php artisan config:clear".';
+                setStatus(msg, true);
+                setLobbyError(msg);
             } else {
-                setStatus('Connection failed (' + statusSuffix + ').', true);
+                const msg = 'Connection failed (' + statusSuffix + ').';
+                setStatus(msg, true);
+                setLobbyError(msg);
             }
             failQuietly = true;
             try { await room.disconnect(); } catch (_) { }

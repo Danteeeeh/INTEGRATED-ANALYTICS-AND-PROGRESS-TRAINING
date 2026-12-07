@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /**
  * Tiny endpoints that used to be route closures. Closures prevent
@@ -11,9 +13,23 @@ use Illuminate\Http\RedirectResponse;
  */
 class MiscController extends Controller
 {
-    public function home(): RedirectResponse
+    public function home(Request $request): RedirectResponse
     {
-        return redirect()->route('login');
+        $user = $request->user();
+
+        if (! $user) {
+            return redirect()->route('login');
+        }
+
+        $routeName = match ($user->role?->slug) {
+            Role::ADMIN => 'admin.dashboard',
+            Role::INSTRUCTOR => 'instructor.dashboard',
+            Role::AA_STAFF => 'aa.dashboard',
+            Role::STUDENT => 'student.dashboard',
+            default => 'login',
+        };
+
+        return redirect()->route($routeName);
     }
 
     public function refreshCsrf(): JsonResponse

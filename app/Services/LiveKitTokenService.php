@@ -177,6 +177,13 @@ class LiveKitTokenService
         $key = $this->apiKey();
         $secret = $this->apiSecret();
 
+        $db = LiveKitSetting::current();
+        if ($secret === '' && $db !== null && $db->hasStoredSecret() && $db->safeApiSecret() === null) {
+            return 'The saved LiveKit API secret in the database could not be decrypted (APP_KEY may have changed). '
+                .'Re-enter and save your LiveKit API secret in Super Admin → Settings → Virtual Classroom (LiveKit), '
+                .'or clear the database override to use HostForge environment variables.';
+        }
+
         $missing = [];
         if ($url === '') $missing[] = 'LIVEKIT_URL';
         if ($key === '') $missing[] = 'LIVEKIT_API_KEY';
@@ -366,6 +373,15 @@ class LiveKitTokenService
         }
 
         if (in_array($response->status(), [401, 403], true)) {
+            $body = (string) $response->body();
+
+            // An HTML 403 page (e.g. Cloudflare / WAF / reverse proxy blocking
+            // server-side PHP probes) is not a LiveKit token rejection; fall
+            // back to the locally signed token so the browser can connect.
+            if ($response->status() === 403 && $this->looksLikeHtmlProxyResponse($body)) {
+                return $token;
+            }
+
             $measuredOffset = $this->extractClockOffsetFromResponse($response);
 
             if ($measuredOffset !== null && abs($measuredOffset - $offset) > 5) {
@@ -373,7 +389,7 @@ class LiveKitTokenService
                 $calibratedToken = $this->createJoinToken($user, $virtualClass, $measuredOffset);
                 $retryResponse = $this->probeValidationEndpoint($calibratedToken);
 
-                if ($retryResponse === null || $retryResponse->successful()) {
+                if ($retryResponse === null || $retryResponse->successful() || $retryResponse->status() === 404) {
                     return $calibratedToken;
                 }
 
@@ -621,14 +637,18 @@ class LiveKitTokenService
     protected function probeValidationEndpoint(string $token): ?Response
     {
         try {
-            $response = Http::withToken($token)
-                ->timeout(3)
-                ->withHeaders(['Accept' => 'application/json, text/plain;q=0.9, */*;q=0.8'])
+            // Match livekit-client's own /rtc/validate request: pass access_token
+            // in the query string without a duplicate Authorization header.
+            $response = Http::timeout(3)
+                ->withHeaders([
+                    'Accept' => 'application/json, text/plain;q=0.9, */*;q=0.8',
+                    'User-Agent' => 'LMS-LiveKit-Validator/1.0',
+                ])
                 ->get($this->validateUrl(), [
                     'access_token' => $token,
                     'auto_subscribe' => '1',
                     'sdk' => 'js',
-                    'protocol' => '15',
+                    'protocol' => '16',
                 ]);
 
             if ($response->serverError()) {
@@ -641,6 +661,11 @@ class LiveKitTokenService
 
             return null;
         }
+    }
+
+    protected function looksLikeHtmlProxyResponse(string $body): bool
+    {
+        return preg_match('/<!doctype\s+html|<html\b|<head\b|<body\b/i', $body) === 1;
     }
 
     protected function extractClockOffsetFromResponse(Response $response): ?int

@@ -137,9 +137,11 @@ class SettingController extends Controller
         }
 
         $record->url = $url !== '' ? $url : null;
-        $record->api_key = filled($validated['livekit_api_key'] ?? null)
-            ? trim((string) $validated['livekit_api_key'])
-            : null;
+        if (filled($validated['livekit_api_key'] ?? null)) {
+            $record->api_key = trim((string) $validated['livekit_api_key']);
+        } elseif ($url === '') {
+            $record->api_key = null;
+        }
 
         $secretUpdated = false;
         if (filled($validated['livekit_api_secret'] ?? null)) {
@@ -147,7 +149,7 @@ class SettingController extends Controller
             $secretUpdated = true;
         }
 
-        $record->verify_token = $request->boolean('livekit_verify_token', true);
+        $record->verify_token = $request->boolean('livekit_verify_token', false);
         $record->updated_by = $request->user()->id;
         $record->save();
 

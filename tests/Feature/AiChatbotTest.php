@@ -11,11 +11,13 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\Lesson;
 use App\Models\Module;
+use App\Models\Quiz;
 use App\Models\User;
 use Database\Seeders\AiChatbotSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -522,5 +524,170 @@ class AiChatbotTest extends TestCase
         foreach (['gemini', 'groq', 'openrouter', 'cerebras', 'huggingface', 'mistral', 'github_models', 'nvidia', 'sambanova', 'ollama'] as $expected) {
             $this->assertContains($expected, $freeProviders);
         }
+    }
+
+    public function test_enrolled_student_grounding_uses_valid_mysql_columns_and_includes_published_quizzes(): void
+    {
+        config([
+            'ai_usage.integration.provider' => 'groq',
+            'ai_usage.integration.model' => 'llama-3.3-70b-versatile',
+            'ai_usage.integration.api_key' => 'gsk-test-key',
+        ]);
+
+        $course = Course::factory()->create([
+            'code' => 'IT-204',
+            'title' => 'Web Engineering',
+            'status' => 'published',
+        ]);
+        $class = ClassModel::factory()->create([
+            'course_id' => $course->id,
+            'instructor_id' => $this->instructor->id,
+            'code' => 'IT204-A',
+        ]);
+        Enrollment::factory()->create([
+            'student_id' => $this->student->id,
+            'class_id' => $class->id,
+            'status' => 'active',
+        ]);
+        Quiz::create([
+            'class_id' => $class->id,
+            'title' => 'HTTP & REST Quiz',
+            'slug' => 'http-rest-quiz',
+            'status' => Quiz::STATUS_PUBLISHED,
+            'availability_until' => now()->addDays(3),
+            'created_by' => $this->instructor->id,
+        ]);
+
+        Http::fake([
+            'https://api.groq.com/openai/v1/chat/completions' => Http::response([
+                'model' => 'llama-3.3-70b-versatile',
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Focus on HTTP & REST Quiz first.']]],
+                'usage' => ['prompt_tokens' => 120, 'completion_tokens' => 15, 'total_tokens' => 135],
+            ], 200),
+        ]);
+
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+
+        $response = $this->actingAs($this->student)
+            ->postJson(route('student.assistant.store'), [
+                'message' => 'What quizzes do I have coming up?',
+                'course_id' => $course->id,
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('mode', 'llm')
+            ->assertJsonPath('provider', 'groq');
+
+        $allSql = implode("\n", $queries);
+        $this->assertStringNotContainsString('class_code', $allSql);
+        $this->assertStringNotContainsString('available_until', $allSql);
+        $this->assertStringContainsString('availability_until', $allSql);
+
+        Http::assertSent(function ($request) {
+            $system = $request['messages'][0]['content'] ?? '';
+
+            return str_contains($system, 'HTTP & REST Quiz')
+                && str_contains($system, 'IT-204: Web Engineering');
+        });
+
+        // A stale/deleted conversation_id falls back cleanly to a fresh thread
+        $stale = $this->actingAs($this->student)
+            ->postJson(route('student.assistant.store'), [
+                'message' => 'Start fresh if old thread is gone',
+                'conversation_id' => 999999,
+            ]);
+
+        $stale->assertOk()->assertJsonPath('mode', 'llm');
+        $this->assertNotNull($stale->json('conversation_id'));
+    }
+
+    public function test_gemini_client_merges_consecutive_user_turns_and_skips_thought_parts(): void
+    {
+        config([
+            'ai_usage.integration.provider' => 'gemini',
+            'ai_usage.integration.model' => 'gemini-2.5-flash',
+            'ai_usage.integration.api_key' => 'AIza-test-gemini',
+        ]);
+
+        // Simulate an interrupted thread that already has an orphaned user message
+        $conversation = AiChatConversation::create([
+            'user_id' => $this->student->id,
+            'title' => 'Interrupted thread',
+            'last_message_at' => now(),
+        ]);
+        $conversation->messages()->create([
+            'role' => 'user',
+            'content' => 'Previous failed message',
+            'source' => AiUsageLog::SOURCE_LOCAL_FEATURE,
+        ]);
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [
+                                ['text' => 'Internal reasoning trace...', 'thought' => true],
+                                ['text' => 'Here is your clean final study explanation.'],
+                            ],
+                        ],
+                    ],
+                ],
+                'usageMetadata' => [
+                    'promptTokenCount' => 110,
+                    'candidatesTokenCount' => 18,
+                    'totalTokenCount' => 128,
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($this->student)
+            ->postJson(route('student.assistant.store'), [
+                'message' => 'Can you try again?',
+                'conversation_id' => $conversation->id,
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('mode', 'llm')
+            ->assertJsonPath('provider', 'gemini')
+            ->assertJsonPath('reply', 'Here is your clean final study explanation.');
+
+        Http::assertSent(function ($request) {
+            $contents = $request['contents'] ?? [];
+
+            return count($contents) === 1
+                && ($contents[0]['role'] ?? null) === 'user'
+                && str_contains($contents[0]['parts'][0]['text'] ?? '', 'Previous failed message')
+                && str_contains($contents[0]['parts'][0]['text'] ?? '', 'Can you try again?');
+        });
+    }
+
+    public function test_assistant_hides_stop_button_when_idle_and_floating_shortcut_renders_on_student_pages(): void
+    {
+        // Full assistant page explicitly enforces [hidden] display:none on stop/scroll buttons
+        // and does not render the duplicate floating shortcut.
+        $this->actingAs($this->student)
+            ->get(route('student.assistant.index'))
+            ->assertOk()
+            ->assertSee('.gpt-send-btn[hidden], .gpt-stop-btn[hidden] { display: none !important; }', false)
+            ->assertSee('.gpt-scroll-btn[hidden] { display: none !important; }', false)
+            ->assertDontSee('id="studentAiShortcutBtn"', false);
+
+        // Regular student pages render the floating AI Tutor shortcut & quick-chat drawer.
+        $this->actingAs($this->student)
+            ->get(route('student.dashboard'))
+            ->assertOk()
+            ->assertSee('id="studentAiShortcutBtn"', false)
+            ->assertSee('id="studentAiDrawer"', false);
+
+        // Non-student panels do not render the student floating shortcut.
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.dashboard'))
+            ->assertOk()
+            ->assertDontSee('id="studentAiShortcutBtn"', false);
     }
 }

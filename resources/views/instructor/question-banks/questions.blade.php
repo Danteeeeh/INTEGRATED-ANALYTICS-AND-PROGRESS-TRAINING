@@ -36,6 +36,7 @@
         title="Test Bank"
         subtitle="Every question you may use — your own banks plus anything shared with you."
         icon="fa-list-check"
+        kicker="Question library"
     >
         <x-slot name="actions">
             <button type="button" class="btn btn-primary" data-open-modal="add-question-modal"><i class="fa-solid fa-plus"></i> Add Question</button>
@@ -45,9 +46,28 @@
 
     @include('instructor.question-banks._tabs', ['activeTab' => 'questions'])
 
+    @php
+        $totalQuestions = method_exists($questions, 'total') ? $questions->total() : $questions->count();
+    @endphp
+    <div class="user-stat-grid">
+        <x-user-stat-card label="Questions Found" :value="$totalQuestions" icon="fa-list-check" trend="Across accessible banks" />
+        <x-user-stat-card label="Available Banks" :value="$banks->count()" icon="fa-database" :trend="$writableBanks->count().' writable'" />
+        <x-user-stat-card label="Categories" :value="$categories->count()" icon="fa-tag" trend="Topic groupings" />
+        <x-user-stat-card label="Courses Covered" :value="$courses->count()" icon="fa-book" trend="Scoped to your catalog" />
+    </div>
+
+    @if(session('success'))
+        <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> {{ session('success') }}</div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}</div>
+    @endif
+
     <div class="user-panel">
-        <form class="user-toolbar" method="GET" action="{{ route($routePrefix.'test_bank.index') }}">
-            <input class="form-control" name="q" value="{{ request('q') }}" placeholder="Search question text..." aria-label="Search questions">
+        <form class="tb-filter-bar" method="GET" action="{{ route($routePrefix.'test_bank.index') }}">
+            <div class="tb-search-field">
+                <input class="form-control" name="q" value="{{ request('q') }}" placeholder="Search question text..." aria-label="Search questions">
+            </div>
 
             <select class="form-control" name="course_id" aria-label="Filter course">
                 <option value="">All Courses</option>
@@ -104,24 +124,25 @@
                 <option value="shared" @selected(request('scope') === 'shared')>Shared With Me</option>
             </select>
 
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
-            @if(request()->hasAny(['q', 'course_id', 'bank_id', 'category_id', 'question_type', 'difficulty', 'status', 'scope']))
-                <a href="{{ route($routePrefix.'test_bank.index') }}" class="btn btn-secondary">Reset</a>
-            @endif
+            <div class="tb-filter-actions">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
+                @if(request()->hasAny(['q', 'course_id', 'bank_id', 'category_id', 'question_type', 'difficulty', 'status', 'scope']))
+                    <a href="{{ route($routePrefix.'test_bank.index') }}" class="btn btn-secondary">Reset</a>
+                @endif
+            </div>
         </form>
 
-        @if(session('success'))
-            <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> {{ session('success') }}</div>
-        @endif
-        @if(session('error'))
-            <div class="alert alert-danger"><i class="fa-solid fa-circle-exclamation"></i> {{ session('error') }}</div>
-        @endif
-
         @if($questions->isEmpty())
-            <div class="empty-state">
+            <div class="user-empty tb-empty-wrap">
                 <i class="fa-solid fa-list-check"></i>
-                <p>No questions match these filters.</p>
-                <a href="{{ route($routePrefix.'question_banks.index') }}" class="btn btn-primary"><i class="fa-solid fa-database"></i> Open a bank to add questions</a>
+                <h3>No questions match these filters</h3>
+                <p>Try clearing your filters, add a new question right here, or open one of your banks to build your library.</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                    @if($writableBanks->isNotEmpty())
+                        <button type="button" class="btn btn-primary" data-open-modal="add-question-modal"><i class="fa-solid fa-plus"></i> Add Question</button>
+                    @endif
+                    <a href="{{ route($routePrefix.'question_banks.index') }}" class="btn btn-secondary"><i class="fa-solid fa-database"></i> Open a bank to add questions</a>
+                </div>
             </div>
         @else
             <div class="user-table-wrap">
@@ -135,11 +156,18 @@
                             <th>Difficulty</th>
                             <th>Status</th>
                             <th>Used In</th>
-                            <th>Actions</th>
+                            <th style="text-align:right;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($questions as $question)
+                            @php
+                                $diffClass = match ($question->difficulty) {
+                                    'easy' => 'tb-chip--easy',
+                                    'hard' => 'tb-chip--hard',
+                                    default => 'tb-chip--medium',
+                                };
+                            @endphp
                             <tr>
                                 <td>
                                     <a href="{{ route($routePrefix.'test_bank.questions.preview', $question) }}" class="user-cell-primary">
@@ -155,12 +183,18 @@
                                         <div class="user-email"><em>You</em></div>
                                     @endif
                                 </td>
-                                <td>{{ $question->category?->name ?? '—' }}</td>
-                                <td>{{ $question->typeLabel() }}</td>
-                                <td>{{ $question->difficultyLabel() }}</td>
+                                <td>
+                                    @if($question->category)
+                                        <span class="tb-chip tb-chip--muted">{{ $question->category->name }}</span>
+                                    @else
+                                        <span class="user-email">—</span>
+                                    @endif
+                                </td>
+                                <td><span class="tb-chip tb-chip--type">{{ $question->typeLabel() }}</span></td>
+                                <td><span class="tb-chip {{ $diffClass }}">{{ $question->difficultyLabel() }}</span></td>
                                 <td><x-user-status-badge :status="$question->status" :label="$question->statusLabel()" /></td>
                                 <td>
-                                    {{ $question->quizzes_count }} quiz / {{ $question->exams_count }} exam
+                                    <span class="tb-chip tb-chip--count">{{ $question->quizzes_count }} quiz · {{ $question->exams_count }} exam</span>
                                 </td>
                                 <td>
                                     <div class="user-actions">
@@ -327,56 +361,58 @@
 @endsection
 @push('styles')
 <style>
-    /* Add-question modal. Deliberately self-contained so it renders identically
-       on the instructor and admin Test Bank without depending on shared CSS. */
-    .lib-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:20px}
+    /* Add-question modal — Dark & Light theme-aware. */
+    .lib-modal{position:fixed;inset:0;z-index:1500;display:flex;align-items:center;justify-content:center;padding:20px}
     .lib-modal[hidden]{display:none}
-    .lib-modal__backdrop{position:absolute;inset:0;background:rgba(8,14,28,.66)}
+    .lib-modal__backdrop{position:absolute;inset:0;background:rgba(4,9,20,.68);backdrop-filter:blur(4px)}
     .lib-modal__panel{position:relative;width:min(880px,100%);max-height:92vh;display:flex;flex-direction:column;
-        border:1px solid var(--bcp-border,rgba(153,174,214,.22));border-radius:16px;background:var(--bcp-card,#141c2c);
+        border:1px solid var(--dash-line);border-radius:16px;background:var(--dash-surface);color:var(--dash-text);
         box-shadow:0 24px 60px rgba(3,8,20,.45);overflow:hidden}
     .lib-modal__head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
-        padding:18px 20px;border-bottom:1px solid var(--bcp-line,rgba(153,174,214,.16))}
-    .lib-modal__head h3{margin:0;color:#eef4ff;font-size:1rem}
-    .lib-modal__head h3 i{color:#67e8f9;margin-right:6px}
-    .lib-modal__head p{margin:4px 0 0;color:#93a3c0;font-size:.76rem}
-    .lib-modal__close{border:0;background:transparent;color:#93a3c0;font-size:1rem;cursor:pointer;padding:4px}
-    .lib-modal__close:hover{color:#eef4ff}
+        padding:18px 20px;border-bottom:1px solid var(--dash-line);
+        background:linear-gradient(90deg,rgba(77,143,240,.12),transparent)}
+    .lib-modal__head h3{margin:0;color:var(--dash-text);font-size:1rem;font-weight:800}
+    .lib-modal__head h3 i{color:var(--dash-cyan,#62c9f5);margin-right:6px}
+    .lib-modal__head p{margin:4px 0 0;color:var(--dash-muted);font-size:.76rem}
+    .lib-modal__close{border:0;background:transparent;color:var(--dash-muted);font-size:1rem;cursor:pointer;padding:4px 8px;border-radius:8px}
+    .lib-modal__close:hover{color:var(--dash-text);background:rgba(148,163,184,.14)}
     .lib-modal__body{padding:18px 20px;overflow-y:auto}
     .lib-modal__foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;
-        border-top:1px solid var(--bcp-line,rgba(153,174,214,.16));background:rgba(10,16,32,.45)}
+        border-top:1px solid var(--dash-line);background:var(--dash-surface-raised)}
 
     .lib-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
     .lib-field{display:flex;flex-direction:column;gap:6px;min-width:0}
     .lib-field--wide{grid-column:1/-1}
-    .lib-field>label{color:#cbd5e1;font-size:.76rem;font-weight:700}
-    .lib-req{color:#fca5a5}
+    .lib-field>label{color:var(--dash-text);font-size:.76rem;font-weight:700}
+    .lib-req{color:var(--dash-status-danger,#fda4af)}
     .lib-field input[type=text],.lib-field input[type=number],.lib-field select,.lib-field textarea{
-        width:100%;padding:10px 12px;border:1px solid var(--bcp-border,rgba(153,174,214,.24));border-radius:9px;
-        background:rgba(8,14,28,.55);color:#eef4ff;font-size:.85rem}
+        width:100%;padding:10px 12px;border:1px solid var(--dash-line);border-radius:9px;
+        background:var(--dash-bg);color:var(--dash-text);font-size:.85rem}
+    body.light-mode .lib-field input[type=text],body.light-mode .lib-field input[type=number],body.light-mode .lib-field select,body.light-mode .lib-field textarea{
+        background:#ffffff}
     .lib-field input:focus,.lib-field select:focus,.lib-field textarea:focus{
-        outline:none;border-color:#67e8f9;box-shadow:0 0 0 3px rgba(103,232,249,.14)}
-    .lib-field small{color:#8494b0;font-size:.7rem;line-height:1.45}
+        outline:none;border-color:var(--dash-cyan,#62c9f5);box-shadow:0 0 0 3px rgba(98,201,245,.18)}
+    .lib-field small{color:var(--dash-muted);font-size:.7rem;line-height:1.45}
 
     .js-lib-choices{display:flex;flex-direction:column;gap:8px}
     .js-lib-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;
-        padding:8px 10px;border:1px solid var(--bcp-border,rgba(153,174,214,.18));border-radius:10px;
-        background:rgba(8,14,28,.35)}
-    .js-lib-row:focus-within{border-color:#67e8f9;box-shadow:0 0 0 3px rgba(103,232,249,.12)}
+        padding:8px 10px;border:1px solid var(--dash-line);border-radius:10px;
+        background:var(--dash-surface-raised)}
+    .js-lib-row:focus-within{border-color:var(--dash-cyan,#62c9f5);box-shadow:0 0 0 3px rgba(98,201,245,.14)}
     .js-lib-index{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;font-size:.7rem;
-        font-weight:800;color:#67e8f9;background:rgba(103,232,249,.12)}
-    .js-lib-row input[type=text]{background:transparent;border:0;padding:6px 4px;color:#eef4ff;font-size:.85rem}
+        font-weight:800;color:var(--dash-cyan,#62c9f5);background:rgba(77,143,240,.14)}
+    .js-lib-row input[type=text]{background:transparent !important;border:0 !important;padding:6px 4px;color:var(--dash-text) !important;font-size:.85rem}
     .js-lib-row input[type=text]:focus{outline:none;box-shadow:none}
     .js-lib-correct-wrap{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;
-        color:#cbd5e1;font-size:.78rem;cursor:pointer}
-    .js-lib-remove{border:1px solid var(--bcp-border,rgba(153,174,214,.24));border-radius:8px;
-        background:transparent;color:#93a3c0;cursor:pointer;padding:6px 9px;font-size:.72rem}
-    .js-lib-remove:hover{color:#fca5a5;border-color:rgba(252,165,165,.5)}
+        color:var(--dash-text);font-size:.78rem;cursor:pointer}
+    .js-lib-remove{border:1px solid var(--dash-line);border-radius:8px;
+        background:transparent;color:var(--dash-muted);cursor:pointer;padding:6px 9px;font-size:.72rem}
+    .js-lib-remove:hover{color:var(--dash-status-danger,#fda4af);border-color:rgba(244,63,94,.45)}
 
-    .lib-check{display:flex;align-items:center;gap:8px;color:#cbd5e1;font-size:.8rem;cursor:pointer;margin:0}
+    .lib-check{display:flex;align-items:center;gap:8px;color:var(--dash-text);font-size:.8rem;cursor:pointer;margin:0}
 
     .lib-errors{display:flex;gap:10px;padding:12px 14px;margin-bottom:14px;border-radius:10px;
-        border:1px solid rgba(252,165,165,.4);background:rgba(252,165,165,.1);color:#fecaca;font-size:.8rem}
+        border:1px solid rgba(244,63,94,.4);background:rgba(244,63,94,.12);color:var(--dash-status-danger,#fda4af);font-size:.8rem}
     .lib-errors ul{margin:0;padding-left:18px}
 
     @media(max-width:640px){

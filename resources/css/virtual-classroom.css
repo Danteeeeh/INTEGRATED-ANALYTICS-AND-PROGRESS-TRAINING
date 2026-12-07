@@ -117,6 +117,7 @@
 .vc-lobby-actions{display:flex;justify-content:center;gap:10px;margin:14px 0}
 .vc-lobby h3{color:#f9fafb;margin:0 0 6px}
 .vc-lobby p{color:#9ca3af;font-size:.84rem;margin:0 0 4px}
+.vc-room-meta.is-error{margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.42);color:#fecaca;text-align:left;line-height:1.5}
 
 /* ── Status + misc ── */
 .vc-status{padding:10px 16px;font-size:.84rem;color:#cbd5e1;background:#0f172a;border-top:1px solid #253047;min-height:38px;display:flex;align-items:center;gap:9px}
