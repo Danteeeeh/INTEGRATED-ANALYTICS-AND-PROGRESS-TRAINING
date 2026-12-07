@@ -56,14 +56,24 @@
         @if($enrollments->count() > 0)
             <div class="learning-grid">
                 @foreach($enrollments as $enrollment)
-                    @php $course = $enrollment->class?->course; @endphp
+                    @php
+                        $course = $enrollment->class?->course;
+                        $courseNewCount = $course ? (int) (($unreadByCourse ?? [])[$course->id] ?? 0) : 0;
+                    @endphp
                     <div class="learning-card">
                         <div>
-                            <div class="user-kicker">
-                                @if($course)
-                                    <i class="fa-solid fa-book"></i> {{ $course->code }}
-                                @else
-                                    <i class="fa-solid fa-book"></i> Enrolled
+                            <div class="user-kicker" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <span>
+                                    @if($course)
+                                        <i class="fa-solid fa-book"></i> {{ $course->code }}
+                                    @else
+                                        <i class="fa-solid fa-book"></i> Enrolled
+                                    @endif
+                                </span>
+                                @if($courseNewCount > 0)
+                                    <span style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:.66rem;font-weight:800;background:rgba(239,68,68,.16);color:#f87171;border:1px solid rgba(239,68,68,.35);">
+                                        <i class="fa-solid fa-bell"></i> {{ $courseNewCount }} New
+                                    </span>
                                 @endif
                             </div>
                             <h3>{{ $course->title ?? $enrollment->class?->name ?? 'Course' }}</h3>

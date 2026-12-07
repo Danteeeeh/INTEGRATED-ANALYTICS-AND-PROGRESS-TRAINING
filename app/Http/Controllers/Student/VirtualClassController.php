@@ -56,6 +56,10 @@ class VirtualClassController extends Controller
             abort(403);
         }
 
+        if ($class->course_id) {
+            app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $class->course_id, 'virtual_classes');
+        }
+
         $virtualClasses = VirtualClass::where('class_id', $class->id)
             ->with(['instructor', 'attendees' => function ($q) use ($studentId) {
                 $q->where('user_id', $studentId);

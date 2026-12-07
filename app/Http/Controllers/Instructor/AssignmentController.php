@@ -104,7 +104,11 @@ class AssignmentController extends Controller
         $validated['allow_late'] = isset($validated['allow_late']);
         $validated['allow_resubmission'] = isset($validated['allow_resubmission']);
 
-        Assignment::create($validated);
+        $assignment = Assignment::create($validated);
+
+        if ($assignment->status === Assignment::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment);
+        }
 
         return redirect()->route('instructor.courses.assignments.index', $course)
             ->with('success', 'Assignment created successfully.');
@@ -175,7 +179,12 @@ class AssignmentController extends Controller
         $validated['allow_late'] = isset($validated['allow_late']);
         $validated['allow_resubmission'] = isset($validated['allow_resubmission']);
 
+        $wasPublished = $assignment->status === Assignment::STATUS_PUBLISHED;
         $assignment->update($validated);
+
+        if (! $wasPublished && $assignment->status === Assignment::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment);
+        }
 
         return redirect()->route('instructor.courses.assignments.index', $course)
             ->with('success', 'Assignment updated successfully.');
@@ -196,6 +205,7 @@ class AssignmentController extends Controller
         $this->authorize('update', $assignment);
 
         $assignment->update(['status' => Assignment::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment->fresh());
 
         return redirect()->route('instructor.courses.assignments.index', $course)
             ->with('success', 'Assignment published successfully.');

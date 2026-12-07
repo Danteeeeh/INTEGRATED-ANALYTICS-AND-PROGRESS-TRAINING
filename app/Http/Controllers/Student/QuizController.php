@@ -52,6 +52,8 @@ class QuizController extends Controller
             abort(403);
         }
 
+        app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $course->id, 'quizzes');
+
         // The shared section scope: class-level quizzes from another block's
         // class of this course stay out, and module/lesson quizzes only count
         // when they sit inside one of this section's assigned modules.

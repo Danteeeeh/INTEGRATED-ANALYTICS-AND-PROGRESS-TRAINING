@@ -93,6 +93,10 @@ class AssignmentController extends Controller
 
         $assignment = Assignment::create($validated);
 
+        if ($assignment->status === Assignment::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment);
+        }
+
         session()->flash('success', 'Assignment created successfully.');
 
         return redirect()->route('admin.assignments.show', $assignment);
@@ -147,7 +151,12 @@ class AssignmentController extends Controller
         $validated['allow_late'] = $request->boolean('allow_late', $assignment->allow_late);
         $validated['allow_resubmission'] = $request->boolean('allow_resubmission', $assignment->allow_resubmission);
 
+        $wasPublished = $assignment->status === Assignment::STATUS_PUBLISHED;
         $assignment->update($validated);
+
+        if (! $wasPublished && $assignment->status === Assignment::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment);
+        }
 
         session()->flash('success', 'Assignment updated successfully.');
 
@@ -176,6 +185,7 @@ class AssignmentController extends Controller
         $this->authorize('update', $assignment);
 
         $assignment->update(['status' => Assignment::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendAssignmentPublishedNotification($assignment->fresh());
 
         session()->flash('success', 'Assignment published successfully.');
 

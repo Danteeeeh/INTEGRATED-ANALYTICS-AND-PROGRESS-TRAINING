@@ -103,6 +103,10 @@ public function index(Course $course, ?Module $module = null): View
 
         $lesson = Lesson::create($validated);
 
+        if ($lesson->status === Lesson::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendLessonPublishedNotification($lesson);
+        }
+
         // Handle file uploads for lesson materials
         if ($request->hasFile('materials')) {
             $fileUploadService = new FileUploadService();
@@ -201,7 +205,12 @@ public function index(Course $course, ?Module $module = null): View
 
         $validated['completion_rules'] = $this->normalizeCompletionRules($request);
 
+        $wasPublished = $lesson->status === Lesson::STATUS_PUBLISHED;
         $lesson->update($validated);
+
+        if (! $wasPublished && $lesson->status === Lesson::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendLessonPublishedNotification($lesson);
+        }
 
         // Handle new file uploads for lesson materials
         if ($request->hasFile('materials')) {

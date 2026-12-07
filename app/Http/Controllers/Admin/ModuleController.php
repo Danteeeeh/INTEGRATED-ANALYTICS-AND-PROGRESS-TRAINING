@@ -85,6 +85,10 @@ class ModuleController extends Controller
 
         $module = Module::create($data);
 
+        if ($module->status === Module::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module);
+        }
+
         session()->flash('success', 'Module created successfully.');
 
         return redirect()->route('admin.courses.modules.show', [$module->course_id, $module]);
@@ -113,7 +117,12 @@ class ModuleController extends Controller
         $data = $request->validated();
         $data['is_required'] = $request->boolean('is_required', $module->is_required);
 
+        $wasPublished = $module->status === Module::STATUS_PUBLISHED;
         $module->update($data);
+
+        if (! $wasPublished && $module->status === Module::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module);
+        }
 
         session()->flash('success', 'Module updated successfully.');
 
@@ -169,6 +178,7 @@ class ModuleController extends Controller
         $this->authorize('publish', $module);
 
         $module->update(['status' => Module::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendModulePublishedNotification($module->fresh());
 
         session()->flash('success', 'Module published successfully.');
 

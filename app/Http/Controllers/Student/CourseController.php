@@ -13,6 +13,7 @@ use App\Models\QuizAttempt;
 use App\Models\VirtualClass;
 use App\Services\ContentProgressService;
 use App\Services\CourseService;
+use App\Services\NotificationService;
 use Illuminate\View\View;
 
 class CourseController extends Controller
@@ -26,9 +27,17 @@ class CourseController extends Controller
     {
         $this->authorize('viewAny', Course::class);
 
-        $courses = $this->courses->getCoursesByStudent(request()->user());
+        $enrollments = request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(15);
+        $courseIds = $enrollments->getCollection()
+            ->map(fn ($enrollment) => $enrollment->class?->course_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
-        return view('student.courses.index', ['enrollments' => request()->user()->enrollments()->with('class.course', 'class.instructor')->active()->paginate(15)]);
+        $unreadByCourse = app(NotificationService::class)->unreadCountsByCourse(request()->user()->id, $courseIds);
+
+        return view('student.courses.index', compact('enrollments', 'unreadByCourse'));
     }
 
     public function show(Course $course): View
@@ -161,12 +170,15 @@ class CourseController extends Controller
             fn (VirtualClass $vc) => $vc->studentCanJoin()
         );
 
+        $contentAlerts = app(NotificationService::class)->unreadCourseContentSummary($student->id, $course->id);
+
         return view('student.courses.show', compact(
             'course',
             'courseClass',
             'virtualClassesCount',
             'upcomingVirtualClassesCount',
             'liveVirtualClass',
+            'contentAlerts',
             'modulesCount',
             'assignmentsCount',
             'quizzesCount',

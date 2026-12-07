@@ -105,6 +105,10 @@ class LessonController extends Controller
 
         $lesson = Lesson::create($data);
 
+        if ($lesson->status === Lesson::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendLessonPublishedNotification($lesson);
+        }
+
         session()->flash('success', 'Lesson created successfully.');
 
         return redirect()->route('admin.courses.modules.lessons.show', [$lesson->module->course_id, $lesson->module, $lesson]);
@@ -135,7 +139,12 @@ class LessonController extends Controller
         $data = $request->validated();
         $data['is_required'] = $request->boolean('is_required', $lesson->is_required);
 
+        $wasPublished = $lesson->status === Lesson::STATUS_PUBLISHED;
         $lesson->update($data);
+
+        if (! $wasPublished && $lesson->status === Lesson::STATUS_PUBLISHED) {
+            app(\App\Services\NotificationService::class)->sendLessonPublishedNotification($lesson);
+        }
 
         session()->flash('success', 'Lesson updated successfully.');
 
@@ -185,6 +194,7 @@ class LessonController extends Controller
         $this->authorize('update', $lesson);
 
         $lesson->update(['status' => Lesson::STATUS_PUBLISHED]);
+        app(\App\Services\NotificationService::class)->sendLessonPublishedNotification($lesson->fresh());
 
         session()->flash('success', 'Lesson published successfully.');
 

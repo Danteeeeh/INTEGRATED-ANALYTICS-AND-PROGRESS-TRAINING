@@ -34,6 +34,8 @@ class AssignmentController extends Controller
             abort(403);
         }
 
+        app(\App\Services\NotificationService::class)->markCourseCategoryNotificationsRead($studentId, $course->id, 'assignments');
+
         // The same section scope the dashboard and course overview use: another
         // block's class of this course must not stock this list, and module
         // work has to sit in one of this section's assigned modules.
