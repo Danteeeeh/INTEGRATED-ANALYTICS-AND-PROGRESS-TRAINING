@@ -49,7 +49,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         qualityBars: $('qualityBars'), qualityLabel: $('qualityLabel'), qualityChip: $('qualityChip'),
         invite: $('inviteButton'), stage: $('vcStage'), roomBody: $('vcRoomBody'), side: $('vcSide'),
         settingsPop: $('settingsPop'), deviceCamera: $('deviceCamera'), deviceMic: $('deviceMic'), deviceSpeaker: $('deviceSpeaker'),
-        instructorPop: $('instructorPop'), muteAll: $('muteAllButton'), endMeetingPop: $('endMeetingPopButton'),
+        instructorPop: $('instructorPop'), hostControls: $('hostControlsButton'), muteAll: $('muteAllButton'), endMeetingPop: $('endMeetingPopButton'),
         info: $('infoButton'), endMeeting: $('endMeetingButton'), layout: $('layoutButton'), sideClose: $('sideCloseButton'),
         meetingState: $('meetingState'), infoDialog: $('meetingInfoDialog'), closeInfo: $('closeInfoButton'), closeInfoAction: $('closeInfoAction'),
         copyMeetingLink: $('copyMeetingLinkButton'), infoMeetingState: $('infoMeetingState'), infoParticipantCount: $('infoParticipantCount'),
@@ -62,6 +62,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     let connectedAt = null, timerInterval = null, unread = 0, activePanel = 'chat', spotlightKey = null;
     let compactLayout = false;
     let lobbyStream = null, lobbyMicOn = false, lobbyCamOn = false;
+    let selectedCameraId = '';
     const tiles = new Map(), seenMessages = new Set(), raisedHands = new Set();
     const AVATAR_COLOUR = (identity) => AVATAR_COLOURS[Math.abs([...String(identity)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % AVATAR_COLOURS.length];
     const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
@@ -264,6 +265,31 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         return room.localParticipant.publishData(bytes, { reliable: true, topic }).then(() => true).catch(() => false);
     }
 
+    function describeMediaError(kind, err) {
+        const name = String(err?.name || '');
+        const msg = String(err?.message || '');
+        const label = kind === 'camera' ? 'Camera' : 'Microphone';
+        if (!navigator.mediaDevices?.getUserMedia) {
+            return label + ' unavailable (HTTPS and browser permission required).';
+        }
+        if (/NotReadableError|TrackStartError|AbortError/i.test(name) || /could not start|in use|busy|hardware/i.test(msg)) {
+            return label + ' is busy / already in use by another tab, browser, or app (e.g., if both Instructor and Student are open on the same PC). Turn off the other camera or test on a second device.';
+        }
+        if (/NotAllowedError|PermissionDeniedError|SecurityError/i.test(name) || /denied|not allowed|permission/i.test(msg)) {
+            return label + ' permission was blocked. Click the lock/camera icon in your browser address bar, allow ' + label + ', and try again.';
+        }
+        if (/NotFoundError|DevicesNotFoundError/i.test(name) || /not found|no device/i.test(msg)) {
+            return 'No ' + label.toLowerCase() + ' detected on this device.';
+        }
+        return label + ' unavailable: ' + (msg || 'device error') + '.';
+    }
+
+    function closePopovers(except = null) {
+        [el.reactPop, el.settingsPop, el.instructorPop].forEach(pop => {
+            if (pop && pop !== except) pop.hidden = true;
+        });
+    }
+
     /* ── Lobby preview ── */
     async function startLobbyPreview() {
         const hasVideo = !!lobbyStream?.getVideoTracks().length;
@@ -277,13 +303,29 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         if (!navigator.mediaDevices?.getUserMedia) { el.lobbyHint.textContent = 'This browser does not expose camera/microphone controls.'; return false; }
         stopLobbyPreview();
         try {
-            lobbyStream = await navigator.mediaDevices.getUserMedia({ video: lobbyCamOn, audio: lobbyMicOn });
-            lobbyStream.getVideoTracks().forEach(t => t.enabled = lobbyCamOn); lobbyStream.getAudioTracks().forEach(t => t.enabled = lobbyMicOn);
+            const videoConstraint = lobbyCamOn ? (selectedCameraId ? { deviceId: { ideal: selectedCameraId } } : true) : false;
+            lobbyStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: lobbyMicOn });
+            lobbyStream.getVideoTracks().forEach(t => { t.enabled = lobbyCamOn; }); lobbyStream.getAudioTracks().forEach(t => { t.enabled = lobbyMicOn; });
             el.lobbyVideo.srcObject = lobbyStream; el.lobbyVideo.hidden = !lobbyCamOn; el.lobbyAvatar.hidden = lobbyCamOn;
             if (el.lobbyDeviceState) el.lobbyDeviceState.textContent = lobbyCamOn || lobbyMicOn ? 'Preview ready — join when you are ready' : 'Joining with camera and microphone off';
             el.lobbyHint.textContent = lobbyCamOn || lobbyMicOn ? 'Preview on. Leave them off to join silently.' : 'All devices off — join muted.';
+            el.lobbyHint.classList.remove('is-error');
             return true;
-        } catch (e) { lobbyStream = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false; el.lobbyHint.textContent = 'Camera/microphone unavailable or denied — join anyway with chat.'; return false; }
+        } catch (e) {
+            if (lobbyCamOn && lobbyMicOn) {
+                try {
+                    lobbyStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+                    lobbyCamOn = false;
+                    setLobbyControlState();
+                    el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false;
+                    el.lobbyHint.textContent = describeMediaError('camera', e) + ' Microphone is still ready.';
+                    return true;
+                } catch (_) { /* fall through */ }
+            }
+            lobbyStream = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false;
+            el.lobbyHint.textContent = describeMediaError(lobbyCamOn ? 'camera' : 'mic', e) + ' You can still join with chat.';
+            return false;
+        }
     }
     function stopLobbyPreview() { if (!lobbyStream) return; lobbyStream.getTracks().forEach(t => t.stop()); lobbyStream = null; el.lobbyVideo.srcObject = null; el.lobbyVideo.hidden = true; el.lobbyAvatar.hidden = false; }
     function setLobbyControlState() { el.lobbyMic.innerHTML = lobbyMicOn ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>'; el.lobbyMic.classList.toggle('muted', !lobbyMicOn); el.lobbyCam.innerHTML = lobbyCamOn ? '<i class="fa-solid fa-video"></i>' : '<i class="fa-solid fa-video-slash"></i>'; el.lobbyCam.classList.toggle('muted', !lobbyCamOn); }
@@ -353,7 +395,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             connecting = false; failQuietly = false; startTimer(); setMeetingState('connected', 'Connected');
             setStatus('Connected as ' + (data.name || currentName) + '.');
             el.lobby.hidden = true; el.videoGrid.hidden = false; el.controls.hidden = false;
-            [el.mic, el.camera, el.screen, el.hand, el.react].forEach(b => b.disabled = false);
+            [el.mic, el.camera, el.screen, el.hand, el.react, el.spotlight].forEach(b => { if (b) b.disabled = false; });
             el.chatInput.disabled = false; el.chatSend.disabled = false; syncDeviceButtons();
             [room.localParticipant, ...room.remoteParticipants.values()].forEach(ensureStageTile);
             renderParticipants();
@@ -405,8 +447,9 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
             connecting = false; if (failQuietly) { failQuietly = false; return; }
             setMeetingState('error', 'Disconnected');
             stopTimer(); micEnabled = cameraEnabled = screenEnabled = handRaised = false;
-            [el.mic, el.camera, el.screen, el.hand, el.react].forEach(b => b.disabled = true);
-            el.chatInput.disabled = true; el.chatSend.disabled = true; el.hand.classList.remove('active'); el.hand.innerHTML = '<i class="fa-regular fa-hand"></i>';
+            [el.mic, el.camera, el.screen, el.hand, el.react, el.spotlight].forEach(b => { if (b) b.disabled = true; });
+            el.chatInput.disabled = true; el.chatSend.disabled = true; el.hand.classList.remove('active'); el.hand.innerHTML = '<i class="fa-solid fa-hand"></i>';
+            closePopovers();
             tiles.forEach(t => t.remove()); tiles.clear(); raisedHands.clear(); renderParticipants();
             if (!leaving) { el.lobby.hidden = false; el.videoGrid.hidden = true; el.controls.hidden = true; el.join.disabled = false; el.join.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Reconnect'; setStatus('Disconnected. Click "Reconnect" to rejoin.', true); }
         });
@@ -432,11 +475,73 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     }
 
     /* ── Device controls ── */
-    async function enableMicrophone() { if (!room) return; try { await room.localParticipant.setMicrophoneEnabled(true); micEnabled = true; setStatus('Microphone on.'); } catch (e) { micEnabled = false; setStatus('Mic unavailable: ' + (e?.message || 'no mic found') + '. Chat still works.', true); } syncDeviceButtons(); }
+    async function enableMicrophone() {
+        if (!room) return;
+        try {
+            await room.localParticipant.setMicrophoneEnabled(true);
+            micEnabled = true;
+            setStatus('Microphone on.');
+        } catch (e) {
+            micEnabled = false;
+            setStatus(describeMediaError('mic', e) + ' Chat still works.', true);
+        }
+        syncDeviceButtons();
+    }
     async function disableMicrophone() { if (!room) return; try { await room.localParticipant.setMicrophoneEnabled(false); micEnabled = false; setStatus('Microphone off.'); } catch (e) { setStatus('Mic error: ' + e.message, true); } syncDeviceButtons(); }
-    async function enableCamera() { if (!room) return; try { await room.localParticipant.setCameraEnabled(true); cameraEnabled = true; setStatus('Camera on.'); } catch (e) { cameraEnabled = false; setStatus('Camera unavailable: ' + (e?.message || 'no camera found') + '. Audio/chat still work.', true); } syncDeviceButtons(); }
+    async function enableCamera() {
+        if (!room) return;
+        const primaryOpts = selectedCameraId ? { deviceId: selectedCameraId } : undefined;
+        try {
+            await room.localParticipant.setCameraEnabled(true, primaryOpts);
+            cameraEnabled = true;
+            setStatus('Camera on.');
+            syncDeviceButtons();
+            return;
+        } catch (firstErr) {
+            try {
+                await room.localParticipant.setCameraEnabled(true, {
+                    resolution: { width: 640, height: 360, frameRate: 24 },
+                    ...(selectedCameraId ? { deviceId: selectedCameraId } : {}),
+                });
+                cameraEnabled = true;
+                setStatus('Camera on (standard quality).');
+                syncDeviceButtons();
+                return;
+            } catch (secondErr) {
+                if (navigator.mediaDevices?.enumerateDevices) {
+                    try {
+                        const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId && d.deviceId !== selectedCameraId);
+                        for (const cam of cams) {
+                            try {
+                                await room.localParticipant.setCameraEnabled(true, { deviceId: cam.deviceId, resolution: { width: 640, height: 360, frameRate: 24 } });
+                                selectedCameraId = cam.deviceId;
+                                cameraEnabled = true;
+                                setStatus('Camera on (' + (cam.label || 'alternate camera') + ').');
+                                syncDeviceButtons();
+                                return;
+                            } catch (_) { /* try next camera */ }
+                        }
+                    } catch (_) { /* ignore enumerate failure */ }
+                }
+                cameraEnabled = false;
+                setStatus(describeMediaError('camera', secondErr || firstErr) + ' Audio/chat still work.', true);
+            }
+        }
+        syncDeviceButtons();
+    }
     async function disableCamera() { if (!room) return; try { await room.localParticipant.setCameraEnabled(false); cameraEnabled = false; setStatus('Camera off.'); } catch (e) { setStatus('Camera error: ' + e.message, true); } syncDeviceButtons(); }
-    function syncDeviceButtons() { const p = room?.localParticipant; const mo = p ? p.isMicrophoneEnabled : micEnabled; const co = p ? p.isCameraEnabled : cameraEnabled; micEnabled = mo; cameraEnabled = co; el.mic.innerHTML = mo ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>'; el.mic.classList.toggle('muted', !mo); el.camera.innerHTML = co ? '<i class="fa-solid fa-video"></i>' : '<i class="fa-solid fa-video-slash"></i>'; el.camera.classList.toggle('muted', !co); el.screen.innerHTML = screenEnabled ? '<i class="fa-solid fa-display"></i> Stop' : '<i class="fa-solid fa-display"></i> Share'; }
+    function syncDeviceButtons() {
+        const p = room?.localParticipant;
+        const mo = p ? p.isMicrophoneEnabled : micEnabled;
+        const co = p ? p.isCameraEnabled : cameraEnabled;
+        micEnabled = mo; cameraEnabled = co;
+        el.mic.innerHTML = mo ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>';
+        el.mic.classList.toggle('muted', !mo);
+        el.camera.innerHTML = co ? '<i class="fa-solid fa-video"></i>' : '<i class="fa-solid fa-video-slash"></i>';
+        el.camera.classList.toggle('muted', !co);
+        el.screen.innerHTML = screenEnabled ? '<i class="fa-solid fa-display"></i> <span>Stop</span>' : '<i class="fa-solid fa-display"></i> <span>Share</span>';
+        el.screen.classList.toggle('active', screenEnabled);
+    }
 
     el.join.addEventListener('click', join);
     el.mic.addEventListener('click', () => { if (!room) return; const on = room.localParticipant.isMicrophoneEnabled; on ? disableMicrophone() : enableMicrophone(); });
@@ -444,8 +549,19 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     el.screen.addEventListener('click', async () => { if (!room) return; try { await room.localParticipant.setScreenShareEnabled(!screenEnabled); screenEnabled = !screenEnabled; setStatus(screenEnabled ? 'Screen sharing on.' : 'Screen sharing stopped.'); } catch (e) { screenEnabled = false; setStatus('Screen share cancelled or unsupported.', true); } syncDeviceButtons(); });
 
     /* ── Hand + reactions ── */
-    el.hand.addEventListener('click', async () => { if (!room) return; handRaised = !handRaised; const id = room.localParticipant.identity; if (handRaised) raisedHands.add(id); else raisedHands.delete(id); el.hand.classList.toggle('active', handRaised); el.hand.innerHTML = handRaised ? '<i class="fa-solid fa-hand"></i>' : '<i class="fa-regular fa-hand"></i>'; renderParticipants(); const s = await publish(HAND_TOPIC, { kind: 'hand', raised: handRaised }); if (!s) setStatus('Could not broadcast hand raise.', true); });
-    el.react.addEventListener('click', () => { el.reactPop.hidden = !el.reactPop.hidden; });
+    el.hand.addEventListener('click', async () => {
+        if (!room) return;
+        handRaised = !handRaised;
+        const id = room.localParticipant.identity;
+        if (handRaised) raisedHands.add(id); else raisedHands.delete(id);
+        el.hand.classList.toggle('active', handRaised);
+        el.hand.title = handRaised ? 'Lower hand (H)' : 'Raise hand (H)';
+        el.hand.innerHTML = '<i class="fa-solid fa-hand"></i>';
+        renderParticipants();
+        const s = await publish(HAND_TOPIC, { kind: 'hand', raised: handRaised });
+        if (!s) setStatus('Could not broadcast hand raise.', true);
+    });
+    el.react.addEventListener('click', (e) => { e.stopPropagation(); closePopovers(el.reactPop); el.reactPop.hidden = !el.reactPop.hidden; });
     el.reactPop.querySelectorAll('button').forEach(b => { b.addEventListener('click', async () => { el.reactPop.hidden = true; const emoji = b.dataset.emoji; floatReaction(emoji, room?.localParticipant.identity); await publish(REACTION_TOPIC, { kind: 'reaction', emoji }); }); });
     function floatReaction(emoji, identity) { const host = identity ? tiles.get(identity) : null; const layer = document.createElement('div'); layer.className = 'vc-float'; const span = document.createElement('span'); span.textContent = emoji; layer.appendChild(span); (host || el.videoGrid).appendChild(layer); setTimeout(() => layer.remove(), 2500); }
 
@@ -461,7 +577,6 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         try { localStorage.setItem('vc-layout', compactLayout ? 'compact' : 'comfortable'); } catch (_) { }
         applyLayout();
     });
-    el.info?.addEventListener('click', openInfoDialog);
     el.closeInfo?.addEventListener('click', closeInfoDialog);
     el.closeInfoAction?.addEventListener('click', closeInfoDialog);
     el.infoDialog?.addEventListener('click', (event) => { if (event.target === el.infoDialog) closeInfoDialog(); });
@@ -493,10 +608,28 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         };
         fill(el.deviceCamera, 'videoinput', 'Camera'); fill(el.deviceMic, 'audioinput', 'Microphone'); fill(el.deviceSpeaker, 'audiooutput', 'Speaker');
     }
-    el.deviceCamera.addEventListener('change', async () => { if (!room || !el.deviceCamera.value) return; try { await room.switchActiveDevice('videoinput', el.deviceCamera.value); } catch (e) { setStatus('Camera switch failed: ' + e.message, true); } });
+    el.deviceCamera.addEventListener('change', async () => {
+        selectedCameraId = el.deviceCamera.value || '';
+        if (!room || !selectedCameraId) return;
+        try {
+            if (room.localParticipant.isCameraEnabled) {
+                await room.switchActiveDevice('videoinput', selectedCameraId);
+            } else {
+                await enableCamera();
+            }
+        } catch (e) { setStatus(describeMediaError('camera', e), true); }
+    });
     el.deviceMic.addEventListener('change', async () => { if (!room || !el.deviceMic.value) return; try { await room.switchActiveDevice('audioinput', el.deviceMic.value); } catch (e) { setStatus('Mic switch failed: ' + e.message, true); } });
     el.deviceSpeaker.addEventListener('change', async () => { if (!room || !el.deviceSpeaker.value) return; try { await room.switchActiveDevice('audiooutput', el.deviceSpeaker.value); } catch (e) { setStatus('Speaker switch failed: ' + e.message, true); } });
-    el.settings.addEventListener('click', () => { el.settingsPop.hidden = !el.settingsPop.hidden; if (!el.settingsPop.hidden) loadDevices(); el.reactPop.hidden = true; });
+    el.settings.addEventListener('click', (e) => { e.stopPropagation(); closePopovers(el.settingsPop); el.settingsPop.hidden = !el.settingsPop.hidden; if (!el.settingsPop.hidden) loadDevices(); });
+    if (el.hostControls && el.instructorPop) {
+        el.hostControls.addEventListener('click', (e) => { e.stopPropagation(); closePopovers(el.instructorPop); el.instructorPop.hidden = !el.instructorPop.hidden; });
+    }
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.vc-pop') && !e.target.closest('#reactButton') && !e.target.closest('#settingsButton') && !e.target.closest('#hostControlsButton')) {
+            closePopovers();
+        }
+    });
 
     /* ── Instructor admin ── */
     async function postJson(url) {
@@ -514,8 +647,13 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         if (!document.fullscreenElement) el.stage.requestFullscreen().catch(_ => { });
         else document.exitFullscreen().catch(_ => { });
     });
-    document.addEventListener('fullscreenchange', () => { el.fullscreen.classList.toggle('vc-fullscreen-enter', !!document.fullscreenElement); el.fullscreen.classList.toggle('vc-fullscreen-exit', !document.fullscreenElement); el.fullscreen.title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
-    if (el.info) el.info.addEventListener('click', () => { toast('Class: ' + el.count.textContent + ' participants · ' + new Date().toLocaleTimeString()); });
+    document.addEventListener('fullscreenchange', () => {
+        const isFs = !!document.fullscreenElement;
+        el.fullscreen.classList.toggle('active', isFs);
+        el.fullscreen.innerHTML = isFs ? '<i class="fa-solid fa-compress"></i>' : '<i class="fa-solid fa-expand"></i>';
+        el.fullscreen.title = isFs ? 'Exit fullscreen (F)' : 'Fullscreen (F)';
+    });
+    if (el.info) el.info.addEventListener('click', openInfoDialog);
     el.chatForm.addEventListener('submit', async (e) => {
         e.preventDefault(); const text = el.chatInput.value.trim(); if (!room || !text) return;
         const payload = { kind: 'chat', id: uid(), name: currentName, text, ts: Date.now() }; const s = await publish(CHAT_TOPIC, payload);
@@ -535,6 +673,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
     /* ── Keyboard shortcuts ── */
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && el.infoDialog && !el.infoDialog.hidden) { closeInfoDialog(); return; }
+        if (e.key === 'Escape' && ((el.reactPop && !el.reactPop.hidden) || (el.settingsPop && !el.settingsPop.hidden) || (el.instructorPop && !el.instructorPop.hidden))) { closePopovers(); return; }
         if (e.key === 'Escape' && !el.side.hidden) { setSideVisible(false); return; }
         if (e.target.matches('input,textarea,select')) return;
         if (!room) return;

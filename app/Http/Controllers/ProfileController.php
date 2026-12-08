@@ -36,10 +36,6 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
-        if ($request->boolean('remove_photo') && $user->profile_photo_path) {
-            Storage::disk('public')->delete($user->profile_photo_path);
-            $validated['profile_photo_path'] = null;
-        }
         if ($request->hasFile('profile_photo')) {
             $photo = $request->file('profile_photo');
             app(FileUploadService::class)->assertSafeContent($photo, 'profile_photo');
@@ -48,6 +44,9 @@ class ProfileController extends Controller
                 Storage::disk('public')->delete($user->profile_photo_path);
             }
             $validated['profile_photo_path'] = $photo->store('profile-photos', 'public');
+        } elseif ($request->boolean('remove_photo') && $user->profile_photo_path) {
+            Storage::disk('public')->delete($user->profile_photo_path);
+            $validated['profile_photo_path'] = null;
         }
         unset($validated['profile_photo'], $validated['remove_photo']);
         $user->update($validated);
@@ -57,9 +56,10 @@ class ProfileController extends Controller
 
     public function updatePassword(Request $request): RedirectResponse
     {
+        $minLength = max(8, (int) config('lms.password_min_length', 8));
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::min($minLength)],
         ]);
 
         $request->user()->update(['password' => Hash::make($validated['password'])]);

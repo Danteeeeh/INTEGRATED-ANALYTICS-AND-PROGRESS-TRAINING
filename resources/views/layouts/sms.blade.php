@@ -74,8 +74,12 @@
             @endauth
             @auth
                 <div class="user-dropdown">
-                    <button type="button" class="avatar" id="avatarBtn" title="Open profile menu" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false">
-                        {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+                    <button type="button" class="avatar" id="avatarBtn" title="Open profile menu" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false" style="overflow:hidden;padding:0;">
+                        @if(auth()->user()->profile_photo_path)
+                            <img src="{{ asset('storage/'.auth()->user()->profile_photo_path) }}" alt="{{ auth()->user()->name ?? 'User' }}" style="width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;">
+                        @else
+                            {{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}
+                        @endif
                     </button>
                     <div class="user-menu" id="userMenu" role="menu">
                         <div class="dropdown-header">

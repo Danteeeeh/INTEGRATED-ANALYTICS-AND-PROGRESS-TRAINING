@@ -96,18 +96,21 @@
             <div class="vc-controls" id="controls" hidden>
                 <button type="button" class="vc-control" id="micButton" title="Microphone (M)" aria-label="Toggle microphone" disabled><i class="fa-solid fa-microphone-slash"></i></button>
                 <button type="button" class="vc-control" id="cameraButton" title="Camera (V)" aria-label="Toggle camera" disabled><i class="fa-solid fa-video-slash"></i></button>
-                <button type="button" class="vc-control" id="screenButton" title="Share screen" aria-label="Share screen" disabled><i class="fa-solid fa-display"></i></button>
+                <button type="button" class="vc-control wide" id="screenButton" title="Share screen" aria-label="Share screen" disabled><i class="fa-solid fa-display"></i> <span>Share</span></button>
                 <button type="button" class="vc-control" id="handButton" title="Raise hand (H)" aria-label="Raise hand" disabled><i class="fa-solid fa-hand"></i></button>
                 <button type="button" class="vc-control" id="reactButton" title="Reaction" aria-label="Send reaction" disabled><i class="fa-regular fa-face-smile"></i></button>
                 <span class="vc-controls-sep"></span>
                 <button type="button" class="vc-control" id="chatButton" title="Chat (C)" aria-label="Toggle chat"><i class="fa-regular fa-comments"></i><span class="vc-dot"></span></button>
                 <button type="button" class="vc-control" id="peopleButton" title="Participants (P)" aria-label="Toggle participants"><i class="fa-solid fa-users"></i></button>
-                <button type="button" class="vc-control" id="spotlightButton" title="Spotlight" aria-label="Spotlight participant" disabled><i class="fa-solid fa-expand"></i></button>
+                <button type="button" class="vc-control" id="spotlightButton" title="Pin / Spotlight participant" aria-label="Spotlight participant" disabled><i class="fa-solid fa-thumbtack"></i></button>
                 <button type="button" class="vc-control" id="layoutButton" title="Change layout (L)" aria-label="Change layout"><i class="fa-solid fa-table-cells-large"></i></button>
                 <button type="button" class="vc-control" id="fullscreenButton" title="Fullscreen (F)" aria-label="Toggle fullscreen"><i class="fa-solid fa-expand"></i></button>
-                <button type="button" class="vc-control" id="settingsButton" title="Settings" aria-label="Settings"><i class="fa-solid fa-gear"></i></button>
+                <button type="button" class="vc-control" id="settingsButton" title="Audio &amp; video settings" aria-label="Settings"><i class="fa-solid fa-gear"></i></button>
+                @if($isInstructor)
+                    <button type="button" class="vc-control" id="hostControlsButton" title="Host controls (Mute all / End)" aria-label="Host controls"><i class="fa-solid fa-shield-halved"></i></button>
+                @endif
                 <span class="vc-controls-sep"></span>
-                <button type="button" class="vc-control danger" id="leaveButton" title="Leave classroom" aria-label="Leave"><i class="fa-solid fa-phone-slash"></i> Leave</button>
+                <button type="button" class="vc-control wide danger" id="leaveButton" title="Leave classroom" aria-label="Leave"><i class="fa-solid fa-phone-slash"></i> <span>Leave</span></button>
 
                 {{-- Reaction picker --}}
                 <div class="vc-pop" id="reactPop" hidden>

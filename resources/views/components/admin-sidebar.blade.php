@@ -136,6 +136,8 @@
         </div>
     </nav>
 
+    @include('components.sidebar-user-footer', ['activeNav' => $activeNav ?? ''])
+
     {{-- ═══════════════════════════════════════════════════════════════
          HIDDEN NAV GROUPS (Canvas-style scope — kept commented for reference)
 

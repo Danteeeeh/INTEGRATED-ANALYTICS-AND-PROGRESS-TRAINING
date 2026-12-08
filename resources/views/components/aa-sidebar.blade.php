@@ -79,4 +79,6 @@
             </ul>
         </div>
     </nav>
+
+    @include('components.sidebar-user-footer', ['activeNav' => $activeNav ?? ''])
 </aside>
