@@ -111,7 +111,7 @@ class SettingController extends Controller
             $record->url = null;
             $record->api_key = null;
             $record->api_secret = null;
-            $record->verify_token = true;
+            $record->verify_token = false;
             $record->updated_by = $request->user()->id;
             $record->save();
 

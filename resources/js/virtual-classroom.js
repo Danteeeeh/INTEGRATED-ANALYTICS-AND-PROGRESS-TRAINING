@@ -305,13 +305,35 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         stopLobbyPreview(); setStatus('Requesting access token…');
         let data;
         try {
-            const r = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}', credentials: 'same-origin' });
-            const rawText = await r.text().catch(() => '');
-            try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) { data = {}; }
+            const requestToken = async () => {
+                const res = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}', credentials: 'same-origin' });
+                const rawText = await res.text().catch(() => '');
+                let parsed = {};
+                try { parsed = rawText ? JSON.parse(rawText) : {}; } catch (_) { parsed = {}; }
+                return { res, rawText, parsed };
+            };
+
+            let attempt = await requestToken();
+            // Retry once automatically on a non-JSON 503 (e.g., brief reverse-proxy / worker hiccup).
+            if (!attempt.res.ok && attempt.res.status === 503 && !(attempt.parsed && attempt.parsed.message)) {
+                await new Promise(resolve => setTimeout(resolve, 800));
+                attempt = await requestToken();
+            }
+
+            const r = attempt.res;
+            const rawText = attempt.rawText;
+            data = attempt.parsed;
+
             if (!r.ok) {
                 let errMsg = data && typeof data.message === 'string' && data.message.trim() ? data.message.trim() : '';
                 if (!errMsg && r.status === 503) {
-                    errMsg = 'Virtual classroom service unavailable (503). Verify LiveKit URL, API Key, and API Secret in Super Admin → Settings → Virtual Classroom (LiveKit).';
+                    const ct = (r.headers.get('content-type') || '').split(';')[0].trim();
+                    const titleMatch = rawText.match(/<title[^>]*>([^<]{1,100})<\/title>/i);
+                    const snippet = titleMatch
+                        ? titleMatch[1].trim()
+                        : rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+                    const detail = snippet ? ' [' + sanitizeConnectionError(snippet) + ']' : (ct ? ' [' + ct + ']' : ' [empty response]');
+                    errMsg = 'Virtual classroom token endpoint returned HTTP 503' + detail + '. Verify LiveKit URL, API Key, and API Secret in Super Admin → Settings → Virtual Classroom (LiveKit) and run Test LiveKit Connection.';
                 } else if (!errMsg && r.status === 419) {
                     errMsg = 'Your session expired (419). Reload this page and click Join classroom again.';
                 } else if (!errMsg) {

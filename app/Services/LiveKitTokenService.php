@@ -200,8 +200,14 @@ class LiveKitTokenService
                 .'it is currently set to "'.$url.'". Using an http(s) address or the LiveKit Cloud dashboard URL will fail the signal connection.';
         }
 
-        if (! filled(parse_url($url, PHP_URL_HOST))) {
+        $livekitHost = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($livekitHost === '') {
             return 'LIVEKIT_URL is missing a host name — expected a full address like wss://your-project.livekit.cloud.';
+        }
+
+        $appHost = strtolower((string) parse_url((string) config('app.url', ''), PHP_URL_HOST));
+        if ($appHost !== '' && $livekitHost === $appHost && ! in_array($livekitHost, ['localhost', '127.0.0.1'], true)) {
+            return 'LIVEKIT_URL points to this LMS domain ('.$livekitHost.') instead of your LiveKit server (e.g. wss://your-project.livekit.cloud).';
         }
 
         if (Str::startsWith(strtolower($key), ['ws://', 'wss://', 'http://', 'https://'])) {
@@ -557,7 +563,7 @@ class LiveKitTokenService
             return (bool) $db->verify_token;
         }
 
-        return (bool) config('services.livekit.verify_token', true);
+        return (bool) config('services.livekit.verify_token', false);
     }
 
     /**
@@ -623,11 +629,11 @@ class LiveKitTokenService
 
     protected function shouldVerifyWithServer(): bool
     {
-        if (! $this->verifyTokenEnabled()) {
-            return false;
+        if (app()->runningUnitTests()) {
+            return (bool) config('services.livekit.verify_in_tests', false) && $this->serverUrl() !== '';
         }
 
-        if (app()->runningUnitTests() && ! (bool) config('services.livekit.verify_in_tests', false)) {
+        if (! $this->verifyTokenEnabled()) {
             return false;
         }
 
@@ -637,14 +643,22 @@ class LiveKitTokenService
     protected function probeValidationEndpoint(string $token): ?Response
     {
         try {
+            $validateUrl = $this->validateUrl();
+            $targetHost = strtolower((string) parse_url($validateUrl, PHP_URL_HOST));
+            $appHost = strtolower((string) parse_url((string) config('app.url', ''), PHP_URL_HOST));
+            if ($targetHost === '' || ($appHost !== '' && $targetHost === $appHost && ! in_array($targetHost, ['localhost', '127.0.0.1'], true))) {
+                return null;
+            }
+
             // Match livekit-client's own /rtc/validate request: pass access_token
             // in the query string without a duplicate Authorization header.
-            $response = Http::timeout(3)
+            $response = Http::connectTimeout(2)
+                ->timeout(3)
                 ->withHeaders([
                     'Accept' => 'application/json, text/plain;q=0.9, */*;q=0.8',
                     'User-Agent' => 'LMS-LiveKit-Validator/1.0',
                 ])
-                ->get($this->validateUrl(), [
+                ->get($validateUrl, [
                     'access_token' => $token,
                     'auto_subscribe' => '1',
                     'sdk' => 'js',
