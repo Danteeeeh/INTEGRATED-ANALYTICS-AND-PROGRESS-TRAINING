@@ -121,45 +121,7 @@
             </div>
         @endif
         
-        @if (session('success'))
-            <div class="toast success show">
-                <div class="toast-label">
-                    <div class="toast-dot"></div>
-                    <span>Success</span>
-                </div>
-                <div class="toast-msg">{{ session('success') }}</div>
-            </div>
-        @endif
-
-        @if (session('status'))
-            <div class="toast success show">
-                <div class="toast-label">
-                    <div class="toast-dot"></div>
-                    <span>Success</span>
-                </div>
-                <div class="toast-msg">{{ session('status') }}</div>
-            </div>
-        @endif
-
-        @if (session('error'))
-            <div class="toast error show">
-                <div class="toast-label">
-                    <div class="toast-dot"></div>
-                    <span>Error</span>
-                </div>
-                <div class="toast-msg">{{ session('error') }}</div>
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="toast error show">
-                <div class="toast-label">
-                    <div class="toast-dot"></div>
-                    <span>Error</span>
-                </div>
-                <div class="toast-msg">{{ implode(', ', $errors->all()) }}</div>
-            </div>
-        @endif
+        @include('partials.toasts')
 
         @yield('content')
     </div>
@@ -385,10 +347,37 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Auto-hide flash toasts after a few seconds (kept from the legacy SMS template).
-    const flashToasts = document.querySelectorAll('.toast.show');
-    flashToasts.forEach(function(t) {
-        window.setTimeout(function() { t.classList.remove('show'); }, 4200);
+    // Auto-hide flash toasts with hover-pause and close button.
+    document.querySelectorAll('.toast.show').forEach(function(t) {
+        const duration = parseInt(t.dataset.toastDuration || '5000', 10) || 5000;
+        let remaining = duration;
+        let startedAt = Date.now();
+        let timer = null;
+
+        const dismiss = function() {
+            window.clearTimeout(timer);
+            t.classList.remove('show');
+            window.setTimeout(function() {
+                const stack = t.closest('.toast-stack');
+                t.remove();
+                if (stack && stack.children.length === 0) stack.remove();
+            }, 300);
+        };
+        const startTimer = function() {
+            startedAt = Date.now();
+            timer = window.setTimeout(dismiss, remaining);
+        };
+
+        t.addEventListener('mouseenter', function() {
+            window.clearTimeout(timer);
+            remaining = Math.max(800, remaining - (Date.now() - startedAt));
+        });
+        t.addEventListener('mouseleave', startTimer);
+        t.querySelector('.toast-close')?.addEventListener('click', function(e) {
+            e.stopPropagation();
+            dismiss();
+        });
+        startTimer();
     });
 
     const avatarBtn = document.getElementById('avatarBtn');

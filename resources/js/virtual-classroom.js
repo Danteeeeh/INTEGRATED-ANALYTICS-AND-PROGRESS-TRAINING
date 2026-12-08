@@ -306,7 +306,7 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
         let data;
         try {
             const requestToken = async () => {
-                const res = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: '{}', credentials: 'same-origin' });
+                const res = await fetch(tokenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest', 'X-LiveKit-Client': 'web' }, body: '{}', credentials: 'same-origin' });
                 const rawText = await res.text().catch(() => '');
                 let parsed = {};
                 try { parsed = rawText ? JSON.parse(rawText) : {}; } catch (_) { parsed = {}; }
@@ -332,8 +332,12 @@ import { DisconnectReason, Room, RoomEvent, Track } from 'livekit-client';
                     const snippet = titleMatch
                         ? titleMatch[1].trim()
                         : rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-                    const detail = snippet ? ' [' + sanitizeConnectionError(snippet) + ']' : (ct ? ' [' + ct + ']' : ' [empty response]');
-                    errMsg = 'Virtual classroom token endpoint returned HTTP 503' + detail + '. Verify LiveKit URL, API Key, and API Secret in Super Admin → Settings → Virtual Classroom (LiveKit) and run Test LiveKit Connection.';
+                    if (/deployment in progress/i.test(snippet)) {
+                        errMsg = 'HostForge is currently deploying or restarting the server. Wait ~30 seconds until it finishes, then click Try again.';
+                    } else {
+                        const detail = snippet ? ' [' + sanitizeConnectionError(snippet) + ']' : (ct ? ' [' + ct + ']' : ' [empty response]');
+                        errMsg = 'Virtual classroom token endpoint returned HTTP 503' + detail + '. Verify LiveKit URL, API Key, and API Secret in Super Admin → Settings → Virtual Classroom (LiveKit) and run Test LiveKit Connection.';
+                    }
                 } else if (!errMsg && r.status === 419) {
                     errMsg = 'Your session expired (419). Reload this page and click Join classroom again.';
                 } else if (!errMsg) {

@@ -3,7 +3,7 @@
  * accessible icon buttons, and clean form submit loading/double-click protection.
  */
 
-function toast(message, type = 'info', timeout = 4000) {
+function toast(message, type = 'info', timeout = 4500) {
     let root = document.getElementById('toast-root');
     if (!root) {
         root = document.createElement('div');
@@ -13,18 +13,43 @@ function toast(message, type = 'info', timeout = 4000) {
 
     const validTypes = ['info', 'success', 'warning', 'error'];
     const safeType = validTypes.includes(type) ? type : 'info';
+    const iconMap = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info',
+    };
 
     const el = document.createElement('div');
     el.className = `toast-${safeType}`;
     el.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
-    el.textContent = message;
+
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${iconMap[safeType]} lms-toast-icon`;
+    icon.setAttribute('aria-hidden', 'true');
+
+    const text = document.createElement('span');
+    text.className = 'lms-toast-text';
+    text.textContent = message;
+
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'lms-toast-close';
+    close.setAttribute('aria-label', 'Dismiss notification');
+    close.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+
+    const dismiss = () => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(16px)';
+        el.style.transition = 'opacity .18s ease, transform .18s ease';
+        setTimeout(() => el.remove(), 200);
+    };
+    close.addEventListener('click', dismiss);
+
+    el.append(icon, text, close);
     root.appendChild(el);
 
-    setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity .18s ease';
-        setTimeout(() => el.remove(), 200);
-    }, timeout);
+    setTimeout(dismiss, timeout);
 }
 
 function emptyState(title = 'Nothing here yet', description = null, icon = 'fa-inbox') {

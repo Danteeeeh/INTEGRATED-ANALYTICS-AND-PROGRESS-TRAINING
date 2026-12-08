@@ -59,7 +59,7 @@ class VirtualClassRoomController extends Controller
         LiveKitTokenService $tokens
     ): JsonResponse {
         $this->assertInstructorAccess($request->user(), $class, $virtualClass);
-        return $this->issueToken($request->user(), $virtualClass, $tokens);
+        return $this->issueToken($request, $request->user(), $virtualClass, $tokens);
     }
 
     public function studentToken(
@@ -69,7 +69,7 @@ class VirtualClassRoomController extends Controller
         LiveKitTokenService $tokens
     ): JsonResponse {
         $this->assertStudentAccess($request->user(), $class, $virtualClass);
-        return $this->issueToken($request->user(), $virtualClass, $tokens);
+        return $this->issueToken($request, $request->user(), $virtualClass, $tokens);
     }
 
     public function instructorLeave(Request $request, ClassModel $class, VirtualClass $virtualClass): RedirectResponse
@@ -128,24 +128,31 @@ class VirtualClassRoomController extends Controller
      * quota check. (Only two token endpoints exist; there is no admin/AA
      * token route.)
      */
-    private function issueToken(User $user, VirtualClass $virtualClass, LiveKitTokenService $tokens): JsonResponse
+    private function issueToken(Request $request, User $user, VirtualClass $virtualClass, LiveKitTokenService $tokens): JsonResponse
     {
         $this->assertLiveKitRoomOpen($virtualClass);
+
+        // Some PaaS reverse proxies (including HostForge) intercept upstream HTTP 503
+        // responses and replace our JSON diagnostic body with a generic HTML
+        // "Deployment in progress" page. When the browser room client identifies
+        // itself via X-LiveKit-Client: web, return HTTP 422 for config/token errors
+        // so the real JSON diagnostic always reaches the user intact.
+        $errorStatus = $request->header('X-LiveKit-Client') === 'web' ? 422 : 503;
 
         $serverUrl = $tokens->serverUrl();
         $diagnostic = $tokens->diagnose();
         if ($diagnostic !== null) {
-            return response()->json(['message' => $diagnostic], 503);
+            return response()->json(['message' => $diagnostic], $errorStatus);
         }
 
         try {
             $token = $tokens->createVerifiedJoinToken($user, $virtualClass);
         } catch (LiveKitTokenRejectedException $exception) {
             report($exception);
-            return response()->json(['message' => $exception->getMessage()], 503);
+            return response()->json(['message' => $exception->getMessage()], $errorStatus);
         } catch (RuntimeException $exception) {
             report($exception);
-            return response()->json(['message' => 'The virtual classroom is not configured yet.'], 503);
+            return response()->json(['message' => 'The virtual classroom is not configured yet.'], $errorStatus);
         }
 
         if ($user->isStudent()) {
