@@ -42,8 +42,10 @@ echo "PORT is set to: ${PORT:-8080}"
 
 # Enable concurrent PHP CLI server workers on Linux so outbound requests
 # (LiveKit / AI API / SMTP) never block other incoming HTTP requests with 503.
+# --no-reload is REQUIRED by Laravel ServeCommand to honor PHP_CLI_SERVER_WORKERS
+# and to pass HostForge runtime environment variables through to the server.
 export PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
 
 # Start the application
 echo "Starting PHP artisan serve on port ${PORT:-8080} (workers=${PHP_CLI_SERVER_WORKERS})..."
-php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
+php artisan serve --host=0.0.0.0 --port=${PORT:-8080} --no-reload

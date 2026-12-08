@@ -451,16 +451,43 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <script>
 (function () {
-    // Auto-dismiss toasts
+    // Auto-dismiss flash toasts with hover-pause and accessible close button
     document.querySelectorAll('.toast.show').forEach(function (toast) {
-        setTimeout(function () {
+        const duration = parseInt(toast.dataset.toastDuration || '5000', 10) || 5000;
+        let remaining = duration;
+        let startedAt = Date.now();
+        let timer = null;
+
+        function dismiss() {
+            clearTimeout(timer);
             toast.classList.remove('show');
-            setTimeout(function () { toast.remove(); }, 400);
-        }, 4500);
-        toast.addEventListener('click', function () {
-            toast.classList.remove('show');
-            setTimeout(function () { toast.remove(); }, 300);
+            setTimeout(function () {
+                const stack = toast.closest('.toast-stack');
+                toast.remove();
+                if (stack && stack.children.length === 0) stack.remove();
+            }, 300);
+        }
+
+        function startTimer() {
+            startedAt = Date.now();
+            timer = setTimeout(dismiss, remaining);
+        }
+
+        toast.addEventListener('mouseenter', function () {
+            clearTimeout(timer);
+            remaining = Math.max(800, remaining - (Date.now() - startedAt));
         });
+        toast.addEventListener('mouseleave', startTimer);
+
+        const closeBtn = toast.querySelector('.toast-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                dismiss();
+            });
+        }
+
+        startTimer();
     });
 })();
 </script>

@@ -99,6 +99,9 @@ body.light-mode .info-card .card-label, body.light-mode .info-card .card-status,
 /* Pagination / toast */
 .pagination, .crud-pagination { background:var(--dash-surface) !important; border-color:var(--dash-line) !important; }
 .toast { color:var(--dash-text) !important; background:var(--dash-surface-raised) !important; border-color:var(--dash-line) !important; }
+.toast .toast-msg { color:var(--dash-text) !important; }
+body.light-mode .toast { background:rgba(255,255,255,0.98) !important; color:#0f172a !important; }
+body.light-mode .toast .toast-msg { color:#334155 !important; }
 
 /* ══════════════════════════════════════════════════════════════════════════
    Dashboard polish layer — Super Admin and AA dashboards only.
