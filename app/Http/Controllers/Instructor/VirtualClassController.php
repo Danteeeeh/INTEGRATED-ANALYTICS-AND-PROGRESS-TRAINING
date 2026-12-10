@@ -68,11 +68,17 @@ class VirtualClassController extends Controller
         $livekitProblem = $tokens->diagnoseForClasses(
             VirtualClass::where('class_id', $class->id)->orderBy('meeting_date')->get()
         );
+        $permanentClassLink = route('student.classes.virtual_classes.live', $class);
 
-        return view('instructor.virtual_classes.index', compact('class', 'virtualClasses', 'livekitProblem'));
+        return view('instructor.virtual_classes.index', compact(
+            'class',
+            'virtualClasses',
+            'livekitProblem',
+            'permanentClassLink'
+        ));
     }
 
-    public function create(ClassModel $class): View
+    public function create(Request $request, ClassModel $class): View
     {
         $this->authorize('create', VirtualClass::class);
 
@@ -85,10 +91,58 @@ class VirtualClassController extends Controller
                 ->get(['id', 'title', 'description', 'position', 'status'])
             : collect();
 
+        // Reusable built-in rooms previously created in this class. Grouped by
+        // room name so each reusable room appears once with its usage count,
+        // without ever exposing the raw room secret to the browser.
+        $existingLiveKitSessions = VirtualClass::where('class_id', $class->id)
+            ->where('instructor_id', auth()->id())
+            ->where('meeting_provider', VirtualClass::PROVIDER_LIVEKIT)
+            ->whereNotNull('livekit_room_name')
+            ->orderByDesc('meeting_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $reusableRooms = $existingLiveKitSessions
+            ->groupBy('livekit_room_name')
+            ->map(function ($group) {
+                /** @var VirtualClass $latest */
+                $latest = $group->first();
+
+                return (object) [
+                    'id' => $latest->id,
+                    'title' => $latest->title,
+                    'description' => (string) ($latest->description ?? ''),
+                    'start_time' => $latest->start_time ? substr((string) $latest->start_time, 0, 5) : '',
+                    'end_time' => $latest->end_time ? substr((string) $latest->end_time, 0, 5) : '',
+                    'last_date' => $latest->meeting_date?->format('M d, Y') ?? 'TBD',
+                    'status' => $latest->status,
+                    'sessions_count' => $group->count(),
+                ];
+            })
+            ->values();
+
+        $requestedReuseId = $request->integer('reuse');
+        $selectedReuse = null;
+        if ($requestedReuseId > 0) {
+            $source = $existingLiveKitSessions->firstWhere('id', $requestedReuseId);
+            if ($source) {
+                $selectedReuse = $reusableRooms->first(function ($room) use ($existingLiveKitSessions, $source) {
+                    $roomSource = $existingLiveKitSessions->firstWhere('id', $room->id);
+
+                    return $roomSource && $roomSource->livekit_room_name === $source->livekit_room_name;
+                });
+            }
+        }
+
         // Built-in Virtual Classroom (LiveKit) is the only workflow — the
         // provider is forced on the server at store() time, so the form only
-        // edits the schedule. No legacy provider/status pickers here.
-        return view('instructor.virtual_classes.create', compact('class', 'modules'));
+        // edits the schedule (and optional room reuse).
+        return view('instructor.virtual_classes.create', compact(
+            'class',
+            'modules',
+            'reusableRooms',
+            'selectedReuse'
+        ));
     }
 
     public function store(Request $request, ClassModel $class): RedirectResponse
@@ -104,6 +158,7 @@ class VirtualClassController extends Controller
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
             'status' => 'sometimes|string|in:scheduled,ongoing,completed,cancelled',
+            'reuse_virtual_class_id' => 'nullable|integer',
         ]);
 
         // The built-in form always schedules; any caller-supplied status is
@@ -114,7 +169,36 @@ class VirtualClassController extends Controller
         // instructor hosts from inside the LMS and students join from their
         // course page. No external provider links for new classes.
         $validated['meeting_provider'] = VirtualClass::PROVIDER_LIVEKIT;
-        $validated['livekit_room_name'] = 'lms-class-'.$class->id.'-'.Str::lower(Str::random(20));
+
+        $reuseId = $validated['reuse_virtual_class_id'] ?? null;
+        unset($validated['reuse_virtual_class_id']);
+
+        if ($reuseId) {
+            $source = VirtualClass::whereKey($reuseId)
+                ->where('class_id', $class->id)
+                ->where('instructor_id', auth()->id())
+                ->where('meeting_provider', VirtualClass::PROVIDER_LIVEKIT)
+                ->first();
+
+            if (! $source) {
+                return back()
+                    ->withInput()
+                    ->withErrors(['reuse_virtual_class_id' => 'Selected classroom room was not found in this class.']);
+            }
+
+            if (blank($source->livekit_room_name)) {
+                $source->forceFill([
+                    'livekit_room_name' => 'lms-class-'.$class->id.'-'.Str::lower(Str::random(20)),
+                ])->save();
+            }
+
+            $validated['livekit_room_name'] = $source->livekit_room_name;
+            $validated['reused_from_id'] = $source->id;
+        } else {
+            $validated['livekit_room_name'] = 'lms-class-'.$class->id.'-'.Str::lower(Str::random(20));
+            $validated['reused_from_id'] = null;
+        }
+
         $validated['meeting_url'] = null;
         $validated['meeting_id'] = null;
         $validated['meeting_password'] = null;
@@ -127,8 +211,12 @@ class VirtualClassController extends Controller
         $virtualClass = VirtualClass::create($validated);
         app(NotificationService::class)->sendVirtualClassScheduledNotification($virtualClass);
 
+        $flashMessage = $validated['reused_from_id']
+            ? 'Virtual class scheduled using the reused classroom room.'
+            : 'Virtual class created successfully.';
+
         return redirect()->route('instructor.classes.virtual_classes.index', $class)
-            ->with('success', 'Virtual class created successfully.');
+            ->with('success', $flashMessage);
     }
 
     public function show(ClassModel $class, VirtualClass $virtualClass, LiveKitTokenService $tokens): View
@@ -138,7 +226,7 @@ class VirtualClassController extends Controller
         abort_if($class->instructor_id !== auth()->id(), 403);
         abort_if($virtualClass->class_id !== $class->id, 404);
 
-        $virtualClass->load(['course', 'class', 'instructor', 'attendees.student']);
+        $virtualClass->load(['course', 'class', 'instructor', 'attendees.student', 'reusedFrom']);
 
         // Auto-close the meeting once its scheduled end time has passed.
         $virtualClass->syncStatus();
@@ -152,13 +240,32 @@ class VirtualClassController extends Controller
             ->where('status', Enrollment::STATUS_ACTIVE)
             ->count();
         $studentJoinUrl = route('student.classes.virtual_classes.show', [$class, $virtualClass]);
+        $permanentClassLink = route('student.classes.virtual_classes.live', $class);
+
+        $relatedSessions = filled($virtualClass->livekit_room_name)
+            ? VirtualClass::where('class_id', $class->id)
+                ->where('livekit_room_name', $virtualClass->livekit_room_name)
+                ->whereKeyNot($virtualClass->id)
+                ->orderByDesc('meeting_date')
+                ->orderByDesc('start_time')
+                ->limit(8)
+                ->get()
+            : collect();
+        $roomUsageCount = filled($virtualClass->livekit_room_name)
+            ? VirtualClass::where('class_id', $class->id)
+                ->where('livekit_room_name', $virtualClass->livekit_room_name)
+                ->count()
+            : 1;
 
         return view('instructor.virtual_classes.show', compact(
             'class',
             'virtualClass',
             'livekitProblem',
             'enrolledCount',
-            'studentJoinUrl'
+            'studentJoinUrl',
+            'permanentClassLink',
+            'relatedSessions',
+            'roomUsageCount'
         ));
     }
 
@@ -278,6 +385,69 @@ class VirtualClassController extends Controller
 
         return redirect()->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
             ->with('success', 'Virtual class ended and closed.');
+    }
+
+    /**
+     * Reopen a completed, cancelled, or expired virtual class using its exact
+     * same Student Portal Link and built-in LiveKit room, with a new schedule.
+     */
+    public function reuse(Request $request, ClassModel $class, VirtualClass $virtualClass): RedirectResponse
+    {
+        $this->authorize('update', $virtualClass);
+
+        abort_if($class->instructor_id !== auth()->id(), 403);
+        abort_if($virtualClass->class_id !== $class->id, 404);
+
+        $virtualClass->syncStatus();
+
+        if (! $virtualClass->canReopen()) {
+            return redirect()->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
+                ->with('error', 'This virtual class is still active or scheduled — edit or start it directly instead.');
+        }
+
+        $validated = $request->validate([
+            'title' => 'nullable|string|max:255',
+            'meeting_date' => 'required|date',
+            'start_time' => 'required|date_format:H:i',
+            'end_time' => 'required|date_format:H:i|after:start_time',
+            'start_now' => 'nullable|boolean',
+        ]);
+
+        $newEnd = \Illuminate\Support\Carbon::parse($validated['meeting_date'].' '.$validated['end_time']);
+        if ($newEnd->isPast()) {
+            return back()
+                ->withInput()
+                ->withErrors(['end_time' => 'Please choose an end time in the future to reopen this link.']);
+        }
+
+        $startNow = $request->boolean('start_now');
+
+        $updates = [
+            'title' => filled($validated['title'] ?? null) ? trim($validated['title']) : $virtualClass->title,
+            'meeting_date' => $validated['meeting_date'],
+            'start_time' => $validated['start_time'],
+            'end_time' => $validated['end_time'],
+            'meeting_provider' => VirtualClass::PROVIDER_LIVEKIT,
+            'status' => $startNow ? VirtualClass::STATUS_ONGOING : VirtualClass::STATUS_SCHEDULED,
+        ];
+
+        if (blank($virtualClass->livekit_room_name)) {
+            $updates['livekit_room_name'] = 'lms-class-'.$virtualClass->class_id.'-'.Str::lower(Str::random(20));
+        }
+
+        $virtualClass->update($updates);
+        $fresh = $virtualClass->fresh();
+
+        if ($startNow) {
+            app(NotificationService::class)->sendVirtualClassStartedNotification($fresh);
+
+            return redirect()->route('instructor.classes.virtual_classes.room', [$class, $fresh]);
+        }
+
+        app(NotificationService::class)->sendVirtualClassScheduledNotification($fresh);
+
+        return redirect()->route('instructor.classes.virtual_classes.show', [$class, $fresh])
+            ->with('success', 'Virtual class room & link reopened! Students can reuse the exact same portal link.');
     }
 
     /**

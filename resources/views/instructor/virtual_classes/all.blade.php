@@ -81,6 +81,11 @@
                                             <i class="fa-solid fa-video"></i> Join Classroom
                                         </a>
                                     @endif
+                                    @if($vc->isLiveKit())
+                                        <a href="{{ route('instructor.classes.virtual_classes.create', [$vc->class, 'reuse' => $vc->id]) }}" class="btn btn-secondary btn-sm" title="Schedule a new session reusing this room">
+                                            <i class="fa-solid fa-rotate"></i> Reuse
+                                        </a>
+                                    @endif
                                     <a href="{{ route('instructor.classes.virtual_classes.show', [$vc->class, $vc]) }}" class="btn btn-secondary btn-sm">
                                         <i class="fa-solid fa-eye"></i> View
                                     </a>

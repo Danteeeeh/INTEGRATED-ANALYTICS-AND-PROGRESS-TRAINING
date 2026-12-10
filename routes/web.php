@@ -823,6 +823,7 @@ Route::middleware(['auth', 'activity'])->group(function () {
 
                 Route::post('/{virtualClass}/start', [InstructorVirtualClassController::class, 'start'])->name('start');
                 Route::post('/{virtualClass}/end', [InstructorVirtualClassController::class, 'end'])->name('end');
+                Route::post('/{virtualClass}/reuse', [InstructorVirtualClassController::class, 'reuse'])->name('reuse');
                 Route::post('/{virtualClass}/mute-all', [InstructorVirtualClassController::class, 'muteAll'])->name('mute-all');
             });
 
@@ -1022,6 +1023,7 @@ Route::middleware(['auth', 'activity'])->group(function () {
 
             Route::prefix('{class}/virtual_classes')->name('virtual_classes.')->group(function () {
                 Route::get('/', [StudentVirtualClassController::class, 'index'])->name('index');
+                Route::get('/live', [StudentVirtualClassController::class, 'live'])->name('live');
                 Route::get('/{virtualClass}', [StudentVirtualClassController::class, 'show'])->name('show');
 
                 // Kept cheap: the details page polls it while it waits for the

@@ -23,6 +23,24 @@
         @include('partials.livekit-config-warning', ['problem' => $livekitProblem])
     @endif
 
+    @php($permanentClassLink = $permanentClassLink ?? route('student.classes.virtual_classes.live', $class))
+    <div class="user-panel" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1 1 260px;">
+            <div style="font-size:.72rem;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--dash-muted,#94a3b8);margin-bottom:3px;">
+                <i class="fa-solid fa-link"></i> Permanent Reusable Classroom Link ({{ $class->code }})
+            </div>
+            <div style="font-size:.8rem;color:var(--dash-text,#eef4ff);">
+                Share this link once — students always jump straight into whichever session is live for this class.
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex:1 1 280px;max-width:460px;">
+            <input type="text" id="indexPermanentClassLink" value="{{ $permanentClassLink }}" readonly class="form-control" style="font-size:.78rem;">
+            <button type="button" id="copyIndexPermanentLinkBtn" class="btn btn-secondary btn-sm" style="white-space:nowrap;">
+                <i class="fa-regular fa-copy"></i> Copy Link
+            </button>
+        </div>
+    </div>
+
     <div class="user-panel">
         @if($virtualClasses->count() > 0)
             <div class="user-table-wrap">
@@ -108,6 +126,11 @@
                                                 </button>
                                             </form>
                                         @endif
+                                        @if($vc->isLiveKit())
+                                            <a href="{{ route('instructor.classes.virtual_classes.create', [$class, 'reuse' => $vc->id]) }}" class="btn btn-secondary btn-sm" title="Schedule a new session reusing this room">
+                                                <i class="fa-solid fa-rotate"></i> Reuse
+                                            </a>
+                                        @endif
                                         <a href="{{ route('instructor.classes.virtual_classes.show', [$class, $vc]) }}" class="btn btn-secondary btn-sm" title="View">
                                             <i class="fa-solid fa-eye"></i> View
                                         </a>
@@ -138,3 +161,25 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const btn = document.getElementById('copyIndexPermanentLinkBtn');
+    const input = document.getElementById('indexPermanentClassLink');
+    if (!btn || !input) return;
+
+    btn.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(input.value);
+        } catch (_) {
+            input.select();
+            document.execCommand('copy');
+        }
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+        setTimeout(() => { btn.innerHTML = orig; }, 2200);
+    });
+})();
+</script>
+@endpush

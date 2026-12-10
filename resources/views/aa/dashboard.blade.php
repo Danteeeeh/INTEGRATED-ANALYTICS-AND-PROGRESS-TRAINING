@@ -6,10 +6,9 @@
     $pageTitle = 'Academic Affairs Overview';
     $pageIcon = '<i class="fa-solid fa-building-columns"></i>';
 
-    // Read-only display query for the LMS ← AA synchronisation panel.
-    // The AA Staff role keeps view-only access; nothing here writes anything.
-    $aaSyncRecent = \App\Models\AaSyncLog::latest('started_at')->take(4)->get();
-    $aaLastSync = $aaSyncRecent->first();
+    // Read-only display data prepared by Aa\DashboardController.
+    $aaSyncRecent = $aaSyncRecent ?? collect();
+    $aaLastSync = $aaLastSync ?? $aaSyncRecent->first();
 
     $aaEnrollmentChartData = [
         ['label' => 'Active', 'count' => (int) ($stats['enrollments_active'] ?? 0)],
@@ -167,6 +166,7 @@
                         </tbody>
                     </table>
                     </div>
+                    @include('partials.dashboard-pager', ['paginator' => $aaSyncRecent, 'ariaLabel' => 'Sync logs pagination'])
                 @else
                     <ul class="dash-list">
                         <li class="dash-list-empty"><i class="fa-solid fa-rotate"></i> No synchronization runs recorded yet.</li>
@@ -238,6 +238,7 @@
                     </tbody>
                 </table>
                 </div>
+                @include('partials.dashboard-pager', ['paginator' => $courseOverview, 'ariaLabel' => 'Courses pagination'])
             </section>
         </div>
 
@@ -264,6 +265,7 @@
                         <li class="dash-list-empty"><i class="fa-solid fa-user-plus"></i> No enrollments yet.</li>
                     @endforelse
                 </ul>
+                @include('partials.dashboard-pager', ['paginator' => $recentEnrollments, 'ariaLabel' => 'Recent enrollments pagination'])
             </section>
         </div>
     </div>

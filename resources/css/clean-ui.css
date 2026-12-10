@@ -913,3 +913,237 @@ body.light-mode .clean-kpi-card {
     border-color: #e2e8f0;
     color: #0f172a;
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   CLEAN UNIFIED DASHBOARD POLISH (All 4 Roles · Dark + Light Modes)
+   Restrained surfaces, crisp hairline dividers, flat subtle table
+   headers inside dashboard panels, tighter hero & calm stat cards.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Tighter, cleaner hero banner */
+.user-page .user-hero,
+.learning-shell .user-hero {
+    min-height: 112px;
+    padding: 20px 24px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #162a5c 0%, #111d38 58%, #0f182e 100%);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow: 0 6px 22px rgba(2, 6, 23, 0.20);
+}
+body.light-mode .user-page .user-hero,
+body.light-mode .learning-shell .user-hero {
+    background: linear-gradient(135deg, #1d3c8c 0%, #172e6b 60%, #122452 100%);
+    border-color: rgba(30, 58, 138, 0.24);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+.user-page .user-hero::after,
+.learning-shell .user-hero::after {
+    opacity: 0.22;
+}
+.user-page .user-hero h1,
+.learning-shell .user-hero h1 {
+    font-size: clamp(1.32rem, 2vw, 1.72rem);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+}
+.user-page .user-hero p,
+.learning-shell .user-hero p {
+    font-size: 0.82rem;
+    margin-top: 6px;
+}
+.user-page .user-hero-meta,
+.learning-shell .user-hero-meta {
+    margin-top: 12px;
+    font-size: 0.72rem;
+}
+.user-page .user-hero-actions .btn,
+.user-page .user-hero-actions a,
+.learning-shell .user-hero-actions .btn,
+.learning-shell .user-hero-actions a {
+    box-shadow: none;
+}
+
+/* Calm, accurate stat cards */
+.user-stat-grid,
+.user-stat-grid-3 {
+    gap: 14px;
+}
+.user-stat-card {
+    padding: 15px 16px;
+    border-radius: 12px;
+    background: var(--dash-surface);
+    border: 1px solid var(--dash-line);
+    box-shadow: 0 2px 10px rgba(2, 6, 23, 0.12);
+}
+body.light-mode .user-stat-card {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.user-stat-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.18);
+}
+body.light-mode .user-stat-card:hover {
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+.user-stat-value {
+    font-size: 1.5rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+}
+.user-stat-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 0.85rem;
+}
+
+/* Clean, crisp dashboard panels */
+.dash-panel,
+.dash-analytics {
+    border-radius: 12px !important;
+    border: 1px solid var(--dash-line) !important;
+    background: var(--dash-surface) !important;
+    box-shadow: 0 2px 10px rgba(2, 6, 23, 0.12) !important;
+    overflow: hidden;
+}
+body.light-mode .dash-panel,
+body.light-mode .dash-analytics {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Flat, clean panel headers (removes dated blue gradient stripe) */
+.dash-panel .dash-panel-head,
+.dash-analytics .dash-panel-head {
+    background: transparent !important;
+    padding: 13px 16px !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+}
+.dash-panel .dash-panel-head h4,
+.dash-analytics .dash-panel-head h4 {
+    font-size: 0.86rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.dash-panel .dash-panel-head h4 > i,
+.dash-analytics .dash-panel-head h4 > i {
+    color: var(--dash-accent) !important;
+    font-size: 0.84rem;
+    opacity: 0.9;
+}
+
+/* Clean, modern flat table headers inside dashboard panels */
+.dash-panel .crud-table thead,
+.dash-panel .dash-table thead {
+    background: var(--dash-surface-2) !important;
+    color: var(--dash-muted) !important;
+}
+.dash-panel .crud-table th,
+.dash-panel .dash-table th {
+    background: transparent !important;
+    color: var(--dash-muted) !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    padding: 10px 14px !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+    border-top: 0 !important;
+}
+.dash-panel .crud-table td,
+.dash-panel .dash-table td {
+    padding: 11px 14px !important;
+    font-size: 0.81rem !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+    font-variant-numeric: tabular-nums;
+}
+.dash-panel .crud-table tbody tr:last-child td,
+.dash-panel .dash-table tbody tr:last-child td {
+    border-bottom: 0 !important;
+}
+.dash-panel .crud-table tbody tr:nth-child(even),
+.dash-panel .dash-table tbody tr:nth-child(even) {
+    background: transparent !important;
+}
+.dash-panel .crud-table tbody tr:hover,
+.dash-panel .dash-table tbody tr:hover {
+    background: rgba(148, 163, 184, 0.06) !important;
+}
+body.light-mode .dash-panel .crud-table tbody tr:hover,
+body.light-mode .dash-panel .dash-table tbody tr:hover {
+    background: #f8fafc !important;
+}
+
+/* Crisp list items inside dashboard panels */
+.dash-panel .dash-list {
+    margin: 0;
+    padding: 0;
+}
+.dash-panel .dash-list-item {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--dash-line);
+    transition: background-color 0.14s ease;
+}
+.dash-panel .dash-list-item:last-child {
+    border-bottom: 0;
+}
+.dash-panel .dash-list-item:hover {
+    background: rgba(148, 163, 184, 0.05);
+}
+body.light-mode .dash-panel .dash-list-item:hover {
+    background: #f8fafc;
+}
+.dash-panel .dash-list-title {
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+.dash-panel .dash-list-sub {
+    font-size: 0.73rem;
+}
+.dash-panel .dash-list-date {
+    font-size: 0.69rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Clean section headers */
+.dash-section h3 {
+    font-size: 0.94rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+.dash-section-kicker {
+    font-size: 0.74rem;
+}
+
+/* Clean course cards (Faculty & Student) */
+.course-card {
+    border-radius: 11px;
+    padding: 14px 15px;
+    background: var(--dash-surface-2);
+    border-color: var(--dash-line);
+}
+.course-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.16);
+}
+body.light-mode .course-card {
+    background: #f8fafc;
+}
+body.light-mode .course-card:hover {
+    background: #ffffff;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+/* Clean analytics inner cards */
+.dash-analytics .analytics-card {
+    border-radius: 11px;
+    border: 1px solid var(--dash-line);
+    background: var(--dash-surface-2);
+    box-shadow: none;
+}
+body.light-mode .dash-analytics .analytics-card {
+    background: #f8fafc;
+}

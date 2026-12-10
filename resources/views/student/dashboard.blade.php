@@ -61,7 +61,7 @@
         ]))
         ->filter(fn ($item) => $item['date'])
         ->sortBy('date')
-        ->take(8);
+        ->take(16);
 @endphp
 
 @section('page-title-bar')
@@ -222,7 +222,7 @@
     <div class="dash-split">
         <div class="dash-split-main">
     {{-- ═══ MY COURSES (Canvas zone 1) — enrolled subjects, synced from AA ═══ --}}
-    <section class="dash-panel">
+    <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".course-card">
         <div class="dash-panel-head">
             <h4><i class="fa-solid fa-book-open"></i> My courses</h4>
             @include('partials.dashboard-panel-cap', [
@@ -235,7 +235,7 @@
             ])
         </div>
         <div class="course-card-grid">
-            @forelse(collect($stats['my_enrollments'] ?? [])->take(4) as $enrollment)
+            @forelse(collect($stats['my_enrollments'] ?? []) as $enrollment)
                 @php
                     $course = $enrollment->class?->course;
                     $courseProgress = $progressLookup[$course->id ?? 0] ?? 0;
@@ -445,7 +445,7 @@
 
         <div class="dash-split-side">
             {{-- ═══ TO-DO LIST (Canvas zone 3) — assignments, quizzes & exams due ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-list-check"></i> To-do list</h4>
                 @include('partials.dashboard-panel-cap', [
@@ -458,9 +458,9 @@
             </div>
             <ul class="dash-list">
                 @php
-                    $todoAssignments = collect($stats['upcoming_assignments'] ?? [])->take(2);
-                    $todoQuizzes = collect($stats['upcoming_quizzes'] ?? [])->take(2);
-                    $todoExams = collect($stats['upcoming_exams'] ?? [])->take(2);
+                    $todoAssignments = collect($stats['upcoming_assignments'] ?? []);
+                    $todoQuizzes = collect($stats['upcoming_quizzes'] ?? []);
+                    $todoExams = collect($stats['upcoming_exams'] ?? []);
                     $hasAnyTodo = $todoAssignments->isNotEmpty() || $todoQuizzes->isNotEmpty() || $todoExams->isNotEmpty();
                 @endphp
                 @foreach($todoAssignments as $assignment)
@@ -529,7 +529,7 @@
         </section>
 
             {{-- ═══ UPCOMING DEADLINES (compact calendar) ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-cal > li">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-calendar-days"></i> Upcoming deadlines</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -541,7 +541,7 @@
                     ])
                 </div>
                 <ul class="dash-cal">
-                    @forelse(collect($calendarItems)->take(4) as $item)
+                    @forelse(collect($calendarItems) as $item)
                         <li>
                             <a href="{{ $item['url'] }}">
                                 <span class="dash-cal-date">
@@ -561,7 +561,7 @@
             </section>
 
             {{-- ═══ UPCOMING VIRTUAL CLASSES ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="3" data-paginate-items=".dash-list-item">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-video"></i> Upcoming virtual classes</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -572,7 +572,7 @@
                     ])
                 </div>
                 <ul class="dash-list">
-                    @forelse(collect($stats['upcoming_virtual_classes'] ?? [])->take(3) as $vc)
+                    @forelse(collect($stats['upcoming_virtual_classes'] ?? []) as $vc)
                         <li class="dash-list-item">
                             <a class="dash-list-link" href="{{ $vc->class_id ? route('student.classes.virtual_classes.show', ['class' => $vc->class_id, 'virtualClass' => $vc->id]) : '#' }}">
                                 <span class="dash-list-icon i-violet"><i class="fa-solid fa-video"></i></span>
@@ -635,7 +635,7 @@
     </div>
 
     {{-- ═══ UPCOMING ACTIVITIES ═══ --}}
-    <section class="dash-panel">
+    <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".activity-item">
         <div class="dash-panel-head">
             <h4><i class="fa-solid fa-calendar-days"></i> Upcoming activities</h4>
             @include('partials.dashboard-panel-cap', [
@@ -650,7 +650,7 @@
         <div style="padding:14px">
             @if(isset($stats['upcoming_activities']) && $stats['upcoming_activities']->isNotEmpty())
                 <div class="activity-list">
-                    @foreach(collect($stats['upcoming_activities'])->take(5) as $activity)
+                    @foreach(collect($stats['upcoming_activities']) as $activity)
                         <div class="activity-item">
                             <i class="fa-solid {{ $activity['type'] === 'Assignment' ? 'fa-file-pen' : ($activity['type'] === 'Quiz' ? 'fa-circle-question' : ($activity['type'] === 'Exam' ? 'fa-graduation-cap' : 'fa-video')) }}" aria-hidden="true"></i>
                             <div class="activity-copy"><strong>{{ $activity['title'] }}</strong><small>{{ $activity['type'] }} · {{ $activity['date'] }}</small></div>
@@ -705,7 +705,7 @@
             </div>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-graduation-cap"></i> Recent grades</h4>
                 {{-- The list holds the five newest grades; the badge counts the
@@ -737,7 +737,7 @@
 
     {{-- ═══ RECENT QUIZ ATTEMPTS + EXAM ATTEMPTS + FEEDBACK (balanced 3-col row) ═══ --}}
     <div class="dash-grid-3">
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-question-circle"></i> Recent quiz attempts</h4>
                 <span class="panel-count">{{ ($stats['recent_quiz_attempts'] ?? collect())->count() }}</span>
@@ -771,7 +771,7 @@
             </ul>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-graduation-cap"></i> Recent exam attempts</h4>
                 <span class="panel-count">{{ ($stats['recent_exam_attempts'] ?? collect())->count() }}</span>
@@ -805,7 +805,7 @@
             </ul>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-comment-dots"></i> Recent feedback</h4>
                 <span class="panel-count">{{ ($stats['recent_feedback'] ?? collect())->count() }}</span>

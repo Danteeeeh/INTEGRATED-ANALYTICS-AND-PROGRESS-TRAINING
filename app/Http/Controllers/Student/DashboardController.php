@@ -161,7 +161,7 @@ class DashboardController extends Controller
             ->whereIn('quiz_id', $this->contentProgress->sectionScopedQuizzesQuery($classIds, $courseIds)->pluck('quizzes.id'))
             ->with(['quiz.class', 'quiz.module.course', 'quiz.lesson.module.course'])
             ->orderBy('created_at', 'desc')
-            ->limit(5)
+            ->limit(15)
             ->get();
 
         // Recent exam attempts — scoped like the exam tile, so a hidden
@@ -170,7 +170,7 @@ class DashboardController extends Controller
             ->whereIn('exam_id', $this->contentProgress->sectionScopedExamsQuery($classIds, $courseIds)->pluck('exams.id'))
             ->with(['exam.class'])
             ->orderBy('created_at', 'desc')
-            ->limit(5)
+            ->limit(15)
             ->get();
 
         // Upcoming virtual classes (within the next 7 days, plus a session
@@ -202,7 +202,7 @@ class DashboardController extends Controller
             })
             ->values();
 
-        $upcomingVirtualClasses = $allUpcomingVirtualClasses->take(5)->values();
+        $upcomingVirtualClasses = $allUpcomingVirtualClasses->take(15)->values();
 
         // Recent grades — only for classes in the student's own section
         $recentGrades = Grade::where('student_id', $studentId)
@@ -210,7 +210,7 @@ class DashboardController extends Controller
             ->whereHas('item', fn ($q) => $q->where('is_released', true)
                 ->whereIn('class_id', $gradeClassIds))
             ->orderBy('graded_at', 'desc')
-            ->limit(5)
+            ->limit(15)
             ->get();
 
         // Recent feedback — gradable relations eager-loaded per type so the
@@ -224,7 +224,7 @@ class DashboardController extends Controller
                 Quiz::class => ['class'],
             ])])
             ->orderBy('created_at', 'desc')
-            ->limit(5)
+            ->limit(15)
             ->get();
 
         // Course progress calculations
@@ -277,7 +277,7 @@ class DashboardController extends Controller
         })
             ->where('publish_at', '<=', now())
             ->orderBy('publish_at', 'desc')
-            ->limit(5)
+            ->limit(15)
             ->get();
 
         // Combine upcoming activities

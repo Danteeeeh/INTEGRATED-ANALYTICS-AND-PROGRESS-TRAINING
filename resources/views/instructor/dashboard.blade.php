@@ -48,9 +48,7 @@
         --id-shadow-lg:0 16px 42px rgba(24,44,84,.14);
     }
     .main:has(.dash-scope) .content{
-        background:radial-gradient(1000px 420px at 85% -8%,rgba(91,140,255,.10),transparent 55%),
-                   radial-gradient(700px 380px at -10% 12%,rgba(92,201,245,.07),transparent 50%),
-                   var(--id-bg);
+        background:var(--id-bg);
     }
 
     .dash-join-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;background:var(--id-brand);color:#fff;font-size:.72rem;font-weight:800;border:0;cursor:pointer;text-decoration:none}
@@ -167,7 +165,7 @@
     <div class="dash-split">
         <div class="dash-split-main">
             {{-- ═══ MY COURSES (course cards) ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="3" data-paginate-items=".course-card">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-book-open"></i> My courses</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -178,7 +176,7 @@
                     ])
                 </div>
                 <div class="course-card-grid">
-                    @forelse(collect($stats['class_performance'] ?? [])->take(3) as $perf)
+                    @forelse(collect($stats['class_performance'] ?? []) as $perf)
                         @php
                             $cClass = $perf['class'] ?? null;
                             $cCourse = $cClass?->course;
@@ -214,7 +212,7 @@
 
             {{-- ═══ CLASS PERFORMANCE + NEEDS ATTENTION ═══ --}}
             <div class="dash-grid">
-                <section class="dash-panel">
+                <section class="dash-panel" data-dash-paginate="6" data-paginate-items=".perf-item">
                     <div class="dash-panel-head">
                         <h4><i class="fa-solid fa-chart-simple"></i> Class performance</h4>
                         @include('partials.dashboard-panel-cap', [
@@ -228,7 +226,7 @@
                         ])
                     </div>
                     <ul class="perf-list">
-                        @forelse(collect($stats['class_performance'] ?? [])->take(6) as $perf)
+                        @forelse(collect($stats['class_performance'] ?? []) as $perf)
                             @php $pClass = $perf['class'] ?? null; @endphp
                             @if($pClass)
                                 <li class="perf-item">
@@ -256,7 +254,7 @@
                     </ul>
                 </section>
 
-                <section class="dash-panel">
+                <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-list-item">
                     <div class="dash-panel-head">
                         <h4><i class="fa-solid fa-triangle-exclamation"></i> Needs attention</h4>
                         @include('partials.dashboard-panel-cap', [
@@ -267,7 +265,7 @@
                         ])
                     </div>
                     <ul class="dash-list">
-                        @forelse(collect($stats['at_risk_students'] ?? [])->take(4) as $enrollment)
+                        @forelse(collect($stats['at_risk_students'] ?? []) as $enrollment)
                             <li class="dash-list-item">
                                 <span class="dash-list-icon i-rose"><i class="fa-solid fa-user"></i></span>
                                 <div class="dash-list-body">
@@ -391,7 +389,7 @@
 
         <div class="dash-split-side">
             {{-- ═══ TO-CHECK QUEUE (priority grading queue) ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-clipboard-check"></i> To check</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -403,7 +401,7 @@
                     ])
                 </div>
                 <ul class="dash-list">
-                    @forelse(collect($stats['to_check'] ?? [])->take(5) as $item)
+                    @forelse(collect($stats['to_check'] ?? []) as $item)
                         <li class="dash-list-item">
                             <span class="dash-list-icon {{ $item['kind'] === 'Quiz' ? 'i-violet' : 'i-amber' }}">
                                 <i class="fa-solid {{ $item['kind'] === 'Quiz' ? 'fa-circle-question' : 'fa-file-pen' }}"></i>
@@ -524,7 +522,7 @@
             @endif
 
             {{-- ═══ VIRTUAL CLASSES (today + upcoming) ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="4" data-paginate-items=".dash-list-item">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-video"></i> Virtual classes</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -538,7 +536,7 @@
                     ])
                 </div>
                 <ul class="dash-list">
-                    @forelse($rooms->take(4) as $row)
+                    @forelse($rooms as $row)
                         @php $vc = $row['room']; @endphp
                         <li class="dash-list-item">
                             <span class="dash-list-icon i-violet"><i class="fa-solid fa-video"></i></span>
@@ -687,7 +685,7 @@
             </section>
 
             {{-- ═══ RECENT NOTIFICATIONS ═══ --}}
-            <section class="dash-panel">
+            <section class="dash-panel" data-dash-paginate="3" data-paginate-items=".announce-item">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-bullhorn"></i> Recent notifications</h4>
                     @include('partials.dashboard-panel-cap', [
@@ -698,7 +696,7 @@
                     ])
                 </div>
                 <ul class="announce-feed">
-                    @forelse(collect($stats['recent_announcements'] ?? [])->take(3) as $announcement)
+                    @forelse(collect($stats['recent_announcements'] ?? []) as $announcement)
                         <li class="announce-item">
                             <a class="announce-link" href="{{ $announcement->course_id ? route('instructor.courses.announcements.show', [$announcement->course_id, $announcement]) : route('instructor.announcements.index') }}">
                                 <div class="announce-date">
