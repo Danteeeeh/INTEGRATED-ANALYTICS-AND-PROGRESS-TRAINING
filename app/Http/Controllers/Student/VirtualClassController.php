@@ -105,6 +105,51 @@ class VirtualClassController extends Controller
         ));
     }
 
+    /**
+     * Permanent reusable class classroom link: sends an enrolled student
+     * straight into whichever virtual class is currently live for this class,
+     * or to the next upcoming session's waiting room (which auto-polls).
+     */
+    public function live(ClassModel $class): RedirectResponse
+    {
+        $studentId = auth()->id();
+
+        $enrolled = Enrollment::where('student_id', $studentId)
+            ->where('class_id', $class->id)
+            ->where('status', 'active')
+            ->exists();
+
+        abort_unless($enrolled, 403);
+
+        $meetings = VirtualClass::where('class_id', $class->id)
+            ->whereIn('status', [VirtualClass::STATUS_ONGOING, VirtualClass::STATUS_SCHEDULED])
+            ->orderBy('meeting_date', 'asc')
+            ->orderBy('start_time', 'asc')
+            ->get();
+
+        $meetings->each->syncStatus();
+
+        $liveSession = $meetings->first(fn (VirtualClass $vc) => $vc->isLiveNow());
+        if ($liveSession) {
+            if ($liveSession->isLiveKit()) {
+                return redirect()->route('student.classes.virtual_classes.room', [$class, $liveSession]);
+            }
+
+            return redirect()->route('student.classes.virtual_classes.show', [$class, $liveSession]);
+        }
+
+        $nextScheduled = $meetings->first(
+            fn (VirtualClass $vc) => $vc->status === VirtualClass::STATUS_SCHEDULED && ! $vc->hasEnded()
+        );
+        if ($nextScheduled) {
+            return redirect()->route('student.classes.virtual_classes.show', [$class, $nextScheduled])
+                ->with('status', 'Waiting for the instructor to start this session — this page updates automatically when the classroom opens.');
+        }
+
+        return redirect()->route('student.classes.virtual_classes.index', $class)
+            ->with('status', 'No live virtual class right now. Check back here once your instructor starts the next session.');
+    }
+
     public function show(ClassModel $class, VirtualClass $virtualClass, LiveKitTokenService $tokens): View
     {
         $studentId = auth()->id();

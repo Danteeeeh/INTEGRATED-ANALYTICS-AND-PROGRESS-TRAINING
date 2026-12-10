@@ -1,7 +1,12 @@
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-sidebar-role="aa">
     <div class="sidebar-header">
-        <div class="sidebar-brand-lockup"><img src="{{ asset('images/BCP_LOGO.png') }}" alt="BCP logo"><div><h2>{{ config('app.name') }}</h2>
-        <span class="sidebar-subtitle">{{ auth()->user()->role?->name ?? 'AA Staff' }} Panel (View-Only)</span></div></div>
+        <a href="{{ route('aa.dashboard') }}" class="sidebar-brand-lockup">
+            <span class="sidebar-logo-frame"><img src="{{ asset('images/BCP_LOGO.png') }}" alt="BCP logo"></span>
+            <div class="sidebar-brand-copy">
+                <h2>{{ config('app.name') }}</h2>
+                <span class="sidebar-subtitle">{{ auth()->user()->role?->name ?? 'AA Staff' }} · View-Only</span>
+            </div>
+        </a>
     </div>
 
     {{-- View-only panel: walang create/edit/delete routes ang AA Staff.
@@ -79,6 +84,4 @@
             </ul>
         </div>
     </nav>
-
-    @include('components.sidebar-user-footer', ['activeNav' => $activeNav ?? ''])
 </aside>

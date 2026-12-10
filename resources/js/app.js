@@ -235,12 +235,115 @@ function initSmartFormButtons() {
     });
 }
 
+// Clean, zero-reload pagination for dashboard panels ([data-dash-paginate]).
+function initDashboardPagination() {
+    document.querySelectorAll('[data-dash-paginate]').forEach((panel) => {
+        if (panel.dataset.dashPaginateInit === '1') return;
+        const perPage = Math.max(1, parseInt(panel.dataset.dashPaginate || '5', 10) || 5);
+        const itemSelector = panel.dataset.paginateItems || '.dash-list-item';
+        const items = Array.from(panel.querySelectorAll(itemSelector));
+        if (items.length <= perPage) return;
+
+        panel.dataset.dashPaginateInit = '1';
+        const total = items.length;
+        const totalPages = Math.ceil(total / perPage);
+        let currentPage = 1;
+
+        const pager = document.createElement('nav');
+        pager.className = 'dash-pager';
+        pager.setAttribute('aria-label', (panel.querySelector('h4, h3')?.textContent?.trim() || 'Panel') + ' pagination');
+
+        const info = document.createElement('span');
+        info.className = 'dash-pager-info';
+
+        const controls = document.createElement('div');
+        controls.className = 'dash-pager-controls';
+
+        pager.append(info, controls);
+        panel.appendChild(pager);
+
+        const buildPages = (cur, last) => {
+            let start = Math.max(1, cur - 1);
+            let end = Math.min(last, cur + 1);
+            if (cur <= 2) end = Math.min(last, 3);
+            else if (cur >= last - 1) start = Math.max(1, last - 2);
+            const out = [];
+            if (start > 1) {
+                out.push(1);
+                if (start > 2) out.push('…');
+            }
+            for (let i = start; i <= end; i += 1) out.push(i);
+            if (end < last) {
+                if (end < last - 1) out.push('…');
+                out.push(last);
+            }
+            return out;
+        };
+
+        const render = (page) => {
+            currentPage = Math.min(Math.max(1, page), totalPages);
+            const startIdx = (currentPage - 1) * perPage;
+            const endIdx = Math.min(startIdx + perPage, total);
+
+            items.forEach((el, idx) => {
+                const visible = idx >= startIdx && idx < endIdx;
+                el.hidden = !visible;
+            });
+
+            info.textContent = `Showing ${startIdx + 1}–${endIdx} of ${total}`;
+            controls.innerHTML = '';
+
+            const mkBtn = (label, targetPage, { active = false, disabled = false, ariaLabel = null, html = null } = {}) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'dash-pager-btn' + (active ? ' is-active' : '') + (disabled ? ' is-disabled' : '');
+                if (html) btn.innerHTML = html;
+                else btn.textContent = String(label);
+                if (ariaLabel) btn.setAttribute('aria-label', ariaLabel);
+                if (active) btn.setAttribute('aria-current', 'page');
+                btn.disabled = disabled || active;
+                if (!btn.disabled) {
+                    btn.addEventListener('click', () => render(targetPage));
+                }
+                return btn;
+            };
+
+            controls.appendChild(mkBtn('Prev', currentPage - 1, {
+                disabled: currentPage === 1,
+                ariaLabel: 'Previous page',
+                html: '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i>',
+            }));
+
+            buildPages(currentPage, totalPages).forEach((p) => {
+                if (p === '…') {
+                    const el = document.createElement('span');
+                    el.className = 'dash-pager-ellipsis';
+                    el.setAttribute('aria-hidden', 'true');
+                    el.textContent = '…';
+                    controls.appendChild(el);
+                } else {
+                    controls.appendChild(mkBtn(p, p, { active: p === currentPage, ariaLabel: `Page ${p}` }));
+                }
+            });
+
+            controls.appendChild(mkBtn('Next', currentPage + 1, {
+                disabled: currentPage === totalPages,
+                ariaLabel: 'Next page',
+                html: '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>',
+            }));
+        };
+
+        render(1);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initMobileMenu();
     initNotifications();
     initSidebarPlaceholders();
     initIconButtonLabels();
     initSmartFormButtons();
+    initDashboardPagination();
 });
 
 // Dismissible alert delegation (components with data-dismiss)

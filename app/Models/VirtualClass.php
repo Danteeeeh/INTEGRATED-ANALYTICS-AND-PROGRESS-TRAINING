@@ -49,6 +49,7 @@ class VirtualClass extends Model
         'meeting_id',
         'meeting_password',
         'livekit_room_name',
+        'reused_from_id',
         'recurrence',
         'status',
         'created_by',
@@ -93,6 +94,16 @@ class VirtualClass extends Model
     public function attendees(): HasMany
     {
         return $this->hasMany(VirtualClassAttendee::class);
+    }
+
+    public function reusedFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reused_from_id');
+    }
+
+    public function reusedSessions(): HasMany
+    {
+        return $this->hasMany(self::class, 'reused_from_id');
     }
 
     /**
@@ -272,6 +283,22 @@ class VirtualClass extends Model
         // class must be Started first — ending it directly would skip the
         // session entirely.
         return $this->status === self::STATUS_ONGOING && ! $this->hasEnded();
+    }
+
+    /**
+     * Can this session's exact link and built-in room be reopened for a new
+     * date/time? Available once the session has ended, completed, or been
+     * cancelled (never while it is currently live).
+     */
+    public function canReopen(): bool
+    {
+        if ($this->isLiveNow()) {
+            return false;
+        }
+
+        return $this->status === self::STATUS_COMPLETED
+            || $this->status === self::STATUS_CANCELLED
+            || $this->hasEnded();
     }
 
     /**

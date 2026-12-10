@@ -6,6 +6,13 @@
     $pageTitle = 'Create Virtual Class';
     $pageIcon = '<i class="fa-solid fa-video"></i>';
     $modules = $modules ?? collect();
+    $reusableRooms = $reusableRooms ?? collect();
+    $selectedReuse = $selectedReuse ?? null;
+    $activeReuseId = old('reuse_virtual_class_id', $selectedReuse?->id);
+    $defaultTitle = old('title', $selectedReuse?->title ?? '');
+    $defaultDescription = old('description', $selectedReuse?->description ?? '');
+    $defaultStart = old('start_time', $selectedReuse?->start_time ?? '');
+    $defaultEnd = old('end_time', $selectedReuse?->end_time ?? '');
 @endphp
 
 @section('page-title-bar')
@@ -19,10 +26,43 @@
 
 @section('content')
     <div class="form-card">
-        <h3>New Virtual Class</h3>
+        <h3>{{ $selectedReuse ? 'Schedule Session Using Reused Room' : 'New Virtual Class' }}</h3>
+        @if($errors->any())
+            <div class="alert alert-danger" role="alert" style="margin-bottom:14px;">
+                <i class="fa-solid fa-triangle-exclamation"></i> {{ $errors->first() }}
+            </div>
+        @endif
         <form method="POST" action="{{ route('instructor.classes.virtual_classes.store', $class) }}">
             @csrf
             <div class="form-grid">
+                @if($reusableRooms->isNotEmpty())
+                    <div class="form-field full">
+                        <label for="vc_reuse_picker">
+                            <i class="fa-solid fa-rotate"></i> Classroom Room <span style="font-weight:400;color:var(--dash-muted);">(create new or reuse an existing room)</span>
+                        </label>
+                        <select id="vc_reuse_picker" name="reuse_virtual_class_id" class="form-control">
+                            <option value="">— Create a brand-new built-in classroom room —</option>
+                            @foreach($reusableRooms as $roomOption)
+                                <option value="{{ $roomOption->id }}"
+                                        data-title="{{ $roomOption->title }}"
+                                        data-description="{{ $roomOption->description }}"
+                                        data-start="{{ $roomOption->start_time }}"
+                                        data-end="{{ $roomOption->end_time }}"
+                                        @selected((string) $activeReuseId === (string) $roomOption->id)>
+                                    Reuse room: {{ $roomOption->title }} (Last used {{ $roomOption->last_date }} · {{ $roomOption->sessions_count }} {{ $roomOption->sessions_count === 1 ? 'session' : 'sessions' }})
+                                </option>
+                            @endforeach
+                        </select>
+                        <div id="vc_reuse_notice" style="margin-top:8px;padding:10px 12px;border-radius:9px;background:rgba(16,185,129,.10);border:1px solid rgba(16,185,129,.30);font-size:.8rem;color:var(--dash-text);display:{{ $activeReuseId ? 'flex' : 'none' }};align-items:center;gap:8px;">
+                            <i class="fa-solid fa-circle-check" style="color:var(--dash-status-active, #10b981);flex:0 0 auto;"></i>
+                            <span><strong>Reusing existing room.</strong> This session will use the same built-in classroom room (and keeps separate attendance for the new schedule).</span>
+                        </div>
+                        @error('reuse_virtual_class_id')
+                            <span class="field-error" style="display:block;color:#f87171;font-size:.78rem;margin-top:4px;">{{ $message }}</span>
+                        @enderror
+                    </div>
+                @endif
+
                 @if($modules->isNotEmpty())
                     <div class="form-field full">
                         <label for="vc_module_picker">
@@ -47,13 +87,13 @@
 
                 <div class="form-field full">
                     <label for="vc_title">Title <span class="req">*</span></label>
-                    <input type="text" id="vc_title" name="title" required placeholder="e.g. Week 3 - Introduction to Algorithms" value="{{ old('title') }}">
+                    <input type="text" id="vc_title" name="title" required placeholder="e.g. Week 3 - Introduction to Algorithms" value="{{ $defaultTitle }}">
                     <span class="field-error"></span>
                 </div>
 
                 <div class="form-field full">
                     <label for="vc_description">Description</label>
-                    <textarea id="vc_description" name="description" rows="3" placeholder="Agenda, topics, materials to prepare...">{{ old('description') }}</textarea>
+                    <textarea id="vc_description" name="description" rows="3" placeholder="Agenda, topics, materials to prepare...">{{ $defaultDescription }}</textarea>
                 </div>
 
                 <div class="form-field">
@@ -64,13 +104,13 @@
 
                 <div class="form-field">
                     <label>Start Time <span class="req">*</span></label>
-                    <input type="time" name="start_time" required value="{{ old('start_time') }}">
+                    <input type="time" id="vc_start_time" name="start_time" required value="{{ $defaultStart }}">
                     <span class="field-error"></span>
                 </div>
 
                 <div class="form-field">
                     <label>End Time <span class="req">*</span></label>
-                    <input type="time" name="end_time" required value="{{ old('end_time') }}">
+                    <input type="time" id="vc_end_time" name="end_time" required value="{{ $defaultEnd }}">
                     <span class="field-error"></span>
                 </div>
 
@@ -104,28 +144,66 @@
 <script>
 (function () {
     const picker = document.getElementById('vc_module_picker');
+    const reusePicker = document.getElementById('vc_reuse_picker');
+    const reuseNotice = document.getElementById('vc_reuse_notice');
     const titleInput = document.getElementById('vc_title');
     const descInput = document.getElementById('vc_description');
-    if (!picker || !titleInput) return;
+    const startInput = document.getElementById('vc_start_time');
+    const endInput = document.getElementById('vc_end_time');
 
+    let lastAutoTitle = '';
     let lastAutoDesc = '';
 
-    picker.addEventListener('change', function () {
-        const option = picker.options[picker.selectedIndex];
-        if (!option || !option.value) return;
+    if (picker && titleInput) {
+        picker.addEventListener('change', function () {
+            const option = picker.options[picker.selectedIndex];
+            if (!option || !option.value) return;
 
-        const modTitle = option.dataset.title || '';
-        const modDesc = option.dataset.description || '';
+            const modTitle = option.dataset.title || '';
+            const modDesc = option.dataset.description || '';
 
-        if (modTitle) {
-            titleInput.value = modTitle;
-            titleInput.focus();
-        }
-        if (descInput && modDesc && (descInput.value.trim() === '' || descInput.value.trim() === lastAutoDesc)) {
-            descInput.value = modDesc;
-            lastAutoDesc = modDesc;
-        }
-    });
+            if (modTitle) {
+                titleInput.value = modTitle;
+                lastAutoTitle = modTitle;
+                titleInput.focus();
+            }
+            if (descInput && modDesc && (descInput.value.trim() === '' || descInput.value.trim() === lastAutoDesc)) {
+                descInput.value = modDesc;
+                lastAutoDesc = modDesc;
+            }
+        });
+    }
+
+    if (reusePicker) {
+        reusePicker.addEventListener('change', function () {
+            const option = reusePicker.options[reusePicker.selectedIndex];
+            const hasSelection = Boolean(option && option.value);
+            if (reuseNotice) {
+                reuseNotice.style.display = hasSelection ? 'flex' : 'none';
+            }
+            if (!hasSelection) return;
+
+            const rTitle = option.dataset.title || '';
+            const rDesc = option.dataset.description || '';
+            const rStart = option.dataset.start || '';
+            const rEnd = option.dataset.end || '';
+
+            if (titleInput && rTitle && (titleInput.value.trim() === '' || titleInput.value.trim() === lastAutoTitle)) {
+                titleInput.value = rTitle;
+                lastAutoTitle = rTitle;
+            }
+            if (descInput && rDesc && (descInput.value.trim() === '' || descInput.value.trim() === lastAutoDesc)) {
+                descInput.value = rDesc;
+                lastAutoDesc = rDesc;
+            }
+            if (startInput && rStart && !startInput.value) {
+                startInput.value = rStart;
+            }
+            if (endInput && rEnd && !endInput.value) {
+                endInput.value = rEnd;
+            }
+        });
+    }
 })();
 </script>
 @endpush

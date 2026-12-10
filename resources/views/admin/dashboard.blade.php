@@ -126,7 +126,7 @@
     <div class="dash-split">
         <div class="dash-split-main">
     @if(($stats['aa_sync_recent'] ?? collect())->isNotEmpty())
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items="tbody > tr">
             @php $syncTotal = $stats['aa_sync_total'] ?? count($stats['aa_sync_recent']); @endphp
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-clock-rotate-left"></i> Recent sync activity</h4>
@@ -154,7 +154,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach(collect($stats['aa_sync_recent'])->take(5) as $log)
+                    @foreach(collect($stats['aa_sync_recent']) as $log)
                         <tr>
                             <td>{{ $log->started_at?->format('M j, g:i A') ?? '—' }}</td>
                             <td>{{ $log->performedBy?->name ?? 'system' }}</td>
@@ -245,7 +245,7 @@
         </div>
     </div>
     <div class="dash-grid">
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items="tbody > tr">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-file-export"></i> Grade submission monitoring</h4>
                 <a href="{{ route('admin.grade-submissions.index') }}" class="view-all">Review all</a>
@@ -470,7 +470,7 @@
 
     {{-- ═══ RECENT USERS + UPCOMING ACTIVITIES + RECENT ACTIVITY (balanced 3-col row) ═══ --}}
     <div class="dash-grid-3">
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items="tbody > tr">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-users"></i> Recent users</h4>
                 <a href="{{ route('admin.users.index') }}" class="view-all">View all</a>
@@ -493,7 +493,7 @@
             </div>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".activity-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-calendar-days"></i> Upcoming activities</h4>
                 <span class="panel-count">{{ count($stats['upcoming_activities'] ?? []) }}</span>
@@ -515,7 +515,7 @@
             </div>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-clock-rotate-left"></i> Recent activity</h4>
                 <span class="panel-count">{{ ($stats['recent_audit_logs'] ?? collect())->count() }}</span>
@@ -541,7 +541,7 @@
 
     {{-- ═══ RECENT ENROLLMENTS + RECENT COURSES ═══ --}}
     <div class="dash-grid">
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-user-plus"></i> Recent enrollments</h4>
                 <a href="{{ route('admin.enrollments.index') }}" class="view-all">View all</a>
@@ -565,7 +565,7 @@
             </ul>
         </section>
 
-        <section class="dash-panel">
+        <section class="dash-panel" data-dash-paginate="5" data-paginate-items=".dash-list-item">
             <div class="dash-panel-head">
                 <h4><i class="fa-solid fa-book-open"></i> Recent courses</h4>
                 <a href="{{ route('admin.courses.index') }}" class="view-all">View all</a>

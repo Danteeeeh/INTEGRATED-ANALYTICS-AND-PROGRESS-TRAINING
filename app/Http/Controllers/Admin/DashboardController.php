@@ -115,13 +115,13 @@ class DashboardController extends Controller
             'total_notifications' => Notification::count(),
             'unread_notifications' => Notification::whereNull('read_at')->count(),
 
-            // Recent Activity
-            'recent_users' => User::with('role')->orderBy('created_at', 'desc')->limit(5)->get(),
-            'recent_courses' => Course::orderBy('created_at', 'desc')->limit(5)->get(),
-            'recent_enrollments' => Enrollment::with(['student', 'class.course'])->orderBy('created_at', 'desc')->limit(5)->get(),
-            'recent_audit_logs' => AuditLog::orderBy('created_at', 'desc')->limit(5)->get(),
-            'recent_assignments' => Assignment::orderBy('created_at', 'desc')->limit(5)->get(),
-            'recent_quizzes' => Quiz::orderBy('created_at', 'desc')->limit(5)->get(),
+            // Recent Activity (paginated 5 per page in the dashboard panels)
+            'recent_users' => User::with('role')->orderBy('created_at', 'desc')->limit(20)->get(),
+            'recent_courses' => Course::with('program')->orderBy('created_at', 'desc')->limit(20)->get(),
+            'recent_enrollments' => Enrollment::with(['student', 'class.course'])->orderBy('created_at', 'desc')->limit(20)->get(),
+            'recent_audit_logs' => AuditLog::orderBy('created_at', 'desc')->limit(20)->get(),
+            'recent_assignments' => Assignment::orderBy('created_at', 'desc')->limit(15)->get(),
+            'recent_quizzes' => Quiz::orderBy('created_at', 'desc')->limit(15)->get(),
 
             // Upcoming Activities (system-wide)
             'upcoming_activities' => $this->getUpcomingActivities(),
@@ -151,7 +151,7 @@ class DashboardController extends Controller
             'aa_last_sync_skipped' => $lastSync?->records_skipped ?? 0,
             'aa_last_sync_failed' => $lastSync?->records_failed ?? 0,
             'aa_last_sync_by' => $lastSync?->performedBy?->name,
-            'aa_sync_recent' => AaSyncLog::latest('id')->limit(5)->get(),
+            'aa_sync_recent' => AaSyncLog::with('performedBy')->latest('id')->limit(20)->get(),
             'aa_sync_total' => AaSyncLog::count(),
             'aa_sync_failed_count' => AaSyncLog::where('status', AaSyncLog::STATUS_FAILED)->count(),
 
@@ -164,20 +164,20 @@ class DashboardController extends Controller
             'grade_submissions_incomplete' => GradeSubmission::incomplete()->count(),
             'grade_submissions_missing_students' => (int) GradeSubmission::sum('missing_count'),
             'grade_submissions_recent' => GradeSubmission::with(['class.course', 'instructor'])
-                ->latest('id')->limit(5)->get(),
+                ->latest('id')->limit(20)->get(),
 
             // Virtual classes + LiveKit configuration health (Section 2).
-            // Only booleans ever reach the view — the key and secret themselves
-            // stay server-side.
+            // Reads both DB settings and env via LiveKitTokenService; only
+            // booleans ever reach the view — the secret stays server-side.
             'total_virtual_classes' => VirtualClass::count(),
             'upcoming_virtual_classes' => VirtualClass::whereIn('status', [VirtualClass::STATUS_SCHEDULED, VirtualClass::STATUS_ONGOING])
                 ->where('meeting_date', '>=', now()->toDateString())->count(),
-            'livekit_url_configured' => filled(config('services.livekit.url')),
-            'livekit_api_key_configured' => filled(config('services.livekit.api_key')),
-            'livekit_api_secret_configured' => filled(config('services.livekit.api_secret')),
-            'livekit_configured' => filled(config('services.livekit.url'))
-                && filled(config('services.livekit.api_key'))
-                && filled(config('services.livekit.api_secret')),
+            ...($livekitSummary = app(\App\Services\LiveKitTokenService::class)->configSummary()) ? [
+                'livekit_url_configured' => filled($livekitSummary['url'] ?? null),
+                'livekit_api_key_configured' => (bool) ($livekitSummary['has_api_key'] ?? false),
+                'livekit_api_secret_configured' => (bool) ($livekitSummary['has_api_secret'] ?? false),
+                'livekit_configured' => (bool) ($livekitSummary['configured'] ?? false),
+            ] : [],
         ];
 
         // Rendered server-side too, so the figures are in the HTML before any
@@ -708,7 +708,7 @@ private function enrollmentStatusBreakdown(): array
             ]);
         }
 
-        return $upcomingActivities->sortBy('date')->take(5)->values()->toArray();
+        return $upcomingActivities->sortBy('date')->take(15)->values()->toArray();
     }
 
     protected function calculateAssignmentCompletionRate(): float

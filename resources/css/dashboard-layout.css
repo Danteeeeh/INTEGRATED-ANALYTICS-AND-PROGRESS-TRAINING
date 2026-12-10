@@ -198,3 +198,81 @@ body.light-mode .course-card:hover { box-shadow:0 10px 26px rgba(31,52,88,.14); 
 @media (max-width:560px) {
     .dash-outcome-row { padding:0 14px 14px; }
 }
+
+/* ── Shared dashboard pagination bar (server-side & in-panel client pagination) ── */
+[data-dash-paginate] [hidden] { display:none !important; }
+.dash-panel { display:flex; flex-direction:column; }
+.dash-pager {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-top:auto;
+    padding:10px 16px;
+    border-top:1px solid var(--dash-line);
+    background:var(--dash-surface-2);
+}
+.dash-pager-info {
+    font-size:.72rem;
+    font-weight:550;
+    color:var(--dash-muted);
+    font-variant-numeric:tabular-nums;
+}
+.dash-pager-controls {
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+}
+.dash-pager-btn {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:28px;
+    height:28px;
+    padding:0 8px;
+    border-radius:7px;
+    border:1px solid var(--dash-line);
+    background:var(--dash-surface);
+    color:var(--dash-text);
+    font-size:.72rem;
+    font-weight:650;
+    line-height:1;
+    text-decoration:none;
+    cursor:pointer;
+    font-variant-numeric:tabular-nums;
+    transition:background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+.dash-pager-btn:hover:not(.is-disabled):not(.is-active) {
+    border-color:var(--dash-accent);
+    color:var(--dash-accent);
+    background:var(--dash-surface-raised);
+}
+.dash-pager-btn:focus-visible {
+    outline:2px solid var(--bcp-focus, var(--dash-accent));
+    outline-offset:2px;
+}
+.dash-pager-btn.is-active {
+    background:#2563eb;
+    border-color:#2563eb;
+    color:#ffffff;
+    cursor:default;
+}
+.dash-pager-btn.is-disabled {
+    opacity:.4;
+    pointer-events:none;
+    cursor:not-allowed;
+}
+.dash-pager-ellipsis {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:20px;
+    height:28px;
+    color:var(--dash-muted);
+    font-size:.74rem;
+}
+@media (max-width:520px) {
+    .dash-pager { justify-content:center; padding:10px 12px; }
+    .dash-pager-info { width:100%; text-align:center; }
+}

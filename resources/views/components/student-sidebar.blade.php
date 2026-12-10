@@ -1,7 +1,12 @@
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-sidebar-role="student">
     <div class="sidebar-header">
-        <div class="sidebar-brand-lockup"><img src="{{ asset('images/BCP_LOGO.png') }}" alt="BCP logo"><div><h2>{{ config('app.name') }}</h2>
-        <span class="sidebar-subtitle">{{ auth()->user()->role?->name ?? 'Student' }} Portal</span></div></div>
+        <a href="{{ route('student.dashboard') }}" class="sidebar-brand-lockup">
+            <span class="sidebar-logo-frame"><img src="{{ asset('images/BCP_LOGO.png') }}" alt="BCP logo"></span>
+            <div class="sidebar-brand-copy">
+                <h2>{{ config('app.name') }}</h2>
+                <span class="sidebar-subtitle">{{ auth()->user()->role?->name ?? 'Student' }} Portal</span>
+            </div>
+        </a>
     </div>
 
     <nav class="sidebar-nav">
@@ -164,6 +169,4 @@
             </ul>
         </div>
     </nav>
-
-    @include('components.sidebar-user-footer', ['activeNav' => $activeNav ?? ''])
 </aside>

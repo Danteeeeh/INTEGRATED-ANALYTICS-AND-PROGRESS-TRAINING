@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Aa;
 
 use App\Http\Controllers\Controller;
+use App\Models\AaSyncLog;
 use App\Models\ClassModel;
 use App\Models\Course;
 use App\Models\Enrollment;
@@ -35,24 +36,33 @@ class DashboardController extends Controller
             'enrollments_pending' => Enrollment::where('status', 'pending')->count(),
         ];
 
-        // Courses with at least one class, biggest enrollment first.
-        $courseOverview = Course::withCount(['classes'])
-            ->orderByDesc('classes_count')
-            ->limit(10)
-            ->get()
-            ->map(function ($course) {
-                $course->enrollments_count = Enrollment::whereHas('class', fn ($q) => $q->where('course_id', $course->id))
-                    ->where('status', 'active')
-                    ->count();
+        $aaLastSync = AaSyncLog::with('performedBy')->latest('started_at')->first();
+        $aaSyncRecent = AaSyncLog::with('performedBy')
+            ->latest('started_at')
+            ->paginate(5, ['*'], 'sync_page')
+            ->withQueryString();
 
-                return $course;
-            });
+        // Courses ordered by class count, with active enrollment count in one query.
+        $courseOverview = Course::withCount([
+            'classes',
+            'enrollments as enrollments_count' => fn ($q) => $q->where('enrollments.status', 'active'),
+        ])
+            ->orderByDesc('classes_count')
+            ->orderBy('title')
+            ->paginate(5, ['*'], 'courses_page')
+            ->withQueryString();
 
         $recentEnrollments = Enrollment::with(['student', 'class.course'])
             ->orderByDesc('created_at')
-            ->limit(10)
-            ->get();
+            ->paginate(5, ['*'], 'enrollments_page')
+            ->withQueryString();
 
-        return view('aa.dashboard', compact('stats', 'courseOverview', 'recentEnrollments'));
+        return view('aa.dashboard', compact(
+            'stats',
+            'aaLastSync',
+            'aaSyncRecent',
+            'courseOverview',
+            'recentEnrollments',
+        ));
     }
 }

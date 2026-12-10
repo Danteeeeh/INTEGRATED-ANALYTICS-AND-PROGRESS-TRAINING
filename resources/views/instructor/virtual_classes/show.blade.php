@@ -22,6 +22,15 @@
     $endFormatted = $virtualClass->end_time ? \Carbon\Carbon::parse($virtualClass->end_time)->format('g:i A') : 'TBD';
     $endsAt = $virtualClass->endsAt();
     $startsAt = $virtualClass->startsAt();
+    $permanentClassLink = $permanentClassLink ?? route('student.classes.virtual_classes.live', $class);
+    $relatedSessions = $relatedSessions ?? collect();
+    $roomUsageCount = (int) ($roomUsageCount ?? 1);
+    $reopenDefaultStart = old('start_time', now()->format('H:i'));
+    $reopenDefaultEnd = old('end_time', now()->addHour()->format('H:i'));
+    if ($reopenDefaultEnd <= $reopenDefaultStart) {
+        $reopenDefaultStart = '09:00';
+        $reopenDefaultEnd = '10:00';
+    }
 @endphp
 
 @push('styles')
@@ -516,6 +525,9 @@
                         <span class="vc-chip"><i class="fa-solid fa-book"></i> {{ $virtualClass->course->code }}</span>
                     @endif
                     <span class="vc-chip vc-chip-provider"><i class="fa-solid fa-video"></i> {{ $virtualClass->providerLabel() }}</span>
+                    @if($roomUsageCount > 1)
+                        <span class="vc-chip"><i class="fa-solid fa-rotate"></i> Reusable Room · {{ $roomUsageCount }} sessions</span>
+                    @endif
                 </div>
 
                 <h1 class="vc-hero-title">{{ $virtualClass->title }}</h1>
@@ -571,13 +583,16 @@
                     </a>
                 @endif
 
-                @if($virtualClass->hasEnded() && $virtualClass->status !== 'completed')
-                    <span class="btn btn-secondary" aria-disabled="true">
-                        <i class="fa-solid fa-clock"></i> Auto-closed at {{ $endsAt?->format('g:i A') }}
-                    </span>
-                @elseif($virtualClass->status === \App\Models\VirtualClass::STATUS_COMPLETED)
-                    <a href="{{ route('instructor.classes.virtual_classes.create', $class) }}" class="btn btn-primary">
-                        <i class="fa-solid fa-plus"></i> Schedule New Session
+                @if($virtualClass->canReopen())
+                    <button type="button" id="vcReopenToggleBtn" class="btn btn-primary" aria-expanded="{{ $errors->any() ? 'true' : 'false' }}" aria-controls="vcReopenPanel">
+                        <i class="fa-solid fa-rotate-right"></i> Reopen Same Link
+                    </button>
+                    <a href="{{ route('instructor.classes.virtual_classes.create', [$class, 'reuse' => $virtualClass->id]) }}" class="btn btn-secondary">
+                        <i class="fa-solid fa-copy"></i> New Session (Same Room)
+                    </a>
+                @elseif($isLiveKit)
+                    <a href="{{ route('instructor.classes.virtual_classes.create', [$class, 'reuse' => $virtualClass->id]) }}" class="btn btn-secondary">
+                        <i class="fa-solid fa-copy"></i> Reuse Room
                     </a>
                 @endif
             </div>
@@ -603,6 +618,61 @@
             </div>
         </div>
     </section>
+
+    {{-- ═══ INLINE REOPEN / REUSE SAME LINK PANEL ═══ --}}
+    @if($virtualClass->canReopen())
+        <section class="vc-panel" id="vcReopenPanel" @if(! $errors->any()) hidden @endif>
+            <div class="vc-panel-head">
+                <h3><i class="fa-solid fa-rotate-right"></i> Reopen &amp; Reuse Exact Same Room Link</h3>
+                <button type="button" id="vcReopenCloseBtn" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-xmark"></i> Close
+                </button>
+            </div>
+            <div class="vc-panel-body">
+                @if($errors->any())
+                    <div class="alert alert-danger" role="alert" style="margin-bottom:14px;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> {{ $errors->first() }}
+                    </div>
+                @endif
+                <p style="margin:0 0 14px;font-size:.84rem;color:var(--dash-muted,#94a3b8);line-height:1.5;">
+                    Reopening keeps the <strong>exact same Student Portal Link and built-in classroom room</strong> — any link you already shared with students will work again immediately.
+                </p>
+                <form method="POST" action="{{ route('instructor.classes.virtual_classes.reuse', [$class, $virtualClass]) }}">
+                    @csrf
+                    <div class="form-grid" style="margin-bottom:14px;">
+                        <div class="form-field full">
+                            <label for="vc_reopen_title">Session Title</label>
+                            <input type="text" id="vc_reopen_title" name="title" value="{{ old('title', $virtualClass->title) }}" maxlength="255" placeholder="Keep existing title or update">
+                        </div>
+                        <div class="form-field">
+                            <label for="vc_reopen_date">New Date <span class="req">*</span></label>
+                            <input type="date" id="vc_reopen_date" name="meeting_date" required value="{{ old('meeting_date', now()->toDateString()) }}">
+                        </div>
+                        <div class="form-field">
+                            <label for="vc_reopen_start">Start Time <span class="req">*</span></label>
+                            <input type="time" id="vc_reopen_start" name="start_time" required value="{{ $reopenDefaultStart }}">
+                        </div>
+                        <div class="form-field">
+                            <label for="vc_reopen_end">End Time <span class="req">*</span></label>
+                            <input type="time" id="vc_reopen_end" name="end_time" required value="{{ $reopenDefaultEnd }}">
+                        </div>
+                        <div class="form-field full" style="display:flex;align-items:center;gap:8px;flex-direction:row;">
+                            <input type="checkbox" id="vc_reopen_start_now" name="start_now" value="1" @checked(old('start_now')) style="width:auto;margin:0;">
+                            <label for="vc_reopen_start_now" style="margin:0;font-weight:600;cursor:pointer;">Start &amp; Join Classroom immediately after reopening</label>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa-solid fa-rotate-right"></i> Confirm Reopen Same Link
+                        </button>
+                        <a href="{{ route('instructor.classes.virtual_classes.create', [$class, 'reuse' => $virtualClass->id]) }}" class="btn btn-secondary">
+                            <i class="fa-solid fa-copy"></i> Or Create Separate Session Instead
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </section>
+    @endif
 
     {{-- ═══ 4-CARD KPI STRIP ═══ --}}
     <section class="vc-kpi-grid">
@@ -796,7 +866,19 @@
                         </div>
                     @endif
 
-                    <div class="vc-meta-label">Student Session Portal Link</div>
+                    <div class="vc-meta-label">Permanent Class Classroom Link (Reusable)</div>
+                    <div class="vc-share-box">
+                        <input type="text" id="permanentClassLink" class="vc-share-input" value="{{ $permanentClassLink }}" readonly>
+                        <button type="button" id="copyPermanentLinkBtn" class="btn btn-primary btn-sm">
+                            <i class="fa-regular fa-copy"></i> Copy
+                        </button>
+                    </div>
+                    <div id="copyPermanentHint" style="font-size:.75rem;color:#10b981;margin-top:5px;min-height:16px;"></div>
+                    <p style="margin:0 0 14px;font-size:.76rem;color:var(--dash-muted,#94a3b8);line-height:1.45;">
+                        Share this once in your class GC — it always sends enrolled students directly to whichever virtual class is live for <strong>{{ $class->code }}</strong>.
+                    </p>
+
+                    <div class="vc-meta-label">This Session's Direct Portal Link</div>
                     <div class="vc-share-box">
                         <input type="text" id="studentPortalLink" class="vc-share-input" value="{{ $studentJoinUrl ?? route('student.classes.virtual_classes.show', [$class, $virtualClass]) }}" readonly>
                         <button type="button" id="copyStudentLinkBtn" class="btn btn-secondary btn-sm">
@@ -804,6 +886,20 @@
                         </button>
                     </div>
                     <div id="copyLinkHint" style="font-size:.75rem;color:#10b981;margin-top:6px;min-height:16px;"></div>
+
+                    @if($relatedSessions->isNotEmpty())
+                        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--dash-border, rgba(148,163,184,.18));">
+                            <div class="vc-meta-label" style="margin-bottom:8px;">Other Sessions Using This Room ({{ $relatedSessions->count() }})</div>
+                            <div style="display:flex;flex-direction:column;gap:6px;">
+                                @foreach($relatedSessions as $rel)
+                                    <a href="{{ route('instructor.classes.virtual_classes.show', [$class, $rel]) }}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:9px;background:var(--dash-surface-2, rgba(148,163,184,.08));border:1px solid var(--dash-border, rgba(148,163,184,.16));text-decoration:none;color:var(--dash-text,#eef4ff);font-size:.8rem;">
+                                        <span style="font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ $rel->title }}</span>
+                                        <span style="font-size:.72rem;color:var(--dash-muted,#94a3b8);white-space:nowrap;">{{ $rel->meeting_date?->format('M j, Y') }} · {{ ucfirst($rel->status) }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
                     <ul class="vc-checklist">
                         <li>
@@ -1018,6 +1114,41 @@
 
         pollLive();
         setInterval(pollLive, 15000);
+    }
+
+    // Copy Permanent Class Classroom Link
+    const permBtn = document.getElementById('copyPermanentLinkBtn');
+    const permInput = document.getElementById('permanentClassLink');
+    const permHint = document.getElementById('copyPermanentHint');
+    if (permBtn && permInput) {
+        permBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(permInput.value);
+            } catch (_) {
+                permInput.select();
+                document.execCommand('copy');
+            }
+            if (permHint) {
+                permHint.textContent = 'Permanent class link copied — share once with your class!';
+                setTimeout(() => { permHint.textContent = ''; }, 3000);
+            }
+        });
+    }
+
+    // Toggle Reopen Same Link Panel
+    const reopenToggle = document.getElementById('vcReopenToggleBtn');
+    const reopenClose = document.getElementById('vcReopenCloseBtn');
+    const reopenPanel = document.getElementById('vcReopenPanel');
+    if (reopenToggle && reopenPanel) {
+        const setOpen = (open) => {
+            reopenPanel.hidden = !open;
+            reopenToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open) {
+                reopenPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        };
+        reopenToggle.addEventListener('click', () => setOpen(reopenPanel.hidden));
+        if (reopenClose) reopenClose.addEventListener('click', () => setOpen(false));
     }
 })();
 </script>
