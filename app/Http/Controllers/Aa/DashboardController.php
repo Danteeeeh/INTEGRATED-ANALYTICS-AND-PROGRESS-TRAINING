@@ -57,12 +57,19 @@ class DashboardController extends Controller
             ->paginate(5, ['*'], 'enrollments_page')
             ->withQueryString();
 
+        $inspectionCounts = [
+            'pending' => Course::whereHas('modules', fn ($q) => $q->where('aa_review_status', 'pending'))->count(),
+            'missing' => Course::doesntHave('modules')->count(),
+            'flagged' => Course::whereHas('modules', fn ($q) => $q->where('aa_review_status', 'flagged'))->count(),
+        ];
+
         return view('aa.dashboard', compact(
             'stats',
             'aaLastSync',
             'aaSyncRecent',
             'courseOverview',
             'recentEnrollments',
+            'inspectionCounts',
         ));
     }
 }

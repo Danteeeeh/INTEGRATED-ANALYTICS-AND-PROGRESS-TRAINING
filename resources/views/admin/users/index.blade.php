@@ -35,16 +35,25 @@
     </x-user-page-header>
 
     <div class="user-panel">
+        {{-- 1-Click Role Filter Pills --}}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;border-bottom:1px solid var(--dash-line);background:var(--dash-surface-2);">
+            <a href="{{ route('admin.users.index', array_filter(['search' => request('search'), 'status' => request('status')])) }}"
+               class="btn btn-sm {{ !request('role_slug') ? 'btn-primary' : 'btn-secondary' }}">
+                All Roles
+            </a>
+            @foreach($roles as $role)
+                <a href="{{ route('admin.users.index', array_filter(['role_slug' => $role->slug, 'search' => request('search'), 'status' => request('status')])) }}"
+                   class="btn btn-sm {{ request('role_slug') === $role->slug ? 'btn-primary' : 'btn-secondary' }}">
+                    {{ $role->name ?? ucfirst($role->slug) }}
+                </a>
+            @endforeach
+        </div>
+
         <form method="GET" action="{{ route('admin.users.index') }}" class="user-toolbar">
-            <input type="text" name="search" placeholder="Search users..." value="{{ request('search') }}" class="form-control" aria-label="Search users">
-            <select name="role_slug" class="form-control" aria-label="Filter role">
-                <option value="">All Roles</option>
-                @foreach($roles as $role)
-                    <option value="{{ $role->slug }}" {{ request('role_slug') == $role->slug ? 'selected' : '' }}>
-                        {{ ucfirst($role->slug) }}
-                    </option>
-                @endforeach
-            </select>
+            @if(request('role_slug'))
+                <input type="hidden" name="role_slug" value="{{ request('role_slug') }}">
+            @endif
+            <input type="search" name="search" placeholder="Search name, email, or ID..." value="{{ request('search') }}" class="form-control" aria-label="Search users">
             <select name="status" class="form-control" aria-label="Filter status">
                 <option value="">All Status</option>
                 <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Active</option>

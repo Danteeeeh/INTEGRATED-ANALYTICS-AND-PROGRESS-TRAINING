@@ -204,7 +204,7 @@
             @endif
         @endunless
 
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Student</th>
@@ -261,7 +261,7 @@
                     </tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
 
         @if($enrollments->hasPages())
             <div class="pagination">{{ $enrollments->appends(request()->query())->links() }}</div>

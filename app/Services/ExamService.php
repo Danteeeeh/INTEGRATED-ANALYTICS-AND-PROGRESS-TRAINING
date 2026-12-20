@@ -889,7 +889,7 @@ class ExamService
 
             if ($eventType === 'tab_switch') {
                 $updates['tab_switch_count'] = (int) $locked->tab_switch_count + 1;
-            } elseif ($eventType === 'copy_paste') {
+            } elseif (in_array($eventType, ['copy_paste', 'fullscreen_exit'], true)) {
                 $updates['suspicious_activity_count'] = (int) $locked->suspicious_activity_count + 1;
             }
 

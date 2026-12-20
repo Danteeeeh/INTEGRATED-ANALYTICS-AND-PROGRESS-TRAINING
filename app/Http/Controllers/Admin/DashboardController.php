@@ -40,6 +40,27 @@ class DashboardController extends Controller
             return $this->buildDashboardPayload($sync);
         });
 
+        // Compute live integration health outside the 5-min cache so status dots stay accurate.
+        $livekitReady = false;
+        try {
+            $livekitReady = app(\App\Services\LiveKitTokenService::class)->isConfigured();
+        } catch (\Throwable) {
+        }
+
+        $aiReady = false;
+        try {
+            $aiCfg = app(\App\Services\AiLlmClient::class)->resolveConfig();
+            $aiReady = (bool) ($aiCfg['configured'] ?? false);
+        } catch (\Throwable) {
+        }
+
+        $payload['integrationHealth'] = [
+            'aa_sync' => (bool) ($payload['stats']['aa_sync_connected'] ?? false),
+            'livekit' => $livekitReady,
+            'registrar_token' => filled(config('curriculum_sync.registrar_export_token')),
+            'ai_api' => $aiReady,
+        ];
+
         return view('admin.dashboard', $payload);
     }
 

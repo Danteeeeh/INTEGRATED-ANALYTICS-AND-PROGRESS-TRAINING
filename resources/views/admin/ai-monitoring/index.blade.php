@@ -140,7 +140,11 @@
                     <div class="form-group">
                         <label for="ai_api_key_input">
                             API Key (encrypted)
-                            @if($chatbotSetting->hasStoredApiKey())
+                            @if(! empty($llmConfig['key_decryption_failed']))
+                                <span style="color:#f87171;font-weight:700;font-size:.72rem;margin-left:5px;">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Re-enter key (APP_KEY changed)
+                                </span>
+                            @elseif($chatbotSetting->hasStoredApiKey())
                                 <span style="color:#10b981;font-weight:700;font-size:.72rem;margin-left:5px;">
                                     <i class="fa-solid fa-lock"></i> Saved
                                 </span>
@@ -545,13 +549,22 @@
             testOut.style.color = '#60a5fa';
             testOut.textContent = 'Testing connection to configured AI API...';
 
+            const draftPayload = {
+                provider: select ? select.value : '',
+                model: modelInput ? modelInput.value : '',
+                base_url: urlInput ? urlInput.value : '',
+                api_key: keyInput ? keyInput.value : '',
+            };
+
             fetch('{{ route('admin.ai-monitoring.provider.test') }}', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
                     'X-CSRF-TOKEN': csrfToken(),
                     'Accept': 'application/json',
+                    'Content-Type': 'application/json',
                 },
+                body: JSON.stringify(draftPayload),
             })
             .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
             .then(function (res) {

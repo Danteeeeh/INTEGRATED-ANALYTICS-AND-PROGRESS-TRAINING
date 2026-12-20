@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             AiRuleSeeder::class,
             AiChatbotSeeder::class,
             ExamIntegrityRuleSeeder::class,
+            CurriculumGradingTemplateSeeder::class,
         ]);
     }
 }

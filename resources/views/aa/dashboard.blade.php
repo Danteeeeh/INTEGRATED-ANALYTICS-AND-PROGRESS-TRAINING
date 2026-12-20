@@ -95,6 +95,39 @@
         />
     </div>
 
+    {{-- ═══ NEEDS-ATTENTION MODULE INSPECTION QUEUE (View-Only) ═══ --}}
+    @php
+        $aaPendingCourses = $inspectionCounts['pending'] ?? 0;
+        $aaMissingCourses = $inspectionCounts['missing'] ?? 0;
+        $aaFlaggedCourses = $inspectionCounts['flagged'] ?? 0;
+    @endphp
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+        <a href="{{ route('aa.courses.index', ['filter' => 'pending']) }}"
+           style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);text-decoration:none;">
+            <div>
+                <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dash-muted);">Pending Module Review</div>
+                <div style="font-size:1.35rem;font-weight:700;color:var(--dash-text);">{{ $aaPendingCourses }}</div>
+            </div>
+            <span class="badge badge-warning">Inspect →</span>
+        </a>
+        <a href="{{ route('aa.courses.index', ['filter' => 'missing']) }}"
+           style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);text-decoration:none;">
+            <div>
+                <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dash-muted);">Courses Missing Modules</div>
+                <div style="font-size:1.35rem;font-weight:700;color:var(--dash-text);">{{ $aaMissingCourses }}</div>
+            </div>
+            <span class="badge badge-danger">Check →</span>
+        </a>
+        <a href="{{ route('aa.courses.index', ['filter' => 'flagged']) }}"
+           style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);text-decoration:none;">
+            <div>
+                <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dash-muted);">Flagged Modules</div>
+                <div style="font-size:1.35rem;font-weight:700;color:var(--dash-text);">{{ $aaFlaggedCourses }}</div>
+            </div>
+            <span class="badge badge-danger">Review →</span>
+        </a>
+    </div>
+
     {{-- ═══ DATA SYNCHRONISATION STATUS + QUICK ACCESS ═══ --}}
     <div class="dash-split">
         <div class="dash-split-main">

@@ -40,7 +40,7 @@
                     <i class="fa-solid {{ $isVirtualFeature ? 'fa-video' : 'fa-user-graduate' }}"></i>
                     {{ $isVirtualFeature ? 'Your Classes — Virtual Classrooms' : 'My Enrolled Classes' }}
                 </h3>
-                <span class="user-status active">{{ $enrolledClasses->count() }} enrolled</span>
+                <span class="user-status active">{{ $enrolledClasses->total() }} enrolled</span>
             </div>
             <div class="user-panel-body">
                 <div class="learning-grid">
@@ -104,6 +104,7 @@
                     @endforeach
                 </div>
             </div>
+            <div class="crud-pagination">{{ $enrolledClasses->links() }}</div>
         </div>
     @else
         <x-user-empty-state

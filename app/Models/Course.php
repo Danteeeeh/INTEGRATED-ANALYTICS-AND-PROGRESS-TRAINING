@@ -22,6 +22,10 @@ class Course extends Model
         'prerequisites',
         'duration_weeks',
         'credits',
+        'subject_type',
+        'curriculum_code',
+        'curriculum_version',
+        'curriculum_synced_at',
         'academic_period_id',
         'department_id',
         'program_id',
@@ -33,6 +37,7 @@ class Course extends Model
     protected $casts = [
         'duration_weeks' => 'integer',
         'credits' => 'integer',
+        'curriculum_synced_at' => 'datetime',
     ];
 
     public function department(): BelongsTo

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceRecord;
+use App\Models\Enrollment;
 use App\Models\VirtualClass;
 use App\Models\VirtualClassAttendee;
 
@@ -33,6 +35,7 @@ class VirtualClassSessionCloser
     {
         $this->disconnectRoom($virtualClass);
         $this->closeOpenAttendance($virtualClass);
+        $this->syncToAttendanceRecords($virtualClass);
     }
 
     /**
@@ -74,5 +77,85 @@ class VirtualClassSessionCloser
             });
 
         return $closed;
+    }
+
+    /**
+     * Mirror LiveKit session attendance into `attendance_records` (per section
+     * & per session date) so the Hybrid Gradebook Matrix automatically picks up
+     * Online Class attendance even when the same permanent link is reused.
+     *
+     * @return int Number of student attendance records synced.
+     */
+    public function syncToAttendanceRecords(VirtualClass $virtualClass): int
+    {
+        if (! $virtualClass->class_id) {
+            return 0;
+        }
+
+        $attendees = $virtualClass->attendees()
+            ->get()
+            ->keyBy('user_id');
+
+        $enrolledStudentIds = Enrollment::where('class_id', $virtualClass->class_id)
+            ->where('status', 'active')
+            ->pluck('student_id')
+            ->merge($attendees->keys())
+            ->unique()
+            ->filter()
+            ->values();
+
+        if ($enrolledStudentIds->isEmpty()) {
+            return 0;
+        }
+
+        $attendanceDate = $virtualClass->meeting_date?->toDateString()
+            ?? $virtualClass->start_time?->toDateString()
+            ?? now()->toDateString();
+        $synced = 0;
+
+        foreach ($enrolledStudentIds as $studentId) {
+            /** @var VirtualClassAttendee|null $attendee */
+            $attendee = $attendees->get($studentId);
+            $status = $attendee?->attendance_status ?: AttendanceRecord::STATUS_ABSENT;
+
+            if (! in_array($status, [
+                AttendanceRecord::STATUS_PRESENT,
+                AttendanceRecord::STATUS_LATE,
+                AttendanceRecord::STATUS_ABSENT,
+                AttendanceRecord::STATUS_EXCUSED,
+            ], true)) {
+                $status = AttendanceRecord::STATUS_PRESENT;
+            }
+
+            $existing = AttendanceRecord::where('class_id', $virtualClass->class_id)
+                ->where('virtual_class_id', $virtualClass->id)
+                ->where('student_id', $studentId)
+                ->first();
+
+            $isManualOverride = $existing && str_starts_with((string) $existing->notes, 'Manual:');
+
+            AttendanceRecord::updateOrCreate(
+                [
+                    'class_id' => $virtualClass->class_id,
+                    'virtual_class_id' => $virtualClass->id,
+                    'student_id' => $studentId,
+                ],
+                [
+                    'attendance_date' => $attendanceDate,
+                    'session_title' => $virtualClass->title,
+                    'modality' => 'online',
+                    'status' => $isManualOverride ? $existing->status : $status,
+                    'joined_at' => $attendee?->joined_at ?? $existing?->joined_at,
+                    'left_at' => $attendee?->left_at ?? $existing?->left_at,
+                    'duration_minutes' => $attendee?->duration_minutes ?? $existing?->duration_minutes ?? 0,
+                    'notes' => $isManualOverride ? $existing->notes : 'Auto-synced from Virtual Classroom (LiveKit)',
+                    'recorded_by' => $isManualOverride ? $existing->recorded_by : $virtualClass->instructor_id,
+                ]
+            );
+
+            $synced++;
+        }
+
+        return $synced;
     }
 }

@@ -40,13 +40,58 @@ class AiLlmClient
         $presets = (array) config('ai_usage.providers', []);
 
         $dbProvider = filled($setting->provider) ? strtolower(trim((string) $setting->provider)) : null;
-        $envProviderRaw = $this->resolveEnvValue(config('ai_usage.integration.provider'), 'AI_API_PROVIDER');
+        $envProviderRaw = $this->resolveEnvValue(
+            config('ai_usage.integration.provider') ?: config('services.ai.provider'),
+            ['AI_API_PROVIDER', 'AI_PROVIDER']
+        );
         $envProvider = $envProviderRaw !== null ? strtolower($envProviderRaw) : null;
 
-        $dbKey = $setting->safeApiKey();
-        $envKey = $this->resolveEnvValue(config('ai_usage.integration.api_key'), 'AI_API_KEY');
+        $dbKey = $this->cleanCredential($setting->safeApiKey());
+        $keyDecryptionFailed = $setting->hasStoredApiKey() && $dbKey === null;
+
+        $envKey = $this->cleanCredential($this->resolveEnvValue(
+            config('ai_usage.integration.api_key') ?: config('services.ai.api_key'),
+            ['AI_API_KEY']
+        ));
+
+        // Support common provider-specific env var names (e.g. GEMINI_API_KEY,
+        // GROQ_API_KEY, OPENAI_API_KEY, OPENROUTER_API_KEY) when AI_API_KEY is empty.
+        $providerEnvKeyMap = [
+            'gemini' => ['GEMINI_API_KEY', 'GOOGLE_AI_API_KEY', 'GOOGLE_API_KEY'],
+            'groq' => ['GROQ_API_KEY'],
+            'openrouter' => ['OPENROUTER_API_KEY'],
+            'openai' => ['OPENAI_API_KEY'],
+            'mistral' => ['MISTRAL_API_KEY'],
+            'cerebras' => ['CEREBRAS_API_KEY'],
+            'huggingface' => ['HF_TOKEN', 'HUGGINGFACE_API_KEY'],
+            'github_models' => ['GITHUB_MODELS_TOKEN', 'GITHUB_TOKEN'],
+            'nvidia' => ['NVIDIA_API_KEY'],
+            'sambanova' => ['SAMBANOVA_API_KEY'],
+        ];
 
         $provider = $dbProvider ?? $envProvider;
+
+        // If a provider was chosen (DB or env) and no generic key exists, look up its specific env key.
+        if ($dbKey === null && $envKey === null && $provider !== null && isset($providerEnvKeyMap[$provider])) {
+            $envKey = $this->cleanCredential($this->resolveEnvValue(null, $providerEnvKeyMap[$provider]));
+        }
+
+        // If neither DB nor env set a provider, infer it from a provider-specific env key or key prefix.
+        if ($provider === null) {
+            if ($envKey !== null) {
+                $provider = $this->inferProviderFromKey($envKey);
+            } else {
+                foreach ($providerEnvKeyMap as $candidateProvider => $envNames) {
+                    $found = $this->cleanCredential($this->resolveEnvValue(null, $envNames));
+                    if ($found !== null) {
+                        $provider = $candidateProvider;
+                        $envKey = $found;
+                        break;
+                    }
+                }
+            }
+        }
+
         $preset = $provider && isset($presets[$provider])
             ? $presets[$provider]
             : [
@@ -57,15 +102,25 @@ class AiLlmClient
                 'requires_key' => true,
             ];
 
-        $envModel = $this->resolveEnvValue(config('ai_usage.integration.model'), 'AI_API_MODEL');
-        $model = filled($setting->model)
+        $envModel = $this->resolveEnvValue(
+            config('ai_usage.integration.model') ?: config('services.ai.model'),
+            ['AI_API_MODEL', 'AI_MODEL']
+        );
+        $rawModel = filled($setting->model)
             ? trim((string) $setting->model)
             : ($envModel ?? ($preset['default_model'] ?? null));
 
-        $envBaseUrl = $this->resolveEnvValue(config('ai_usage.integration.base_url'), 'AI_API_BASE_URL');
-        $baseUrl = filled($setting->base_url)
+        $envBaseUrl = $this->resolveEnvValue(
+            config('ai_usage.integration.base_url'),
+            ['AI_API_BASE_URL', 'AI_BASE_URL']
+        );
+        $rawBaseUrl = filled($setting->base_url)
             ? trim((string) $setting->base_url)
             : ($envBaseUrl ?? ($preset['default_base_url'] ?? ''));
+
+        // Guard against stale cross-provider model/base_url left in DB after switching providers.
+        $model = $this->guardCrossProviderValue($provider, $rawModel, $presets, 'default_model');
+        $baseUrl = (string) ($this->guardCrossProviderValue($provider, $rawBaseUrl, $presets, 'default_base_url') ?? '');
 
         $apiKey = $dbKey ?? $envKey;
         $requiresKey = (bool) ($preset['requires_key'] ?? true);
@@ -83,6 +138,7 @@ class AiLlmClient
         return [
             'configured' => $configured,
             'config_source' => $configSource,
+            'key_decryption_failed' => $keyDecryptionFailed,
             'provider' => $provider,
             'provider_label' => (string) ($preset['label'] ?? ($provider ? ucfirst($provider) : 'Local Fallback')),
             'protocol' => (string) ($preset['protocol'] ?? 'openai_compatible'),
@@ -104,8 +160,10 @@ class AiLlmClient
     /**
      * Read from Laravel config first, falling back to live runtime env outside
      * unit tests so HostForge container env updates work even before recaching.
+     *
+     * @param  string|array<int, string>  $envKeys
      */
-    private function resolveEnvValue(mixed $configValue, string $envKey): ?string
+    private function resolveEnvValue(mixed $configValue, string|array $envKeys): ?string
     {
         $trimmed = trim((string) ($configValue ?? ''));
         if ($trimmed !== '') {
@@ -116,14 +174,96 @@ class AiLlmClient
             return null;
         }
 
-        $runtime = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? getenv($envKey);
-        if ($runtime === false || $runtime === null) {
+        foreach ((array) $envKeys as $envKey) {
+            $runtime = $_ENV[$envKey] ?? $_SERVER[$envKey] ?? getenv($envKey);
+            if ($runtime === false || $runtime === null) {
+                continue;
+            }
+
+            $runtimeTrimmed = trim((string) $runtime);
+            if ($runtimeTrimmed !== '') {
+                return $runtimeTrimmed;
+            }
+        }
+
+        return null;
+    }
+
+    private function cleanCredential(?string $value): ?string
+    {
+        if ($value === null) {
             return null;
         }
 
-        $runtimeTrimmed = trim((string) $runtime);
+        $trimmed = trim($value);
+        if (strlen($trimmed) >= 2) {
+            $first = $trimmed[0];
+            $last = $trimmed[strlen($trimmed) - 1];
+            if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+                $trimmed = trim(substr($trimmed, 1, -1));
+            }
+        }
 
-        return $runtimeTrimmed !== '' ? $runtimeTrimmed : null;
+        return $trimmed !== '' ? $trimmed : null;
+    }
+
+    private function inferProviderFromKey(string $key): ?string
+    {
+        if (str_starts_with($key, 'AIza')) {
+            return 'gemini';
+        }
+        if (str_starts_with($key, 'gsk_')) {
+            return 'groq';
+        }
+        if (str_starts_with($key, 'sk-or-')) {
+            return 'openrouter';
+        }
+        if (str_starts_with($key, 'hf_')) {
+            return 'huggingface';
+        }
+        if (str_starts_with($key, 'nvapi-')) {
+            return 'nvidia';
+        }
+        if (str_starts_with($key, 'csk-')) {
+            return 'cerebras';
+        }
+        if (str_starts_with($key, 'sk-')) {
+            return 'openai';
+        }
+
+        return null;
+    }
+
+    /**
+     * When the admin switches providers (e.g. Groq -> Gemini), prevent a stale
+     * default_base_url or default_model belonging to a different preset from
+     * breaking the newly selected provider.
+     *
+     * @param  array<string, array<string, mixed>>  $presets
+     */
+    private function guardCrossProviderValue(?string $provider, ?string $value, array $presets, string $field): ?string
+    {
+        if ($provider === null || $provider === 'custom' || ! isset($presets[$provider])) {
+            return $value;
+        }
+
+        $ownDefault = isset($presets[$provider][$field]) ? trim((string) $presets[$provider][$field]) : '';
+        $normalized = trim((string) ($value ?? ''));
+        if ($normalized === '') {
+            return $ownDefault !== '' ? $ownDefault : null;
+        }
+
+        foreach ($presets as $otherKey => $otherPreset) {
+            if ($otherKey === $provider) {
+                continue;
+            }
+            $otherDefault = isset($otherPreset[$field]) ? trim((string) $otherPreset[$field]) : '';
+            if ($otherDefault !== '' && strcasecmp(rtrim($normalized, '/'), rtrim($otherDefault, '/')) === 0) {
+                return $ownDefault !== '' ? $ownDefault : $normalized;
+            }
+        }
+
+        return $normalized;
     }
 
     /**
@@ -153,6 +293,10 @@ class AiLlmClient
         $startedAt = hrtime(true);
 
         if (! $cfg['configured']) {
+            $reason = ! empty($cfg['key_decryption_failed'])
+                ? 'Stored database API key could not be decrypted (APP_KEY may have changed). Please paste and save your API key again.'
+                : 'No external AI provider is configured. Choose a provider and save a valid API key in Super Admin -> AI Monitoring.';
+
             return [
                 'ok' => false,
                 'reply' => null,
@@ -163,7 +307,7 @@ class AiLlmClient
                 'completion_tokens' => null,
                 'total_tokens' => null,
                 'duration_ms' => 0,
-                'error' => 'No external AI provider is configured.',
+                'error' => $reason,
             ];
         }
 
@@ -204,7 +348,7 @@ class AiLlmClient
             ],
             'You are a connectivity verification assistant. Reply briefly.',
             $setting,
-            128
+            256
         );
     }
 
@@ -241,7 +385,12 @@ class AiLlmClient
             $headers['X-Title'] = (string) config('app.name', 'LMS');
         }
 
-        $endpoint = rtrim((string) $cfg['base_url'], '/').'/chat/completions';
+        $baseUrl = rtrim((string) $cfg['base_url'], '/');
+        if (str_ends_with(strtolower($baseUrl), '/chat/completions')) {
+            $endpoint = $baseUrl;
+        } else {
+            $endpoint = $baseUrl.'/chat/completions';
+        }
 
         $response = Http::timeout((int) $cfg['timeout'])
             ->acceptJson()
@@ -353,8 +502,68 @@ class AiLlmClient
             }
         }
 
-        $model = urlencode((string) $cfg['model']);
-        $endpoint = rtrim((string) $cfg['base_url'], '/')."/models/{$model}:generateContent";
+        $modelName = preg_replace('#^models/#i', '', trim((string) $cfg['model']));
+        if ($modelName === '' || $modelName === null) {
+            $modelName = 'gemini-2.5-flash';
+        }
+
+        $baseUrl = rtrim((string) $cfg['base_url'], '/');
+        if (preg_match('#^(https?://[^/]+/v1(?:beta)?)(?:/.*)?$#i', $baseUrl, $m)) {
+            $baseUrl = $m[1];
+        } elseif (preg_match('#^https?://generativelanguage\.googleapis\.com$#i', $baseUrl)) {
+            $baseUrl .= '/v1beta';
+        }
+
+        $result = $this->callGeminiModel($baseUrl, $modelName, $cfg, $contents, $systemPrompt, $maxTokens, $startedAt);
+
+        // Automatic fallback if a retired Gemini model returns 404 (e.g. gemini-1.5-flash / gemini-2.0-flash)
+        // or if gemini-2.5-flash is temporarily overloaded (503).
+        if (! $result['ok']) {
+            $fallbackModel = null;
+            if ($result['http_status'] === 404 && strcasecmp($modelName, 'gemini-2.5-flash') !== 0) {
+                $fallbackModel = 'gemini-2.5-flash';
+            } elseif (in_array($result['http_status'], [429, 503], true) && strcasecmp($modelName, 'gemini-2.5-flash') === 0) {
+                $fallbackModel = 'gemini-2.5-flash-lite';
+            }
+
+            if ($fallbackModel !== null && ! app()->runningUnitTests()) {
+                $retry = $this->callGeminiModel($baseUrl, $fallbackModel, $cfg, $contents, $systemPrompt, $maxTokens, $startedAt);
+                if ($retry['ok']) {
+                    return $retry;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cfg
+     * @param  array<int, array<string, mixed>>  $contents
+     * @return array<string, mixed>
+     */
+    private function callGeminiModel(
+        string $baseUrl,
+        string $modelName,
+        array $cfg,
+        array $contents,
+        string $systemPrompt,
+        int $maxTokens,
+        int $startedAt
+    ): array {
+        $encodedModel = urlencode($modelName);
+        $endpoint = "{$baseUrl}/models/{$encodedModel}:generateContent";
+
+        $generationConfig = [
+            'temperature' => (float) $cfg['temperature'],
+            'maxOutputTokens' => $maxTokens,
+        ];
+
+        // Gemini 2.5 Flash counts internal thinking tokens against maxOutputTokens;
+        // disabling the thinking budget prevents empty/truncated replies on low token caps.
+        if (str_starts_with(strtolower($modelName), 'gemini-2.5-flash')) {
+            $generationConfig['thinkingConfig'] = ['thinkingBudget' => 0];
+        }
 
         $response = Http::timeout((int) $cfg['timeout'])
             ->acceptJson()
@@ -366,10 +575,7 @@ class AiLlmClient
                     'parts' => [['text' => $systemPrompt]],
                 ],
                 'contents' => $contents,
-                'generationConfig' => [
-                    'temperature' => (float) $cfg['temperature'],
-                    'maxOutputTokens' => $maxTokens,
-                ],
+                'generationConfig' => $generationConfig,
             ]);
 
         $durationMs = $this->elapsedMs($startedAt);
@@ -382,7 +588,7 @@ class AiLlmClient
                 'ok' => false,
                 'reply' => null,
                 'provider' => $cfg['provider'],
-                'model' => $cfg['model'],
+                'model' => $modelName,
                 'http_status' => $response->status(),
                 'prompt_tokens' => null,
                 'completion_tokens' => null,
@@ -406,17 +612,20 @@ class AiLlmClient
         }
 
         if ($reply === '') {
+            $finishReason = $data['candidates'][0]['finishReason'] ?? $data['promptFeedback']['blockReason'] ?? null;
+            $suffix = $finishReason ? " (finishReason: {$finishReason})" : '';
+
             return [
                 'ok' => false,
                 'reply' => null,
                 'provider' => $cfg['provider'],
-                'model' => $cfg['model'],
+                'model' => $modelName,
                 'http_status' => $response->status(),
                 'prompt_tokens' => null,
                 'completion_tokens' => null,
                 'total_tokens' => null,
                 'duration_ms' => $durationMs,
-                'error' => 'Gemini returned an empty response.',
+                'error' => 'Gemini returned an empty response.'.$suffix,
             ];
         }
 
@@ -431,7 +640,7 @@ class AiLlmClient
             'ok' => true,
             'reply' => $reply,
             'provider' => $cfg['provider'],
-            'model' => (string) ($data['modelVersion'] ?? $cfg['model']),
+            'model' => (string) ($data['modelVersion'] ?? $modelName),
             'http_status' => $response->status(),
             'prompt_tokens' => $promptTokens,
             'completion_tokens' => $completionTokens,

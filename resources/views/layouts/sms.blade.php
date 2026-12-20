@@ -650,5 +650,6 @@ document.addEventListener('DOMContentLoaded', function() {
 @endauth
 
 @include('components.inactivity-watchdog')
+@include('components.quick-jump')
 </body>
 </html>

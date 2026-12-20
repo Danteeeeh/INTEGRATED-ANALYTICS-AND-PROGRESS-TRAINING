@@ -24,11 +24,21 @@ class GradeSubmission extends Model
 
     public const STATUS_FAILED = 'failed';
 
+    public const EXPORT_PENDING = 'pending';
+
+    public const EXPORT_EXPORTED = 'exported';
+
+    public const EXPORT_FAILED = 'failed';
+
     protected $fillable = [
         'class_id',
         'instructor_id',
         'submitted_by',
+        'batch_code',
         'status',
+        'registrar_export_status',
+        'registrar_exported_at',
+        'external_batch_ref',
         'period_label',
         'student_count',
         'graded_count',
@@ -46,6 +56,7 @@ class GradeSubmission extends Model
         'graded_count' => 'integer',
         'missing_count' => 'integer',
         'submitted_at' => 'datetime',
+        'registrar_exported_at' => 'datetime',
     ];
 
     public function class(): BelongsTo

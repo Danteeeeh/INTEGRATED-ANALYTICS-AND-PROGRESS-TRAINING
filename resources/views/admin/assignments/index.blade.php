@@ -26,7 +26,7 @@
             </a>
         </div>
 
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Title</th>
@@ -44,7 +44,7 @@
                         <td>{{ $assignment->title }}</td>
                         <td>
                             @if($assignment->class && $assignment->class->course)
-                                <a href="{{ route('admin.courses.show', $assignment->class->course) }}" class="text-blue-600 hover:underline">
+                                <a href="{{ route('admin.courses.show', $assignment->class->course) }}" style="color:var(--dash-accent);text-decoration:underline;">
                                     {{ $assignment->class->course->name }}
                                 </a>
                             @else
@@ -98,11 +98,11 @@
                 @empty
                     <tr>
                         <td colspan="7" style="text-align:center;padding:24px;color:#aaa;">
-                            No assignments found. <a href="{{ route('admin.assignments.create') }}" class="text-blue-600 hover:underline">Create one</a>
+                            No assignments found. <a href="{{ route('admin.assignments.create') }}" style="color:var(--dash-accent);text-decoration:underline;">Create one</a>
                         </td>
                     </tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
     </div>
 @endsection

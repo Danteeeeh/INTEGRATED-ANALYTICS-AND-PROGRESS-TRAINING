@@ -690,4 +690,72 @@ class AiChatbotTest extends TestCase
             ->assertOk()
             ->assertDontSee('id="studentAiShortcutBtn"', false);
     }
+
+    public function test_gemini_25_flash_disables_thinking_budget_and_recovers_from_stale_cross_provider_settings(): void
+    {
+        // Simulate admin switching provider to Gemini while old Groq base_url & model
+        // were left behind in DB, plus quotes around the API key.
+        $setting = AiChatbotSetting::current();
+        $setting->provider = 'gemini';
+        $setting->model = 'llama-3.3-70b-versatile';
+        $setting->base_url = 'https://api.groq.com/openai/v1';
+        $setting->api_key = '"AIza-clean-test-key"';
+        $setting->save();
+
+        Http::fake([
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [['text' => 'Connection successful.']],
+                        ],
+                    ],
+                ],
+                'usageMetadata' => ['promptTokenCount' => 12, 'candidatesTokenCount' => 4, 'totalTokenCount' => 16],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('admin.ai-monitoring.provider.test'));
+
+        $response->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'gemini')
+            ->assertJsonPath('model', 'gemini-2.5-flash');
+
+        Http::assertSent(function ($request) {
+            return $request->url() === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+                && $request->hasHeader('x-goog-api-key', 'AIza-clean-test-key')
+                && ($request['generationConfig']['thinkingConfig']['thinkingBudget'] ?? null) === 0;
+        });
+    }
+
+    public function test_admin_can_test_unsaved_draft_provider_credentials_and_normalized_openai_url(): void
+    {
+        Http::fake([
+            'https://api.groq.com/openai/v1/chat/completions' => Http::response([
+                'model' => 'llama-3.3-70b-versatile',
+                'choices' => [
+                    ['message' => ['role' => 'assistant', 'content' => 'Connection successful.']],
+                ],
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($this->admin)
+            ->postJson(route('admin.ai-monitoring.provider.test'), [
+                'provider' => 'groq',
+                'model' => 'llama-3.3-70b-versatile',
+                // User accidentally pasted full /chat/completions endpoint
+                'base_url' => 'https://api.groq.com/openai/v1/chat/completions',
+                'api_key' => 'gsk_unsaved_draft_key',
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('provider', 'groq');
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.groq.com/openai/v1/chat/completions'
+            && $request->hasHeader('Authorization', 'Bearer gsk_unsaved_draft_key'));
+    }
 }

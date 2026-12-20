@@ -108,7 +108,11 @@
                     <div class="form-group">
                         <label for="api_key">
                             API Key (stored encrypted)
-                            @if($setting->hasStoredApiKey())
+                            @if(! empty($llmConfig['key_decryption_failed']))
+                                <span style="color:#f87171;font-weight:700;font-size:.74rem;margin-left:6px;">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Re-enter key (APP_KEY changed)
+                                </span>
+                            @elseif($setting->hasStoredApiKey())
                                 <span style="color:#10b981;font-weight:700;font-size:.74rem;margin-left:6px;">
                                     <i class="fa-solid fa-lock"></i> Saved in DB
                                 </span>
@@ -413,8 +417,13 @@
     if (providerSelect && modelInput) {
         providerSelect.addEventListener('change', function () {
             const opt = providerSelect.options[providerSelect.selectedIndex];
-            if (opt && opt.dataset.defaultModel && !modelInput.value.trim()) {
+            const urlInput = document.getElementById('base_url');
+            if (opt && opt.dataset.defaultModel && modelInput) {
+                modelInput.value = opt.dataset.defaultModel;
                 modelInput.placeholder = opt.dataset.defaultModel;
+            }
+            if (opt && urlInput) {
+                urlInput.value = opt.dataset.defaultUrl || '';
             }
         });
     }
@@ -427,13 +436,24 @@
             testResult.style.color = '#60a5fa';
             testResult.textContent = 'Testing connection to configured LLM provider...';
 
+            const urlInput = document.getElementById('base_url');
+            const keyInput = document.getElementById('api_key');
+            const draftPayload = {
+                provider: providerSelect ? providerSelect.value : '',
+                model: modelInput ? modelInput.value : '',
+                base_url: urlInput ? urlInput.value : '',
+                api_key: keyInput ? keyInput.value : '',
+            };
+
             fetch('{{ route('admin.chatbot-training.test-connection') }}', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: {
                     'X-CSRF-TOKEN': csrfToken(),
                     'Accept': 'application/json',
+                    'Content-Type': 'application/json',
                 },
+                body: JSON.stringify(draftPayload),
             })
             .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
             .then(function (res) {

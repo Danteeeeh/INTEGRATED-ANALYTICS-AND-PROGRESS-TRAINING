@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\LiveKitTokenRejectedException;
+use App\Models\AttendanceRecord;
 use App\Models\ClassModel;
 use App\Models\Enrollment;
 use App\Models\User;
@@ -241,6 +242,31 @@ class VirtualClassRoomController extends Controller
 
         $attendee->attendance_status = VirtualClassAttendee::STATUS_PRESENT;
         $attendee->save();
+
+        // Record immediately in attendance_records so the instructor & Hybrid Matrix
+        // see the student as present the moment they join (without overwriting manual edits).
+        if ($virtualClass->class_id) {
+            $record = AttendanceRecord::firstOrNew([
+                'class_id' => $virtualClass->class_id,
+                'virtual_class_id' => $virtualClass->id,
+                'student_id' => $user->id,
+            ]);
+
+            $isManualOverride = $record->exists && str_starts_with((string) $record->notes, 'Manual:');
+            $record->attendance_date = $virtualClass->meeting_date?->toDateString()
+                ?? $virtualClass->start_time?->toDateString()
+                ?? now()->toDateString();
+            $record->session_title = $virtualClass->title;
+            $record->modality = 'online';
+            $record->joined_at = $attendee->joined_at;
+            $record->left_at = null;
+            if (! $isManualOverride) {
+                $record->status = AttendanceRecord::STATUS_PRESENT;
+                $record->notes = 'Auto-recorded on LiveKit join';
+            }
+            $record->recorded_by = $virtualClass->instructor_id;
+            $record->save();
+        }
     }
 
     private function markAttendeeLeft(User $user, VirtualClass $virtualClass): void
@@ -262,5 +288,15 @@ class VirtualClassRoomController extends Controller
         $attendee->duration_minutes = (int) $attendee->duration_minutes + $elapsed;
         $attendee->left_at = now();
         $attendee->save();
+
+        if ($virtualClass->class_id) {
+            AttendanceRecord::where('class_id', $virtualClass->class_id)
+                ->where('virtual_class_id', $virtualClass->id)
+                ->where('student_id', $user->id)
+                ->update([
+                    'left_at' => $attendee->left_at,
+                    'duration_minutes' => $attendee->duration_minutes,
+                ]);
+        }
     }
 }

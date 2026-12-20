@@ -34,7 +34,7 @@
             <a href="{{ route('aa.enrollments.index') }}" class="btn btn-secondary">Clear</a>
         </form>
 
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Student</th>
@@ -57,7 +57,7 @@
                     <tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b;">Walang enrollment pa.</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         <div style="padding:14px;">
             {{ $enrollments->links() }}
         </div>

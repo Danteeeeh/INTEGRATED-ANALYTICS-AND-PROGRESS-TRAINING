@@ -44,7 +44,7 @@
             <a href="{{ route('admin.classes.index') }}" class="btn btn-secondary">Clear</a>
         </form>
 
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Code</th>
@@ -89,12 +89,12 @@
                 @empty
                     <tr>
                         <td colspan="6" style="text-align:center;padding:24px;color:#aaa;">
-                            No classes found. <a href="{{ route('admin.classes.create') }}" class="text-blue-600 hover:underline">Create one</a>
+                            No classes found. <a href="{{ route('admin.classes.create') }}" style="color:var(--dash-accent);text-decoration:underline;">Create one</a>
                         </td>
                     </tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
 
         @if($classes->hasPages())
             <div class="pagination">{{ $classes->appends(request()->query())->links() }}</div>

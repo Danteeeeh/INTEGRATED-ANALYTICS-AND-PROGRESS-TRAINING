@@ -28,7 +28,7 @@
         <div class="crud-header">
             <h3>Reports by course</h3>
         </div>
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Course</th>
@@ -55,6 +55,6 @@
                     <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--dash-muted);">Walang course pa.</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
     </div>
 @endsection

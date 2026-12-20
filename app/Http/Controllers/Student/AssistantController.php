@@ -98,6 +98,7 @@ class AssistantController extends Controller
             'model' => $result['model'],
             'sources' => $result['sources'],
             'fallback' => $result['fallback'],
+            'fallback_error' => $result['fallback_error'] ?? null,
             'csrf_token' => csrf_token(),
         ]);
     }

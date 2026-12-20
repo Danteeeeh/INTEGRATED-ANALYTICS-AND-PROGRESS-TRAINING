@@ -73,8 +73,8 @@
                 @csrf
                 <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
                     <div style="flex:1; min-width:200px;">
-                        <label style="display:block; margin-bottom:6px; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Student</label>
-                        <select name="student_id" required style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #374151; background:#1f2937; color:#eef4ff;">
+                        <label style="display:block; margin-bottom:6px; color:var(--dash-text); font-size:0.85rem; font-weight:600;">Student</label>
+                        <select name="student_id" required class="form-control" style="width:100%;">
                             <option value="">Select a student...</option>
                             @foreach($course->enrollments()->where('enrollments.status', 'active')->get() as $enrollment)
                                 <option value="{{ $enrollment->student_id }}">{{ $enrollment->student->name }} ({{ $enrollment->student->email }})</option>
@@ -82,28 +82,28 @@
                         </select>
                     </div>
                     <div style="flex:1; min-width:200px;">
-                        <label style="display:block; margin-bottom:6px; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Extended Until</label>
-                        <input type="datetime-local" name="extended_until" required style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #374151; background:#1f2937; color:#eef4ff;">
+                        <label style="display:block; margin-bottom:6px; color:var(--dash-text); font-size:0.85rem; font-weight:600;">Extended Until</label>
+                        <input type="datetime-local" name="extended_until" required class="form-control" style="width:100%;">
                     </div>
                 </div>
                 <div style="margin-bottom:16px;">
-                    <label style="display:block; margin-bottom:6px; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Reason (Optional)</label>
-                    <input type="text" name="reason" placeholder="e.g., Medical emergency, family emergency, etc." style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid #374151; background:#1f2937; color:#eef4ff;">
+                    <label style="display:block; margin-bottom:6px; color:var(--dash-text); font-size:0.85rem; font-weight:600;">Reason (Optional)</label>
+                    <input type="text" name="reason" placeholder="e.g., Medical emergency, family emergency, etc." class="form-control" style="width:100%;">
                 </div>
                 <button type="submit" class="btn-add"><i class="fa-solid fa-plus"></i> Grant Extension</button>
             </form>
 
             @if($assignment->extensions && $assignment->extensions->count() > 0)
                 <div style="margin-top:24px;">
-                    <h4 style="color:#eef4ff; margin-bottom:12px; font-size:0.95rem;">Active Extensions</h4>
-                    <div style="background:#111827; border-radius:8px; overflow:hidden;">
-                        <table style="width:100%; border-collapse:collapse;">
+                    <h4 style="color:var(--dash-text); margin-bottom:12px; font-size:0.95rem;">Active Extensions</h4>
+                    <div class="table-responsive" style="background:var(--dash-surface-2); border:1px solid var(--dash-line); border-radius:10px;">
+                        <table class="crud-table" style="width:100%; border-collapse:collapse;">
                             <thead>
-                                <tr style="background:#1f2937;">
-                                    <th style="padding:12px 16px; text-align:left; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Student</th>
-                                    <th style="padding:12px 16px; text-align:left; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Extended Until</th>
-                                    <th style="padding:12px 16px; text-align:left; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Reason</th>
-                                    <th style="padding:12px 16px; text-align:left; color:#c7d4ec; font-size:0.85rem; font-weight:600;">Actions</th>
+                                <tr>
+                                    <th style="padding:12px 16px; text-align:left; font-size:0.82rem; font-weight:600;">Student</th>
+                                    <th style="padding:12px 16px; text-align:left; font-size:0.82rem; font-weight:600;">Extended Until</th>
+                                    <th style="padding:12px 16px; text-align:left; font-size:0.82rem; font-weight:600;">Reason</th>
+                                    <th style="padding:12px 16px; text-align:left; font-size:0.82rem; font-weight:600;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>

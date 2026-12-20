@@ -71,7 +71,7 @@
                                    name="test_bank_points[{{ $tbq->id }}]"
                                    value="{{ (int) old('test_bank_points.'.$tbq->id, ($tbq->default_points ?: 1)) }}"
                                    min="1" max="1000" title="Points awarded for this question"
-                                   style="width: 68px; min-height: 32px; padding: 5px 7px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 7px; background: #101625; color: var(--bcp-ink, #eef4ff); font-size: 0.8rem;">
+                                   style="width: 68px; min-height: 32px; padding: 5px 7px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 7px; background: var(--dash-surface-2); color: var(--dash-text); font-size: 0.8rem;">
                             <span style="font-size: 0.7rem; color: var(--bcp-muted, #98a7c4);">pts</span>
                         </span>
                     </label>
@@ -117,7 +117,7 @@
                             <input type="number" name="draw_category[{{ $catId }}]"
                                    value="{{ old('draw_category.'.$catId) }}"
                                    min="0" max="{{ $count }}" placeholder="0"
-                                   style="width:68px;min-height:32px;padding:5px 7px;border:1px solid var(--bcp-line,rgba(153,174,214,.18));border-radius:7px;background:#101625;color:var(--bcp-ink,#eef4ff);font-size:.8rem;"
+                                   style="width:68px;min-height:32px;padding:5px 7px;border:1px solid var(--bcp-line,rgba(153,174,214,.18));border-radius:7px;background:var(--dash-surface-2);color:var(--dash-text);font-size:.8rem;"
                                    disabled>
                             <span style="font-size:.7rem;color:var(--bcp-muted,#98a7c4);">q</span>
                         </div>
@@ -147,7 +147,7 @@
                             <input type="number" name="draw_difficulty[{{ $diff }}]"
                                    value="{{ old('draw_difficulty.'.$diff) }}"
                                    min="0" max="{{ $count }}" placeholder="0"
-                                   style="width:68px;min-height:32px;padding:5px 7px;border:1px solid var(--bcp-line,rgba(153,174,214,.18));border-radius:7px;background:#101625;color:var(--bcp-ink,#eef4ff);font-size:.8rem;"
+                                   style="width:68px;min-height:32px;padding:5px 7px;border:1px solid var(--bcp-line,rgba(153,174,214,.18));border-radius:7px;background:var(--dash-surface-2);color:var(--dash-text);font-size:.8rem;"
                                    disabled>
                             <span style="font-size:.7rem;color:var(--bcp-muted,#98a7c4);">q</span>
                         </div>

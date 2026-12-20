@@ -32,10 +32,62 @@
         <x-slot name="actions">
             {{-- Primary Super Admin action (Section 6): prominent Sync from AA. --}}
             <a href="{{ route('admin.aa-sync.index') }}" class="btn btn-primary"><i class="fa-solid fa-rotate"></i> Sync from AA</a>
-            <a href="{{ route('admin.users.index') }}" class="btn btn-secondary"><i class="fa-solid fa-users"></i> Manage users</a>
-            <a href="{{ route('admin.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-book-open"></i> View courses</a>
         </x-slot>
     </x-user-page-header>
+
+    {{-- ═══ INTEGRATION HEALTH STRIP (At-a-Glance Status Dots) ═══ --}}
+    @php
+        $ih = $integrationHealth ?? [];
+        $healthItems = [
+            [
+                'label' => 'AA Sync',
+                'ok' => (bool) ($ih['aa_sync'] ?? ($stats['aa_sync_connected'] ?? false)),
+                'url' => route('admin.aa-sync.index'),
+                'okText' => 'Connected',
+                'warnText' => 'Check DB Config',
+            ],
+            [
+                'label' => 'LiveKit Video',
+                'ok' => (bool) ($ih['livekit'] ?? false),
+                'url' => route('admin.settings.index'),
+                'okText' => 'Configured',
+                'warnText' => 'Needs Setup',
+            ],
+            [
+                'label' => 'Registrar Export Token',
+                'ok' => (bool) ($ih['registrar_token'] ?? false),
+                'url' => route('admin.settings.index'),
+                'okText' => 'Ready',
+                'warnText' => 'Not Set',
+            ],
+            [
+                'label' => 'Chatbot & AI API',
+                'ok' => (bool) ($ih['ai_api'] ?? false),
+                'url' => route('admin.ai-monitoring.index'),
+                'okText' => 'Connected',
+                'warnText' => 'Local Mode',
+            ],
+        ];
+    @endphp
+    <section aria-label="System status" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dash-muted);">
+            <i class="fa-solid fa-server"></i> System status
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+            @foreach($healthItems as $h)
+                <a href="{{ $h['url'] }}"
+                   style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-radius:10px;background:var(--dash-surface);border:1px solid var(--dash-line);text-decoration:none;transition:border-color .15s ease;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:600;color:var(--dash-text);">
+                        <span style="width:9px;height:9px;border-radius:999px;background:{{ $h['ok'] ? '#10b981' : '#f59e0b' }};flex-shrink:0;"></span>
+                        {{ $h['label'] }}
+                    </span>
+                    <span style="font-size:.72rem;font-weight:700;color:{{ $h['ok'] ? 'var(--dash-status-active)' : 'var(--dash-status-pending)' }};">
+                        {{ $h['ok'] ? $h['okText'] : $h['warnText'] }}
+                    </span>
+                </a>
+            @endforeach
+        </div>
+    </section>
 
     {{-- ═══ STAT TILES ═══ --}}
     <div class="user-stat-grid">
@@ -202,38 +254,20 @@
                 </ul>
             </section>
 
-            {{-- ═══ SYSTEM STATUS ═══ --}}
-            <section class="dash-panel">
-                <div class="dash-panel-head">
-                    <h4><i class="fa-solid fa-server"></i> System status</h4>
-                    <span class="panel-count">{{ ($stats['database_status'] ?? 'connected') === 'connected' ? 'OK' : 'Error' }}</span>
-                </div>
-                <ul class="dash-list">
-                    <li class="dash-list-item">
-                        <span class="dash-list-icon i-green"><i class="fa-solid fa-database"></i></span>
-                        <div class="dash-list-body">
-                            <p class="dash-list-title">Database</p>
-                            <p class="dash-list-sub">AA integration {{ $aaConnected ? 'reachable' : 'unreachable' }}</p>
-                        </div>
-                        <div class="dash-list-meta">
-                            <span class="dash-meta-chip m-green">{{ ucfirst($stats['database_status'] ?? 'Connected') }}</span>
-                        </div>
-                    </li>
-                    @php $storage = $stats['storage_usage'] ?? null; @endphp
-                    @if($storage && ($storage['percentage'] ?? 0) > 0)
-                        <li class="dash-list-item">
-                            <span class="dash-list-icon i-amber"><i class="fa-solid fa-hard-drive"></i></span>
-                            <div class="dash-list-body">
-                                <p class="dash-list-title">Storage · {{ $storage['used'] }} of {{ $storage['total'] }}</p>
-                                <div class="perf-bar" style="margin-top:7px"><span style="width: {{ min((float) ($storage['percentage'] ?? 0), 100) }}%"></span></div>
-                            </div>
-                            <div class="dash-list-meta">
-                                <span class="dash-meta-chip m-amber">{{ round((float) ($storage['percentage'] ?? 0)) }}%</span>
-                            </div>
-                        </li>
-                    @endif
-                </ul>
-            </section>
+            {{-- Storage only (connection health is shown in the top Integration Health Bar) --}}
+            @php $storage = $stats['storage_usage'] ?? null; @endphp
+            @if($storage && ($storage['percentage'] ?? 0) > 0)
+                <section class="dash-panel">
+                    <div class="dash-panel-head">
+                        <h4><i class="fa-solid fa-hard-drive"></i> Storage usage</h4>
+                        <span class="dash-meta-chip m-amber">{{ round((float) ($storage['percentage'] ?? 0)) }}%</span>
+                    </div>
+                    <div style="padding:14px 18px;">
+                        <p class="dash-list-sub" style="margin:0 0 8px;">{{ $storage['used'] }} of {{ $storage['total'] }} used</p>
+                        <div class="perf-bar"><span style="width: {{ min((float) ($storage['percentage'] ?? 0), 100) }}%"></span></div>
+                    </div>
+                </section>
+            @endif
         </div>
     </div>
 

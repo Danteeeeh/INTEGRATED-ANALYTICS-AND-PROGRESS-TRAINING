@@ -172,6 +172,42 @@
             </div>
         </form>
     @endif
+
+    @php
+        $siblingLessons = $module->lessons()
+            ->where('status', 'published')
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get(['id', 'title', 'position']);
+        $currIdx = $siblingLessons->search(fn ($l) => (int) $l->id === (int) $lesson->id);
+        $prevLesson = ($currIdx !== false && $currIdx > 0) ? $siblingLessons->get($currIdx - 1) : null;
+        $nextLesson = ($currIdx !== false && $currIdx < $siblingLessons->count() - 1) ? $siblingLessons->get($currIdx + 1) : null;
+    @endphp
+
+    <nav aria-label="Lesson navigation"
+         style="position:sticky;bottom:12px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;margin-top:18px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);box-shadow:0 8px 24px rgba(2,6,23,.22);">
+        @if($prevLesson)
+            <a href="{{ route('student.courses.modules.lessons.show', [$course, $module, $prevLesson]) }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-arrow-left"></i> Previous: {{ \Illuminate\Support\Str::limit($prevLesson->title, 24) }}
+            </a>
+        @else
+            <span style="font-size:.78rem;color:var(--dash-muted);">Start of module</span>
+        @endif
+
+        <a href="{{ route('student.courses.modules.show', [$course, $module]) }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-layer-group"></i> Back to Module
+        </a>
+
+        @if($nextLesson)
+            <a href="{{ route('student.courses.modules.lessons.show', [$course, $module, $nextLesson]) }}" class="btn btn-primary btn-sm">
+                Next: {{ \Illuminate\Support\Str::limit($nextLesson->title, 24) }} <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        @else
+            <span style="font-size:.78rem;color:var(--dash-status-active);font-weight:600;">
+                <i class="fa-solid fa-flag-checkered"></i> End of module
+            </span>
+        @endif
+    </nav>
 </div>
 @endsection
 

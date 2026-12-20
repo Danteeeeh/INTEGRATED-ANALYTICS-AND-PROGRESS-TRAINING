@@ -66,6 +66,7 @@ use App\Http\Controllers\Instructor\DashboardController as InstructorDashboard;
 use App\Http\Controllers\Instructor\EnrollmentController as InstructorEnrollmentController;
 use App\Http\Controllers\Instructor\F2fGradingController as InstructorF2fGradingController;
 use App\Http\Controllers\Instructor\GradebookController as InstructorGradebookController;
+use App\Http\Controllers\Instructor\HybridGradebookController as InstructorHybridGradebookController;
 use App\Http\Controllers\Instructor\GradingConfigurationController as InstructorGradingConfigController;
 use App\Http\Controllers\Instructor\GradingSchemeController as InstructorGradingSchemeController;
 use App\Http\Controllers\Instructor\GradeSheetController as InstructorGradeSheetController;
@@ -753,6 +754,9 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::put('/{attendance}', [InstructorAttendanceController::class, 'update'])->name('update');
             });
 
+            Route::post('{class}/semester-meeting', [InstructorHybridGradebookController::class, 'updateSemesterMeeting'])
+                ->name('semester-meeting.update');
+
             Route::prefix('{class}/gradebook')->name('gradebook.')->group(function () {
                 Route::get('/', [InstructorGradebookController::class, 'index'])->name('index');
                 Route::post('/grades', [InstructorGradebookController::class, 'storeGrade'])->name('grades.store');
@@ -760,6 +764,10 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::put('/grades/{grade}', [InstructorGradebookController::class, 'updateGrade'])->name('grades.update');
                 Route::post('/grades/release', [InstructorGradebookController::class, 'releaseGrades'])->name('grades.release');
                 Route::get('/export', [InstructorGradebookController::class, 'export'])->name('export');
+                Route::get('/matrix', [InstructorHybridGradebookController::class, 'index'])->name('matrix');
+                Route::post('/matrix', [InstructorHybridGradebookController::class, 'store'])->name('matrix.store');
+                Route::get('/matrix/export/excel', [InstructorHybridGradebookController::class, 'exportExcel'])->name('matrix.export.excel');
+                Route::get('/matrix/export/pdf', [InstructorHybridGradebookController::class, 'exportPdf'])->name('matrix.export.pdf');
                 Route::get('/students/{student}', [InstructorGradebookController::class, 'studentGrades'])->name('student');
 
                 // Instructor-defined grading configuration (weights must total 100%).
@@ -824,7 +832,10 @@ Route::middleware(['auth', 'activity'])->group(function () {
                 Route::post('/{virtualClass}/start', [InstructorVirtualClassController::class, 'start'])->name('start');
                 Route::post('/{virtualClass}/end', [InstructorVirtualClassController::class, 'end'])->name('end');
                 Route::post('/{virtualClass}/reuse', [InstructorVirtualClassController::class, 'reuse'])->name('reuse');
+                Route::delete('/{virtualClass}', [InstructorVirtualClassController::class, 'destroy'])->name('destroy');
                 Route::post('/{virtualClass}/mute-all', [InstructorVirtualClassController::class, 'muteAll'])->name('mute-all');
+                Route::post('/{virtualClass}/attendance/{student}', [InstructorVirtualClassController::class, 'updateAttendance'])->name('attendance.update');
+                Route::post('/{virtualClass}/attendance-bulk', [InstructorVirtualClassController::class, 'bulkUpdateAttendance'])->name('attendance.bulk');
             });
 
             Route::prefix('{class}/learning-plans')->name('learning-plans.')->group(function () {

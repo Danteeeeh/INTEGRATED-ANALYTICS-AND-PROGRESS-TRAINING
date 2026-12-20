@@ -60,10 +60,26 @@
 
                 <button type="button" class="assess-focus-btn" id="focusModeBtn" onclick="toggleFocusMode()">
                     <i class="fa-solid fa-expand" id="focusModeIcon"></i>
-                    <span id="focusModeLabel">Focus Mode</span>
+                    <span id="focusModeLabel">Full Screen</span>
                 </button>
             </div>
         </header>
+
+        {{-- Full-Screen Exam Mode Banner (also alerts if student exits fullscreen) --}}
+        <div id="examFullscreenBanner"
+             role="status"
+             style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin-bottom:14px;border-radius:10px;background:rgba(37,99,235,.12);border:1px solid rgba(59,130,246,.35);color:var(--dash-text);font-size:.84rem;">
+            <span id="examFullscreenMessage">
+                <i class="fa-solid fa-expand" style="color:var(--dash-accent);margin-right:6px;"></i>
+                <strong>Full Screen Recommended:</strong> Enter Full Screen Focus Mode for a distraction-free exam.
+                @if($exam->detect_tab_switch || $exam->requires_proctoring)
+                    Exiting full screen during the exam is logged for review.
+                @endif
+            </span>
+            <button type="button" class="btn btn-primary btn-sm" id="enterFullscreenBtn" onclick="enterExamFullscreen()">
+                <i class="fa-solid fa-expand"></i> Enter Full Screen
+            </button>
+        </div>
 
         {{-- Transparency Disclosure (Section 7) --}}
         <details class="assess-notice">
@@ -82,7 +98,7 @@
                     <li>When this attempt starts, is submitted, or is auto-submitted.</li>
                     <li>How many attempts you have made for this exam.</li>
                     @if($exam->detect_tab_switch)
-                        <li>Tab switches, window focus loss or regain, and leaving this exam page (that it happened, and when).</li>
+                        <li>Tab switches, window focus loss or regain, full-screen exits, and leaving this exam page (that it happened, and when).</li>
                     @endif
                     @if($exam->detect_copy_paste)
                         <li>Copy, cut and paste events inside the exam — only that the event happened, never the text.</li>
@@ -593,13 +609,71 @@
         setTimeout(() => notification.remove(), 3500);
     }
 
-    function toggleFocusMode() {
+    function syncFullscreenUi(active) {
         const container = document.getElementById('examContainer');
-        const active = container.classList.toggle('focus-mode');
+        const banner = document.getElementById('examFullscreenBanner');
+        const icon = document.getElementById('focusModeIcon');
+        const label = document.getElementById('focusModeLabel');
+        if (container) container.classList.toggle('focus-mode', active);
         document.body.style.overflow = active ? 'hidden' : '';
-        document.getElementById('focusModeIcon').className = active ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
-        document.getElementById('focusModeLabel').textContent = active ? 'Exit Focus' : 'Focus Mode';
+        if (icon) icon.className = active ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+        if (label) label.textContent = active ? 'Exit Full Screen' : 'Full Screen';
+        if (banner) banner.style.display = active ? 'none' : 'flex';
     }
+
+    async function enterExamFullscreen() {
+        const el = document.documentElement;
+        try {
+            if (!document.fullscreenElement && el.requestFullscreen) {
+                await el.requestFullscreen();
+            }
+        } catch (e) {
+            // Fall back to CSS Focus Mode if browser blocks requestFullscreen.
+        }
+        syncFullscreenUi(true);
+    }
+
+    async function toggleFocusMode() {
+        if (document.fullscreenElement) {
+            try {
+                await document.exitFullscreen();
+            } catch (e) {}
+            syncFullscreenUi(false);
+            return;
+        }
+        const container = document.getElementById('examContainer');
+        if (container && container.classList.contains('focus-mode')) {
+            syncFullscreenUi(false);
+            return;
+        }
+        await enterExamFullscreen();
+    }
+
+    let hadEnteredFullscreen = false;
+    document.addEventListener('fullscreenchange', function () {
+        const inFs = !!document.fullscreenElement;
+        if (inFs) {
+            hadEnteredFullscreen = true;
+            syncFullscreenUi(true);
+            return;
+        }
+        syncFullscreenUi(false);
+        if (hadEnteredFullscreen && !examSubmitting && !confirmDialogOpen) {
+            const msg = document.getElementById('examFullscreenMessage');
+            const banner = document.getElementById('examFullscreenBanner');
+            if (msg) {
+                msg.innerHTML = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--dash-status-danger);margin-right:6px;"></i>'
+                    + '<strong>Full Screen Exited:</strong> Please return to Full Screen Mode to continue your exam.';
+            }
+            if (banner) {
+                banner.style.background = 'rgba(239,68,68,.12)';
+                banner.style.borderColor = 'rgba(239,68,68,.4)';
+            }
+            @if($exam->detect_tab_switch || $exam->requires_proctoring)
+                reportProctoringEvent('fullscreen_exit');
+            @endif
+        }
+    });
 
     let autoSaveTimer;
     function scheduleAutoSave() {

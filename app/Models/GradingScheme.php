@@ -36,10 +36,17 @@ class GradingScheme extends Model
 
     public const STATUS_SUPERSEDED = 'superseded';
 
+    public const SOURCE_CURRICULUM = 'curriculum';
+
+    public const SOURCE_MANUAL_OVERRIDE = 'manual_override';
+
+    public const SOURCE_DEFAULT = 'default';
+
     protected $fillable = [
         'class_id', 'academic_period_id', 'version',
         'ww_weight', 'pt_weight', 'qa_weight',
         'grading_scale_id', 'missing_score_policy', 'decimal_places',
+        'source', 'subject_type_snapshot', 'curriculum_template_id', 'is_locked',
         'status', 'effective_at', 'created_by', 'approved_by', 'notes',
     ];
 
@@ -51,8 +58,14 @@ class GradingScheme extends Model
             'pt_weight' => 'float',
             'qa_weight' => 'float',
             'decimal_places' => 'integer',
+            'is_locked' => 'boolean',
             'effective_at' => 'datetime',
         ];
+    }
+
+    public function curriculumTemplate(): BelongsTo
+    {
+        return $this->belongsTo(CurriculumGradingTemplate::class, 'curriculum_template_id');
     }
 
     public function class(): BelongsTo

@@ -9,21 +9,36 @@
 
 @section('content')
 <div class="user-page">
+    <x-class-command-bar :class="$class" active="gradebook" />
+
     <x-user-page-header
         title="{{ $class->course->title }} — Gradebook"
-        subtitle="Enter grades and review student performance."
+        subtitle="Primary workflow: use the Hybrid Matrix for PRELIM / MIDTERM / FINALS (Online auto + F2F input)."
         icon="fa-chart-bar"
     >
         <x-slot name="actions">
-            <a href="{{ route('instructor.classes.grading.f2f.index', $class) }}" class="btn btn-secondary">
-                <i class="fa-solid fa-chalkboard-user"></i> F2F Manual Grading
+            <a href="{{ route('instructor.classes.gradebook.matrix', $class) }}" class="btn btn-primary">
+                <i class="fa-solid fa-table-cells"></i> Open Hybrid Matrix
             </a>
-            <button type="button" onclick="exportGrades()" class="btn btn-secondary">
-                <i class="fa-solid fa-download"></i> Export
-            </button>
-            <button type="button" onclick="showBulkGradeModal()" class="btn btn-primary">
-                <i class="fa-solid fa-edit"></i> Bulk Grade
-            </button>
+            <details style="position:relative;display:inline-block;">
+                <summary class="btn btn-secondary" style="list-style:none;cursor:pointer;">
+                    <i class="fa-solid fa-ellipsis"></i> More Grade Tools <i class="fa-solid fa-chevron-down" style="font-size:.7em;"></i>
+                </summary>
+                <div style="position:absolute;right:0;top:calc(100% + 6px);min-width:210px;background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(2,6,23,.28);z-index:50;display:flex;flex-direction:column;gap:4px;">
+                    <a href="{{ route('instructor.classes.grading.f2f.index', $class) }}" class="btn btn-secondary btn-sm" style="justify-content:flex-start;">
+                        <i class="fa-solid fa-chalkboard-user"></i> F2F Manual Grading
+                    </a>
+                    <a href="{{ route('instructor.classes.gradebook.grading-config.edit', $class) }}" class="btn btn-secondary btn-sm" style="justify-content:flex-start;">
+                        <i class="fa-solid fa-sliders"></i> Grading Configuration
+                    </a>
+                    <button type="button" onclick="showBulkGradeModal()" class="btn btn-secondary btn-sm" style="justify-content:flex-start;width:100%;">
+                        <i class="fa-solid fa-edit"></i> Bulk Grade Modal
+                    </button>
+                    <button type="button" onclick="exportGrades()" class="btn btn-secondary btn-sm" style="justify-content:flex-start;width:100%;">
+                        <i class="fa-solid fa-download"></i> Export CSV (Legacy)
+                    </button>
+                </div>
+            </details>
         </x-slot>
     </x-user-page-header>
 

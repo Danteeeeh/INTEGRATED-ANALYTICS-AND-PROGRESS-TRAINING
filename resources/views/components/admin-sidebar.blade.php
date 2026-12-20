@@ -119,6 +119,12 @@
                         <span>AI Monitoring</span>
                     </a>
                 </li>
+                <li class="nav-item {{ $activeNav === 'chatbot_training' ? 'active' : '' }}">
+                    <a href="{{ route('admin.chatbot-training.index') }}" class="nav-link" @if($activeNav === 'chatbot_training') aria-current="page" @endif>
+                        <i class="fa-solid fa-robot"></i>
+                        <span>Chatbot &amp; AI API</span>
+                    </a>
+                </li>
                 <li class="nav-item {{ $activeNav === 'exam_integrity' ? 'active' : '' }}">
                     <a href="{{ route('admin.exam-integrity.index') }}" class="nav-link" @if($activeNav === 'exam_integrity') aria-current="page" @endif>
                         <i class="fa-solid fa-shield-halved"></i>

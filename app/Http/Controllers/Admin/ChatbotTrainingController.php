@@ -174,7 +174,24 @@ class ChatbotTrainingController extends Controller
 
     public function testConnection(Request $request): JsonResponse
     {
-        $result = $this->llm->testConnection();
+        $draft = null;
+        if ($request->filled('provider') || $request->filled('model') || $request->filled('base_url') || $request->filled('api_key')) {
+            $draft = AiChatbotSetting::current()->replicate();
+            if ($request->filled('provider')) {
+                $draft->provider = strtolower(trim((string) $request->input('provider')));
+            }
+            if ($request->filled('model')) {
+                $draft->model = trim((string) $request->input('model'));
+            }
+            if ($request->filled('base_url')) {
+                $draft->base_url = trim((string) $request->input('base_url'));
+            }
+            if ($request->filled('api_key')) {
+                $draft->api_key = trim((string) $request->input('api_key'));
+            }
+        }
+
+        $result = $this->llm->testConnection($draft);
 
         return response()->json([
             'ok' => (bool) $result['ok'],

@@ -6,12 +6,19 @@ use App\Http\Controllers\Api\V1\ClassController;
 use App\Http\Controllers\Api\V1\CourseController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\FileController;
+use App\Http\Controllers\Api\V1\RegistrarGradeExportController;
 use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1'); // Stricter rate limiting for login
+
+    // Registrar Grade Handoff Pull API — supports X-Registrar-Token OR Sanctum admin/aa_staff.
+    Route::prefix('registrar')->middleware('throttle:60,1')->group(function () {
+        Route::get('/grade-submissions', [RegistrarGradeExportController::class, 'index']);
+        Route::post('/grade-submissions/{gradeSubmission}/acknowledge', [RegistrarGradeExportController::class, 'acknowledge']);
+    });
 
     Route::middleware('auth:sanctum')->middleware('throttle:60,1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);

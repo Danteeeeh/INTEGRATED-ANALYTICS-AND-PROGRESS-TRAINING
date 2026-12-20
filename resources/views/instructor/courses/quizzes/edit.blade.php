@@ -96,7 +96,7 @@
         .cc-field select, .cc-field textarea {
             width: 100%; min-height: 40px; padding: 9px 12px;
             border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 9px;
-            background: #101625; color: var(--bcp-ink, #eef4ff);
+            background: var(--dash-surface-2); color: var(--dash-text);
             font-size: .88rem; transition: border-color .18s, box-shadow .18s;
         }
         .cc-field input:not([type="radio"]):not([type="checkbox"]):focus,
@@ -138,7 +138,7 @@
             flex: 1 1 auto; width: auto; min-width: 0;
             min-height: 38px; padding: 8px 12px;
             border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 8px;
-            background: #101625; color: var(--bcp-ink, #eef4ff); font-size: .85rem;
+            background: var(--dash-surface-2); color: var(--dash-text); font-size: .85rem;
         }
         .cc-choice-input:focus {
             outline: 0; border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(139,92,246,.18);
@@ -500,11 +500,11 @@
                 </div>
                 <div class="cc-field" style="margin-bottom: 14px;">
                     <label>Question Text <span class="req">*</span></label>
-                    <textarea name="questions[${questionCount}][text]" rows="2" required placeholder="Enter your question here..." style="width: 100%; min-height: 70px; padding: 9px 12px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 9px; background: #101625; color: var(--bcp-ink, #eef4ff); font-size: 0.88rem;">${text}</textarea>
+                    <textarea name="questions[${questionCount}][text]" rows="2" required placeholder="Enter your question here..." style="width: 100%; min-height: 70px; padding: 9px 12px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 9px; background: var(--dash-surface-2); color: var(--dash-text); font-size: 0.88rem;">${text}</textarea>
                 </div>
                 <div class="cc-field" style="margin-bottom: 14px;">
                     <label>Points</label>
-                    <input type="number" name="questions[${questionCount}][points]" value="${points}" min="1" style="width: 100%; min-height: 40px; padding: 9px 12px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 9px; background: #101625; color: var(--bcp-ink, #eef4ff); font-size: 0.88rem;">
+                    <input type="number" name="questions[${questionCount}][points]" value="${points}" min="1" style="width: 100%; min-height: 40px; padding: 9px 12px; border: 1px solid var(--bcp-line, rgba(153,174,214,.18)); border-radius: 9px; background: var(--dash-surface-2); color: var(--dash-text); font-size: 0.88rem;">
                 </div>
                 <div style="margin-top: 12px;">
                     <label style="color: var(--bcp-muted, #98a7c4); font-size: 0.72rem; font-weight: 750; margin-bottom: 8px; display: block;">Choices (mark the correct answer)</label>

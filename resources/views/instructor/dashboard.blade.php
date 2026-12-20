@@ -92,40 +92,7 @@
         </x-slot>
     </x-user-page-header>
 
-    {{-- ═══ QUICK ACTIONS ═══ --}}
-    <section class="dash-panel">
-        <div class="dash-panel-head">
-            <h4><i class="fa-solid fa-bolt"></i> Quick actions</h4>
-            <span class="panel-count" title="Active course/class context">{{ $firstClass?->code ?? $firstCourse?->code ?? '—' }}</span>
-        </div>
-        <div class="dash-quick-actions">
-            <a href="{{ $firstCourse ? route('instructor.courses.modules.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-layer-group"></i> Create module</a>
-            <a href="{{ $firstCourse ? route('instructor.courses.assignments.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-file-pen"></i> Create assignment</a>
-            <a href="{{ $firstCourse ? route('instructor.courses.quizzes.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-circle-question"></i> Create quiz</a>
-            <a href="{{ $firstClass ? route('instructor.classes.virtual_classes.create', $firstClass) : route('instructor.classes.index') }}" class="btn btn-primary"><i class="fa-solid fa-video"></i> Create virtual class</a>
-        </div>
-    </section>
-
-    {{-- ═══ SEARCH BAR ═══ --}}
-    <section class="dash-search">
-        <div class="search-container">
-            <div class="search-input-wrapper">
-                <i class="fa-solid fa-search search-icon"></i>
-                <input type="text" id="globalSearch" placeholder="Search students, courses, classes, assignments, quizzes..." class="search-input">
-                <select id="searchType" class="search-type">
-                    <option value="all">All</option>
-                    <option value="students">Students</option>
-                    <option value="courses">Courses</option>
-                    <option value="classes">Classes</option>
-                    <option value="assignments">Assignments</option>
-                    <option value="quizzes">Quizzes</option>
-                </select>
-            </div>
-            <div id="searchResults" class="search-results hidden"></div>
-        </div>
-    </section>
-
-    {{-- ═══ STAT TILES ═══ --}}
+    {{-- ═══ STAT TILES (Above the fold — My Courses + To-Check come immediately after) ═══ --}}
     <div class="user-stat-grid">
         <x-user-stat-card
             label="My Courses"
@@ -164,7 +131,7 @@
     {{-- ═══ MAIN + SIDE WORKSPACE (Canvas-style 2-column split) ═══ --}}
     <div class="dash-split">
         <div class="dash-split-main">
-            {{-- ═══ MY COURSES (course cards) ═══ --}}
+            {{-- ═══ MY COURSES (course cards with 1-click Matrix + Live shortcuts) ═══ --}}
             <section class="dash-panel" data-dash-paginate="3" data-paginate-items=".course-card">
                 <div class="dash-panel-head">
                     <h4><i class="fa-solid fa-book-open"></i> My courses</h4>
@@ -183,12 +150,12 @@
                             $cColor = ['#4d8ff0', '#62c9f5', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#22d3ee', '#f472b6'][($cClass?->id ?? 0) % 8];
                         @endphp
                         @if($cClass)
-                            <a class="course-card" href="{{ route('instructor.classes.show', $cClass) }}" style="border-top:3px solid {{ $cColor }};">
+                            <div class="course-card" style="border-top:3px solid {{ $cColor }};display:flex;flex-direction:column;">
                                 <div class="course-card-top">
                                     <span class="course-card-code" style="color:{{ $cColor }};">{{ $cCourse?->code ?? $cClass->code }}</span>
                                     <span class="dash-meta-chip {{ ($perf['active_students'] ?? 0) > 0 ? 'm-green' : 'm-gray' }}">{{ ($perf['active_students'] ?? 0) > 0 ? 'Active' : 'Empty' }}</span>
                                 </div>
-                                <p class="course-card-title">{{ $cCourse?->title ?? 'Class' }}</p>
+                                <a href="{{ route('instructor.classes.show', $cClass) }}" class="course-card-title" style="text-decoration:none;color:var(--dash-text);">{{ $cCourse?->title ?? 'Class' }}</a>
                                 <p class="course-card-instructor">
                                     <i class="fa-solid fa-chalkboard-user"></i>
                                     {{ $cClass->instructor?->name ?? 'Instructor TBA' }}
@@ -198,15 +165,36 @@
                                     <div class="dash-progress"><span style="width: {{ min((float) ($perf['completion_rate'] ?? 0), 100) }}%"></span></div>
                                     <span class="dash-progress-label">{{ round($perf['completion_rate'] ?? 0) }}%</span>
                                 </div>
-                                <div class="course-card-foot">
-                                    <span class="course-card-count"><i class="fa-solid fa-users"></i> {{ $perf['active_students'] ?? 0 }} enrolled</span>
-                                    <span class="btn btn-secondary btn-sm"><i class="fa-solid fa-arrow-right"></i> Open</span>
+                                <div class="course-card-foot" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
+                                    <span class="course-card-count"><i class="fa-solid fa-users"></i> {{ $perf['active_students'] ?? 0 }}</span>
+                                    <div style="display:flex;gap:5px;">
+                                        <a href="{{ route('instructor.classes.gradebook.matrix', $cClass) }}" class="btn btn-primary btn-sm" style="padding:4px 9px;font-size:.7rem;">
+                                            <i class="fa-solid fa-table-cells"></i> Matrix
+                                        </a>
+                                        <a href="{{ route('instructor.classes.virtual_classes.index', $cClass) }}" class="btn btn-secondary btn-sm" style="padding:4px 9px;font-size:.7rem;">
+                                            <i class="fa-solid fa-video"></i> Live
+                                        </a>
+                                    </div>
                                 </div>
-                            </a>
+                            </div>
                         @endif
                     @empty
                         <div class="empty-state"><i class="fa-solid fa-book-open"></i> No classes assigned yet.</div>
                     @endforelse
+                </div>
+            </section>
+
+            {{-- Compact Quick Actions strip right below My Courses --}}
+            <section class="dash-panel">
+                <div class="dash-panel-head">
+                    <h4><i class="fa-solid fa-bolt"></i> Quick actions</h4>
+                    <span class="panel-count" title="Active course/class context">{{ $firstClass?->code ?? $firstCourse?->code ?? '—' }}</span>
+                </div>
+                <div class="dash-quick-actions">
+                    <a href="{{ $firstCourse ? route('instructor.courses.modules.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-layer-group"></i> Create module</a>
+                    <a href="{{ $firstCourse ? route('instructor.courses.assignments.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-file-pen"></i> Create assignment</a>
+                    <a href="{{ $firstCourse ? route('instructor.courses.quizzes.create', $firstCourse) : route('instructor.courses.index') }}" class="btn btn-secondary"><i class="fa-solid fa-circle-question"></i> Create quiz</a>
+                    <a href="{{ $firstClass ? route('instructor.classes.virtual_classes.create', $firstClass) : route('instructor.classes.index') }}" class="btn btn-primary"><i class="fa-solid fa-video"></i> Create virtual class</a>
                 </div>
             </section>
 
