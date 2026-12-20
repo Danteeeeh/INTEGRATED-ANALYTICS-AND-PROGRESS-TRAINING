@@ -238,7 +238,7 @@ class LiveKitSettingsAndRecoveryTest extends TestCase
             ->get(route('instructor.classes.virtual_classes.show', [$this->class, $room]))
             ->assertOk()
             ->assertSee('Live Room Monitor')
-            ->assertSee('Student Session Portal Link')
+            ->assertSee("This Session's Direct Portal Link", false)
             ->assertSee('Join Virtual Classroom');
     }
 }
