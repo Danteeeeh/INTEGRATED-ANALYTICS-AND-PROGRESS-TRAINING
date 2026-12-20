@@ -89,6 +89,15 @@
                                     <a href="{{ route('instructor.classes.virtual_classes.show', [$vc->class, $vc]) }}" class="btn btn-secondary btn-sm">
                                         <i class="fa-solid fa-eye"></i> View
                                     </a>
+                                    @if(! $vc->isLiveNow())
+                                        <form method="POST" action="{{ route('instructor.classes.virtual_classes.destroy', [$vc->class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Delete this virtual class? It will be removed from the list.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn-icon" title="Delete Virtual Class" aria-label="Delete Virtual Class" style="color:#f87171;">
+                                                <i class="fa-solid fa-trash-can"></i>
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endif
                             </td>
                         </tr>

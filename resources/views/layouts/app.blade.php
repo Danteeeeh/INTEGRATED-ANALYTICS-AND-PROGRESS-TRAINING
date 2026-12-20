@@ -695,5 +695,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 @include('components.student-chatbot-shortcut')
 @include('components.inactivity-watchdog')
+@include('components.quick-jump')
 </body>
 </html>

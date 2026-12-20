@@ -152,6 +152,9 @@ class AiMonitoringService
         array $metadata = []
     ): AiUsageLog {
         return $this->recordApiRequest($user, $feature, $action, [
+            'provider' => $metadata['provider'] ?? null,
+            'model' => $metadata['model'] ?? null,
+            'duration_ms' => $metadata['duration_ms'] ?? null,
             'status' => AiUsageLog::STATUS_FAILED,
             'http_status' => $httpStatus,
             'error_message' => $error,

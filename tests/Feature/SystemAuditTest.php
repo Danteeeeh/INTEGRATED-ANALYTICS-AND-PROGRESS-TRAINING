@@ -803,6 +803,8 @@ class SystemAuditTest extends TestCase
         // Any other redirect means a route stopped rendering in the audit.
         $expectedRedirects = [
             '/',
+            // Permanent reusable class link redirects to whichever LiveKit session is live.
+            'student/classes/1/virtual_classes/live',
             'student/courses/1/exams/1/attempt',
             'student/courses/1/quizzes/1/attempt',
         ];

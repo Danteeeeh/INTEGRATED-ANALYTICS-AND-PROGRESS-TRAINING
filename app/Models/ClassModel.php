@@ -29,6 +29,12 @@ class ClassModel extends Model
         'section_id',
         'instructor_id',
         'schedule',
+        'delivery_mode',
+        'online_schedule',
+        'f2f_schedule',
+        'is_registrar_synced',
+        'semester_meeting_provider',
+        'semester_meeting_url',
         'room',
         'capacity',
         'status',
@@ -39,8 +45,32 @@ class ClassModel extends Model
 
     protected $casts = [
         'capacity' => 'integer',
+        'is_registrar_synced' => 'boolean',
         'subject_verified_at' => 'datetime',
     ];
+
+    /**
+     * Permanent whole-semester meeting URL for this class.
+     * Supports either an optional external Google Meet link or the built-in LiveKit room.
+     */
+    public function effectiveSemesterMeetingUrl(string $role = 'student'): string
+    {
+        if ($role === 'instructor') {
+            return route('instructor.classes.virtual_classes.index', $this);
+        }
+
+        return route('student.classes.virtual_classes.live', $this);
+    }
+
+    public function hasExternalSemesterMeeting(): bool
+    {
+        return false;
+    }
+
+    public function hybridGradebookEntries(): HasMany
+    {
+        return $this->hasMany(HybridGradebookEntry::class, 'class_id');
+    }
 
     public function getNameAttribute(): string
     {

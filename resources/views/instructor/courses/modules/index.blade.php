@@ -18,15 +18,15 @@
 
 @section('content')
     <style>
-        .breadcrumb-row { margin: 0 24px 16px; display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: #64748b; }
-        .breadcrumb-row a { color: #2563eb; text-decoration: none; }
+        .breadcrumb-row { margin: 0 0 16px; display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--dash-muted); }
+        .breadcrumb-row a { color: var(--dash-accent); text-decoration: none; font-weight: 500; }
         .breadcrumb-row a:hover { text-decoration: underline; }
         .module-row { display: flex; align-items: center; gap: 10px; }
-        .drag-handle { cursor: grab; color: #94a3b8; padding: 4px; }
-        .drag-handle:hover { color: #2563eb; }
-        .publish-btn { padding: 4px 10px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; border: none; cursor: pointer; transition: all 0.2s; }
-        .publish-btn.published { background: #dcfce7; color: #16a34a; }
-        .publish-btn.draft { background: #fee2e2; color: #dc2626; }
+        .drag-handle { cursor: grab; color: var(--dash-muted); padding: 4px; }
+        .drag-handle:hover { color: var(--dash-accent); }
+        .publish-btn { padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; border: 1px solid transparent; cursor: pointer; transition: all 0.2s; }
+        .publish-btn.published { background: rgba(16,185,129,.14); color: var(--dash-status-active); border-color: rgba(16,185,129,.28); }
+        .publish-btn.draft { background: rgba(239,68,68,.12); color: var(--dash-status-danger); border-color: rgba(239,68,68,.26); }
     </style>
 
     <div class="breadcrumb-row">
@@ -43,48 +43,65 @@
     </form>
 
     <div class="crud-card">
-        <div class="crud-header">
-            <h3>Course Modules ({{ $modules->count() }})</h3>
-            <div style="display: flex; gap: 10px;">
-                <button type="button" onclick="saveOrder()" class="btn-add" style="background: linear-gradient(135deg, #64748b 0%, #475569 100%);">
+        <div class="crud-header" style="flex-wrap:wrap;gap:12px;">
+            <div>
+                <h3 style="margin:0;">Course Modules ({{ $modules->count() }})</h3>
+                <p style="margin:4px 0 0;font-size:.8rem;color:var(--dash-muted);">
+                    Faculty uploads lessons directly here — AA monitors inspection status without manual re-upload.
+                </p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap:wrap;">
+                <button type="button" onclick="saveOrder()" class="btn btn-secondary">
                     <i class="fa-solid fa-arrow-up-short-wide"></i>
                     Save Order
                 </button>
-                <a href="{{ route('instructor.courses.modules.create', $course) }}" class="btn-add">
+                <a href="{{ route('instructor.courses.modules.create', $course) }}" class="btn btn-primary">
                     <i class="fa-solid fa-plus"></i>
                     Create Module
                 </a>
             </div>
         </div>
 
+        <div class="table-responsive">
         <table class="crud-table" id="modulesTable">
             <thead>
                 <tr>
                     <th style="width: 40px;"></th>
-                    <th style="width: 60px;">Order</th>
+                    <th style="width: 82px;">Week</th>
                     <th>Title</th>
-                    <th>Lessons</th>
+                    <th style="text-align:center;">Lessons</th>
                     <th>Status</th>
-                    <th>Actions</th>
+                    <th>AA Inspection</th>
+                    <th style="text-align:right;">Actions</th>
                 </tr>
             </thead>
             <tbody id="modulesTbody">
                 @forelse($modules as $module)
+                    @php
+                        $aaStatus = strtolower((string) ($module->aa_review_status ?? 'pending'));
+                        $aaBadge = match ($aaStatus) {
+                            'reviewed' => 'badge-active',
+                            'flagged' => 'badge-danger',
+                            default => 'badge-warning',
+                        };
+                    @endphp
                     <tr data-id="{{ $module->id }}">
                         <td><i class="fa-solid fa-grip-vertical drag-handle"></i></td>
-                        <td class="order-num">{{ $loop->iteration }}</td>
+                        <td class="order-num">
+                            <span class="badge badge-instructor">W{{ $module->week_number ?: $loop->iteration }}</span>
+                        </td>
                         <td>
                             <div class="module-row">
-                                <i class="fa-solid fa-layer-group" style="color:#2563eb;"></i>
+                                <i class="fa-solid fa-layer-group" style="color:var(--dash-accent);"></i>
                                 <div>
                                     <div style="font-weight:600;">{{ $module->title }}</div>
                                     @if($module->description)
-                                        <div style="font-size:0.78rem;color:#64748b;margin-top:2px;">{{ Str::limit($module->description, 80) }}</div>
+                                        <div style="font-size:0.78rem;color:var(--dash-muted);margin-top:2px;">{{ Str::limit($module->description, 80) }}</div>
                                     @endif
                                 </div>
                             </div>
                         </td>
-                        <td>{{ $module->lessons->count() ?? 0 }}</td>
+                        <td style="text-align:center;">{{ $module->lessons->count() ?? 0 }}</td>
                         <td>
                             <form method="POST" action="{{ route('instructor.courses.modules.' . ($module->is_published ? 'unpublish' : 'publish'), [$course, $module]) }}" style="display:inline;">
                                 @csrf
@@ -93,17 +110,22 @@
                                 </button>
                             </form>
                         </td>
-                        <td class="actions-cell">
-                            <a href="{{ route('instructor.courses.modules.show', [$course, $module]) }}" class="btn-icon btn-view" title="View">
+                        <td>
+                            <span class="badge {{ $aaBadge }}" title="{{ $module->aa_review_notes ?? 'AA inspection status' }}">
+                                {{ ucfirst($aaStatus) }}
+                            </span>
+                        </td>
+                        <td class="actions-cell" style="justify-content:flex-end;">
+                            <a href="{{ route('instructor.courses.modules.show', [$course, $module]) }}" class="btn btn-secondary btn-sm" title="View">
                                 <i class="fa-solid fa-eye"></i>
                             </a>
-                            <a href="{{ route('instructor.courses.modules.edit', [$course, $module]) }}" class="btn-icon btn-edit" title="Edit">
+                            <a href="{{ route('instructor.courses.modules.edit', [$course, $module]) }}" class="btn btn-secondary btn-sm" title="Edit">
                                 <i class="fa-solid fa-pen-to-square"></i>
                             </a>
                             <form action="{{ route('instructor.courses.modules.destroy', [$course, $module]) }}" method="POST" style="display:inline;">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="btn-icon btn-delete" title="Delete" onclick="return confirm('Are you sure you want to delete this module?');">
+                                <button type="submit" class="btn btn-danger btn-sm" title="Delete" onclick="return confirm('Are you sure you want to delete this module?');">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </form>
@@ -111,13 +133,14 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" style="text-align:center;padding:24px;color:#aaa;">
-                            No modules yet. <a href="{{ route('instructor.courses.modules.create', $course) }}" style="color:#2563eb;text-decoration:underline;">Create the first module</a>
+                        <td colspan="7" style="text-align:center;padding:32px;color:var(--dash-muted);">
+                            No modules yet. <a href="{{ route('instructor.courses.modules.create', $course) }}" style="color:var(--dash-accent);text-decoration:underline;">Create the first module</a>
                         </td>
                     </tr>
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 
     <div style="margin: 24px;">

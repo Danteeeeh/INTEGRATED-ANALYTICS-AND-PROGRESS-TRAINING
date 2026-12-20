@@ -615,6 +615,16 @@
                         </button>
                     </form>
                 @endif
+
+                @if(! $virtualClass->isLiveNow())
+                    <form method="POST" action="{{ route('instructor.classes.virtual_classes.destroy', [$class, $virtualClass]) }}" onsubmit="return confirm('Delete this virtual class? It will be removed from the list.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-secondary" style="color:#f87171;border-color:rgba(239,68,68,.4);">
+                            <i class="fa-solid fa-trash-can"></i> Delete
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
     </section>
@@ -930,7 +940,7 @@
     <section class="vc-panel">
         <div class="vc-panel-head">
             <h3><i class="fa-solid fa-user-check"></i> Attendees ({{ $attendeesCount }})</h3>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <span class="vc-status-pill present">Present: {{ $presentCount }}</span>
                 @if($lateCount > 0)
                     <span class="vc-status-pill late">Late: {{ $lateCount }}</span>
@@ -941,6 +951,16 @@
                 @if($excusedCount > 0)
                     <span class="vc-status-pill excused">Excused: {{ $excusedCount }}</span>
                 @endif
+                <form method="POST" action="{{ route('instructor.classes.virtual_classes.attendance.bulk', [$class, $virtualClass]) }}" style="display:inline;">
+                    @csrf
+                    <input type="hidden" name="action" value="mark_unjoined_absent">
+                    <button type="submit" class="btn btn-secondary btn-sm" style="font-size:.74rem;">
+                        <i class="fa-solid fa-user-minus"></i> Mark Unjoined Absent
+                    </button>
+                </form>
+                <a href="{{ route('instructor.classes.gradebook.matrix', $class) }}" class="btn btn-primary btn-sm" style="font-size:.74rem;">
+                    <i class="fa-solid fa-table-cells"></i> Grade Matrix →
+                </a>
             </div>
         </div>
 
@@ -965,6 +985,7 @@
                             <th>Left At</th>
                             <th>Duration</th>
                             <th>Attendance</th>
+                            <th style="min-width:290px;">Check / Edit Attendance</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -975,6 +996,10 @@
                                 $initials = collect(explode(' ', trim($studentName)))->filter()->take(2)->map(fn($w) => strtoupper(substr($w, 0, 1)))->implode('') ?: '?';
                                 $attStatus = strtolower((string) ($attendee->attendance_status ?? 'unknown'));
                                 $pillClass = in_array($attStatus, ['present', 'late', 'absent', 'excused'], true) ? $attStatus : 'unknown';
+                                $rec = ($attendanceRecords ?? collect())->get($attendee->user_id);
+                                $isManual = $rec && str_starts_with((string) $rec->notes, 'Manual:');
+                                $displayNote = $isManual ? trim(substr((string) $rec->notes, 7)) : '';
+                                $leftEarly = $attendee->left_at && ($isLiveNow || ($virtualClass->end_time && $attendee->left_at->lt($virtualClass->end_time->copy()->subMinutes(10))));
                             @endphp
                             <tr data-status="{{ $attStatus }}" data-search="{{ strtolower($studentName . ' ' . $studentEmail) }}">
                                 <td>
@@ -989,7 +1014,12 @@
                                 <td>{{ $attendee->joined_at ? $attendee->joined_at->format('M d, Y g:i A') : '—' }}</td>
                                 <td>
                                     @if($attendee->left_at)
-                                        {{ $attendee->left_at->format('M d, Y g:i A') }}
+                                        <div>{{ $attendee->left_at->format('M d, Y g:i A') }}</div>
+                                        @if($leftEarly)
+                                            <span class="vc-status-pill late" style="margin-top:4px;font-size:.68rem;">
+                                                <i class="fa-solid fa-person-walking-arrow-right"></i> Left early
+                                            </span>
+                                        @endif
                                     @elseif($attendee->joined_at && $isLiveNow)
                                         <span class="vc-status-pill present"><i class="fa-solid fa-circle" style="font-size:.45rem;"></i> In session</span>
                                     @else
@@ -1009,6 +1039,32 @@
                                     <span class="vc-status-pill {{ $pillClass }}">
                                         {{ ucfirst($attendee->attendance_status ?? 'Unknown') }}
                                     </span>
+                                    @if($isManual)
+                                        <div style="font-size:.68rem;color:#94a3b8;margin-top:3px;">Edited manually</div>
+                                    @endif
+                                </td>
+                                <td>
+                                    <form method="POST"
+                                          action="{{ route('instructor.classes.virtual_classes.attendance.update', [$class, $virtualClass, $attendee->user_id]) }}"
+                                          style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                                        @csrf
+                                        <select name="attendance_status"
+                                                aria-label="Attendance status for {{ $studentName }}"
+                                                style="padding:5px 8px;border-radius:6px;background:var(--dash-surface-2);color:var(--dash-text);border:1px solid var(--dash-line);font-size:.78rem;">
+                                            <option value="present" @selected($attStatus === 'present')>Present</option>
+                                            <option value="late" @selected($attStatus === 'late')>Late</option>
+                                            <option value="absent" @selected($attStatus === 'absent')>Absent</option>
+                                            <option value="excused" @selected($attStatus === 'excused')>Excused</option>
+                                        </select>
+                                        <input type="text"
+                                               name="notes"
+                                               value="{{ $displayNote }}"
+                                               placeholder="Note (e.g. left early)"
+                                               style="flex:1;min-width:115px;padding:5px 8px;border-radius:6px;background:var(--dash-surface-2);color:var(--dash-text);border:1px solid var(--dash-line);font-size:.76rem;">
+                                        <button type="submit" class="btn btn-primary btn-sm" style="padding:5px 10px;font-size:.75rem;">
+                                            Save
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         @endforeach

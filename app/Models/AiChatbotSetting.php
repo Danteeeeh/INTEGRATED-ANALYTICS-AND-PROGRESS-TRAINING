@@ -119,7 +119,7 @@ class AiChatbotSetting extends Model
 
     public function hasStoredApiKey(): bool
     {
-        $raw = $this->getRawOriginal('api_key');
+        $raw = $this->attributes['api_key'] ?? $this->getRawOriginal('api_key');
 
         return is_string($raw) && trim($raw) !== '';
     }

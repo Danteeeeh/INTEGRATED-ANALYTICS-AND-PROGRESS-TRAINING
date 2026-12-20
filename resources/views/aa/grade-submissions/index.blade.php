@@ -34,7 +34,7 @@
 
     <div class="crud-card">
         <div class="crud-header"><h3>Submission statuses</h3></div>
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Class</th>
@@ -63,7 +63,7 @@
                     <tr><td colspan="8" style="text-align:center;padding:20px;color:#64748b;">Wala pang grade submission.</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         <div style="padding:10px 16px;">{{ $submissions->links() }}</div>
     </div>
 @endsection

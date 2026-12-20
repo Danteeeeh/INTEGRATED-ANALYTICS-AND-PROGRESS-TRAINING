@@ -220,7 +220,8 @@ class AiMonitoringController extends Controller
 
     public function testProvider(Request $request): JsonResponse
     {
-        $result = $this->llm->testConnection();
+        $draftSetting = $this->draftSettingFromRequest($request);
+        $result = $this->llm->testConnection($draftSetting);
 
         if ($result['ok']) {
             $this->monitoring->recordApiRequest(
@@ -239,14 +240,14 @@ class AiMonitoringController extends Controller
                     'response_summary' => $result['reply'],
                 ]
             );
-        } elseif ($this->llm->isConfigured()) {
+        } elseif ($this->llm->isConfigured($draftSetting)) {
             $this->monitoring->recordApiFailure(
                 $request->user(),
                 AiUsageLog::FEATURE_AI_TUTOR,
                 'admin_connection_test',
                 $result['http_status'],
                 (string) ($result['error'] ?? 'Connection test failed'),
-                ['provider' => $result['provider'], 'model' => $result['model']]
+                ['provider' => $result['provider'], 'model' => $result['model'], 'duration_ms' => $result['duration_ms']]
             );
         }
 
@@ -258,6 +259,38 @@ class AiMonitoringController extends Controller
             'reply' => $result['reply'],
             'error' => $result['error'],
         ], $result['ok'] ? 200 : 422);
+    }
+
+    /**
+     * Build a non-persisted AiChatbotSetting when the admin clicks Test
+     * Connection with unsaved draft values in the form.
+     */
+    private function draftSettingFromRequest(Request $request): ?AiChatbotSetting
+    {
+        $hasDraft = $request->filled('provider')
+            || $request->filled('model')
+            || $request->filled('base_url')
+            || $request->filled('api_key');
+
+        if (! $hasDraft) {
+            return null;
+        }
+
+        $draft = AiChatbotSetting::current()->replicate();
+        if ($request->filled('provider')) {
+            $draft->provider = strtolower(trim((string) $request->input('provider')));
+        }
+        if ($request->filled('model')) {
+            $draft->model = trim((string) $request->input('model'));
+        }
+        if ($request->filled('base_url')) {
+            $draft->base_url = trim((string) $request->input('base_url'));
+        }
+        if ($request->filled('api_key')) {
+            $draft->api_key = trim((string) $request->input('api_key'));
+        }
+
+        return $draft;
     }
 
     /**

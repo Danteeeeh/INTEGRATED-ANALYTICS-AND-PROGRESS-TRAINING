@@ -14,7 +14,14 @@ class CourseController extends Controller
 {
     public function index(Request $request): View
     {
-        $courses = Course::withCount(['classes'])
+        $filter = (string) $request->query('filter', 'all');
+
+        $courses = Course::withCount([
+            'classes',
+            'modules',
+            'modules as pending_modules_count' => fn ($q) => $q->where('aa_review_status', 'pending'),
+            'modules as flagged_modules_count' => fn ($q) => $q->where('aa_review_status', 'flagged'),
+        ])
             ->when($request->filled('search'), function ($q) use ($request) {
                 $search = $request->string('search');
                 $q->where(function ($query) use ($search) {
@@ -22,11 +29,14 @@ class CourseController extends Controller
                         ->orWhere('code', 'like', "%{$search}%");
                 });
             })
+            ->when($filter === 'pending', fn ($q) => $q->whereHas('modules', fn ($m) => $m->where('aa_review_status', 'pending')))
+            ->when($filter === 'flagged', fn ($q) => $q->whereHas('modules', fn ($m) => $m->where('aa_review_status', 'flagged')))
+            ->when($filter === 'missing', fn ($q) => $q->doesntHave('modules'))
             ->orderBy('title')
             ->paginate(10)
             ->withQueryString();
 
-        return view('aa.courses.index', compact('courses'));
+        return view('aa.courses.index', compact('courses', 'filter'));
     }
 
     public function show(Course $course): View
@@ -34,11 +44,18 @@ class CourseController extends Controller
         $course->loadCount(['classes']);
 
         $classes = $course->classes()
-            ->with('instructor')
+            ->with(['instructor', 'section'])
             ->withCount(['enrollments'])
             ->orderByDesc('enrollments_count')
             ->get();
 
-        return view('aa.courses.show', compact('course', 'classes'));
+        $modules = $course->modules()
+            ->with(['creator', 'aaReviewer'])
+            ->withCount(['lessons'])
+            ->orderByRaw('COALESCE(week_number, position) ASC')
+            ->orderBy('position')
+            ->get();
+
+        return view('aa.courses.show', compact('course', 'classes', 'modules'));
     }
 }

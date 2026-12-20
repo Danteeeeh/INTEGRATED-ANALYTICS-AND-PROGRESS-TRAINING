@@ -26,7 +26,7 @@
             </a>
         </div>
         
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Name</th>
@@ -74,11 +74,12 @@
                 @empty
                     <tr>
                         <td colspan="5" style="text-align:center;padding:24px;color:#aaa;">
-                            No academic periods found. <a href="{{ route('admin.academic_periods.create') }}" class="text-blue-600 hover:underline">Create one</a>
+                            No academic periods found. <a href="{{ route('admin.academic_periods.create') }}" style="color:var(--dash-accent);text-decoration:underline;">Create one</a>
                         </td>
                     </tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
+        <div class="crud-pagination">{{ $periods->links() }}</div>
     </div>
 @endsection

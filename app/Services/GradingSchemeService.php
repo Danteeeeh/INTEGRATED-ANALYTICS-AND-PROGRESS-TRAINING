@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\AcademicPeriod;
 use App\Models\AuditLog;
 use App\Models\ClassModel;
+use App\Models\CurriculumGradingTemplate;
 use App\Models\GradeConfiguration;
 use App\Models\GradeItem;
 use App\Models\GradeSheet;
@@ -66,20 +67,39 @@ class GradingSchemeService
         $ww = 30.0;
         $pt = 50.0;
         $qa = 20.0;
+        $source = GradingScheme::SOURCE_DEFAULT;
+        $subjectTypeSnapshot = $class->course?->subject_type;
+        $curriculumTemplateId = null;
+        $isLocked = false;
         $notes = 'Default WW/PT/QA grading scheme initialized automatically (editable anytime).';
 
-        $config = GradeConfiguration::where('class_id', $class->id)->first();
-        if ($config && $config->isValid()) {
-            $weights = $config->weights();
-            $mappedWw = round(($weights[GradeItem::TYPE_QUIZ] ?? 0) + ($weights[GradeItem::TYPE_OTHER] ?? 0), 2);
-            $mappedQa = round($weights[GradeItem::TYPE_EXAM] ?? 0, 2);
-            $mappedPt = round(100.0 - $mappedWw - $mappedQa, 2);
+        // Priority 1 & 2: Curriculum grading template (course override -> major/minor default)
+        $curriculumTemplate = CurriculumGradingTemplate::resolveForCourse($class->course, $periodId);
+        if ($curriculumTemplate) {
+            $ww = (float) $curriculumTemplate->ww_weight;
+            $pt = (float) $curriculumTemplate->pt_weight;
+            $qa = (float) $curriculumTemplate->qa_weight;
+            $source = GradingScheme::SOURCE_CURRICULUM;
+            $subjectTypeSnapshot = $class->course?->subject_type ?: $curriculumTemplate->subject_type;
+            $curriculumTemplateId = $curriculumTemplate->id;
+            $isLocked = (bool) $curriculumTemplate->is_locked;
+            $label = ucfirst((string) $subjectTypeSnapshot);
+            $notes = "Initialized automatically from Curriculum grading policy ({$label} · {$curriculumTemplate->version}).";
+        } else {
+            // Priority 3: Existing class GradeConfiguration
+            $config = GradeConfiguration::where('class_id', $class->id)->first();
+            if ($config && $config->isValid()) {
+                $weights = $config->weights();
+                $mappedWw = round(($weights[GradeItem::TYPE_QUIZ] ?? 0) + ($weights[GradeItem::TYPE_OTHER] ?? 0), 2);
+                $mappedQa = round($weights[GradeItem::TYPE_EXAM] ?? 0, 2);
+                $mappedPt = round(100.0 - $mappedWw - $mappedQa, 2);
 
-            if ($mappedWw >= 0 && $mappedPt >= 0 && $mappedQa >= 0 && abs(($mappedWw + $mappedPt + $mappedQa) - 100.0) < 0.001) {
-                $ww = $mappedWw;
-                $pt = $mappedPt;
-                $qa = $mappedQa;
-                $notes = 'Initialized automatically from the class Grading Configuration (editable anytime).';
+                if ($mappedWw >= 0 && $mappedPt >= 0 && $mappedQa >= 0 && abs(($mappedWw + $mappedPt + $mappedQa) - 100.0) < 0.001) {
+                    $ww = $mappedWw;
+                    $pt = $mappedPt;
+                    $qa = $mappedQa;
+                    $notes = 'Initialized automatically from the class Grading Configuration (editable anytime).';
+                }
             }
         }
 
@@ -90,7 +110,12 @@ class GradingSchemeService
             'qa_weight' => $qa,
             'missing_score_policy' => GradingScheme::POLICY_INCOMPLETE,
             'decimal_places' => 2,
+            'source' => $source,
+            'subject_type_snapshot' => $subjectTypeSnapshot,
+            'curriculum_template_id' => $curriculumTemplateId,
+            'is_locked' => $isLocked,
             'notes' => $notes,
+            'force_override_lock' => true,
         ], $actor);
     }
 
@@ -131,6 +156,15 @@ class GradingSchemeService
                 ->orderByDesc('version')
                 ->first();
 
+            // Protect locked Curriculum-governed weights from casual manual edits
+            // by instructors. Curriculum sync and admins pass force_override_lock.
+            $forceOverride = ! empty($data['force_override_lock']) || $actor->isAdmin();
+            if ($previous && $previous->is_locked && ! $forceOverride) {
+                throw ValidationException::withMessages([
+                    'ww_weight' => 'These grading weights are locked by Curriculum policy and cannot be changed manually.',
+                ]);
+            }
+
             $version = ($previous?->version ?? 0) + 1;
 
             GradingScheme::query()
@@ -149,6 +183,10 @@ class GradingSchemeService
                 'grading_scale_id' => $scaleId,
                 'missing_score_policy' => $policy,
                 'decimal_places' => max(0, min(2, (int) ($data['decimal_places'] ?? 2))),
+                'source' => $data['source'] ?? GradingScheme::SOURCE_MANUAL_OVERRIDE,
+                'subject_type_snapshot' => $data['subject_type_snapshot'] ?? $class->course?->subject_type,
+                'curriculum_template_id' => $data['curriculum_template_id'] ?? null,
+                'is_locked' => (bool) ($data['is_locked'] ?? false),
                 'status' => GradingScheme::STATUS_ACTIVE,
                 'effective_at' => now(),
                 'created_by' => $actor->id,

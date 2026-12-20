@@ -293,6 +293,7 @@ class AIAssistantService
             'model' => $mode === 'llm' ? $model : null,
             'sources' => $sources,
             'fallback' => $fallback,
+            'fallback_error' => $fallback ? $fallbackError : null,
             'tokens_used' => $tokensUsed,
         ];
     }

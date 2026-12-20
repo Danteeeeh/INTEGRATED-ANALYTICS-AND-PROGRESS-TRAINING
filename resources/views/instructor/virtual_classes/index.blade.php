@@ -5,6 +5,8 @@
 
 @section('content')
 <div class="user-page">
+    <x-class-command-bar :class="$class" active="virtual" />
+
     <x-user-page-header
         :title="'Virtual Classes — ' . $class->code"
         :subtitle="$class->name . ' — scheduled online meetings for this class.'"
@@ -134,6 +136,15 @@
                                         <a href="{{ route('instructor.classes.virtual_classes.show', [$class, $vc]) }}" class="btn btn-secondary btn-sm" title="View">
                                             <i class="fa-solid fa-eye"></i> View
                                         </a>
+                                        @if(! $vc->isLiveNow())
+                                            <form method="POST" action="{{ route('instructor.classes.virtual_classes.destroy', [$class, $vc]) }}" style="display:inline;" onsubmit="return confirm('Delete this virtual class? It will be removed from the list.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn-icon" title="Delete Virtual Class" aria-label="Delete Virtual Class" style="color:#f87171;">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

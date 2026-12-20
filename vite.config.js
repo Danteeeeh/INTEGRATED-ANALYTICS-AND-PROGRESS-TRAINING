@@ -40,6 +40,7 @@ export default defineConfig({
                 'resources/css/sidebar-layout-fix.css',
                 'resources/css/clean-ui.css',
                 'resources/css/assessment-pro.css',
+                'resources/css/school-design-system.css',
             ],
             refresh: true,
         }),

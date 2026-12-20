@@ -19,25 +19,46 @@ class Module extends Model
 
     public const STATUS_ARCHIVED = 'archived';
 
+    public const AA_REVIEW_PENDING = 'pending';
+
+    public const AA_REVIEW_REVIEWED = 'reviewed';
+
+    public const AA_REVIEW_FLAGGED = 'flagged';
+
     protected $fillable = [
         'course_id',
         'title',
         'description',
         'objectives',
         'position',
+        'week_number',
+        'syllabus_external_id',
+        'is_from_curriculum',
         'is_required',
         'prerequisites',
         'completion_requirements',
         'external_video_url',
         'video_thumbnail_url',
         'status',
+        'aa_review_status',
+        'aa_review_notes',
+        'aa_reviewed_by',
+        'aa_reviewed_at',
         'created_by',
     ];
 
     protected $casts = [
         'is_required' => 'boolean',
+        'is_from_curriculum' => 'boolean',
         'position' => 'integer',
+        'week_number' => 'integer',
+        'aa_reviewed_at' => 'datetime',
     ];
+
+    public function aaReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'aa_reviewed_by');
+    }
 
     /**
      * Legacy alias — `is_published` reads from the real `status` column.

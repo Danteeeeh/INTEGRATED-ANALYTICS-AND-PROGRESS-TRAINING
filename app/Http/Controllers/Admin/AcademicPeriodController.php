@@ -11,7 +11,7 @@ class AcademicPeriodController extends Controller
 {
     public function index()
     {
-        $periods = AcademicPeriod::orderBy('start_date', 'desc')->get();
+        $periods = AcademicPeriod::orderBy('start_date', 'desc')->paginate(10)->withQueryString();
 
         return view('admin.academic_periods.index', compact('periods'));
     }

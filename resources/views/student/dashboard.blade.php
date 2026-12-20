@@ -111,47 +111,69 @@
         </x-slot>
     </x-user-page-header>
 
-    {{-- ═══ SEARCH BAR ═══ --}}
-    <section class="dash-search">
-        <div class="search-container">
-            <div class="search-input-wrapper">
-                <i class="fa-solid fa-search search-icon"></i>
-                <input type="text" id="globalSearch" placeholder="Search your courses, assignments, quizzes, exams..." class="search-input">
-                <select id="searchType" class="search-type">
-                    <option value="all">All</option>
-                    <option value="courses">Courses</option>
-                    <option value="assignments">Assignments</option>
-                    <option value="quizzes">Quizzes</option>
-                    <option value="exams">Exams</option>
-                </select>
+    {{-- ═══ TODAY'S FOCUS STRIP (Live Class + Urgent Deadlines) ═══ --}}
+    @php
+        $nextLiveVc = ($stats['upcoming_virtual_classes'] ?? collect())->sortBy(function ($vc) {
+            return $vc->status === 'ongoing' ? 0 : 1;
+        })->first();
+        $urgentDueItems = $calendarItems->where('type', '!=', 'Virtual Class')->take(3);
+    @endphp
+    <section aria-label="Today's Focus"
+             style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);">
+            <div style="min-width:0;">
+                <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dash-muted);margin-bottom:4px;">
+                    @if($nextLiveVc && $nextLiveVc->status === 'ongoing')
+                        <span style="color:var(--dash-status-active);"><i class="fa-solid fa-circle" style="font-size:.55em;"></i> Live Now</span>
+                    @else
+                        <i class="fa-solid fa-video" style="color:var(--dash-accent);"></i> Next Online Class
+                    @endif
+                </div>
+                @if($nextLiveVc)
+                    <div style="font-size:.92rem;font-weight:700;color:var(--dash-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ $nextLiveVc->title }}</div>
+                    <div style="font-size:.76rem;color:var(--dash-muted);margin-top:2px;">
+                        {{ $nextLiveVc->meeting_date?->format('M d, Y') }} · {{ \Carbon\Carbon::parse($nextLiveVc->start_time)->format('g:i A') }}
+                    </div>
+                @else
+                    <div style="font-size:.86rem;font-weight:600;color:var(--dash-text);">No online class scheduled right now</div>
+                    <div style="font-size:.75rem;color:var(--dash-muted);margin-top:2px;">Check My Courses for your permanent LiveKit room link.</div>
+                @endif
             </div>
-            <div id="searchResults" class="search-results hidden"></div>
+            @if($nextLiveVc && $nextLiveVc->class_id)
+                <a href="{{ route('student.classes.virtual_classes.live', $nextLiveVc->class_id) }}"
+                   class="btn btn-primary btn-sm" style="flex-shrink:0;">
+                    <i class="fa-solid fa-right-to-bracket"></i> Join Class
+                </a>
+            @else
+                <a href="{{ route('student.virtual-classes.index') }}" class="btn btn-secondary btn-sm" style="flex-shrink:0;">
+                    View Schedule
+                </a>
+            @endif
+        </div>
+
+        <div style="padding:16px 20px;border-radius:12px;background:var(--dash-surface);border:1px solid var(--dash-line);">
+            <div style="font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dash-muted);margin-bottom:6px;">
+                <i class="fa-solid fa-clock" style="color:var(--dash-warning);"></i> Due Next
+            </div>
+            @if($urgentDueItems->isNotEmpty())
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    @foreach($urgentDueItems as $item)
+                        <a href="{{ $item['url'] }}"
+                           style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:var(--dash-surface-2);border:1px solid var(--dash-line);color:var(--dash-text);text-decoration:none;">
+                            <span>{{ \Illuminate\Support\Str::limit($item['title'], 22) }}</span>
+                            <span style="color:var(--dash-muted);font-weight:500;">{{ $item['date']?->format('M d') }}</span>
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <div style="font-size:.82rem;color:var(--dash-status-active);font-weight:600;">
+                    <i class="fa-solid fa-circle-check"></i> You're all caught up on upcoming tasks.
+                </div>
+            @endif
         </div>
     </section>
 
-    {{-- ═══ QUICK ACTIONS ═══ --}}
-    <div class="dash-quick">
-        <div class="qa-grid">
-            <a href="{{ route('student.courses.index') }}" class="qa-card">
-                <i class="fa-solid fa-book-open"></i>
-                <div><span class="qa-label">My courses</span><span class="qa-sub">Enrolled subjects from AA</span></div>
-            </a>
-            <a href="{{ route('student.calendar') }}" class="qa-card">
-                <i class="fa-solid fa-calendar"></i>
-                <div><span class="qa-label">Calendar</span><span class="qa-sub">Schedules &amp; deadlines</span></div>
-            </a>
-            <a href="{{ route('student.assistant.index') }}" class="qa-card">
-                <i class="fa-solid fa-robot"></i>
-                <div><span class="qa-label">Study Assistant</span><span class="qa-sub">AI tutor &amp; reviewer</span></div>
-            </a>
-            <a href="{{ $firstClassId ? route('student.classes.gradebook.index', $firstClassId) : route('student.courses.index') }}" class="qa-card">
-                <i class="fa-solid fa-file-lines"></i>
-                <div><span class="qa-label">My grades</span><span class="qa-sub">{{ $stats['total_grades'] ?? 0 }} released</span></div>
-            </a>
-        </div>
-    </div>
-
-    {{-- ═══ STAT TILES (balanced 4 + 3 rows, zero orphan tile) ═══ --}}
+    {{-- ═══ STAT TILES (Single clean 4-tile row — zero clutter) ═══ --}}
     @php
         $overall = (float)($stats['overall_progress'] ?? 0);
         $upcomingTasksCount = $stats['upcoming_tasks_total'] ?? (($stats['upcoming_assignments'] ?? collect())->count()
@@ -165,22 +187,7 @@
             icon="fa-book"
             valueId="stat-courses-value"
             trend="{{ (($stats['active_enrollments'] ?? 0) > 0 ? 'Active' : 'New') }}"
-            footer="{{ $stats['completed_enrollments'] ?? 0 }} completed"
-        />
-        <x-user-stat-card
-            label="Pending Assignments"
-            value="{{ ($stats['upcoming_assignments'] ?? collect())->count() }}"
-            icon="fa-file-pen"
-            trend="Due soon"
-        >
-            <x-slot name="footer"><span id="stat-tasks-value">{{ $upcomingTasksCount }}</span> tasks due this week</x-slot>
-        </x-user-stat-card>
-        <x-user-stat-card
-            label="Upcoming Quizzes"
-            value="{{ ($stats['upcoming_quizzes'] ?? collect())->count() }}"
-            icon="fa-circle-question"
-            trend="Next 7 days"
-            footer="{{ $stats['total_quizzes'] ?? 0 }} quizzes total"
+            footer="{{ $stats['completed_enrollments'] ?? 0 }} completed · {{ $stats['completed_activities'] ?? 0 }} done"
         />
         <x-user-stat-card
             label="Overall Progress"
@@ -190,32 +197,23 @@
         >
             <x-slot name="footer"><i class="fa-solid fa-fire" style="color:var(--dash-warning)"></i> <span id="stat-streak-value">{{ $stats['learning_streak'] ?? 0 }}</span>-day streak</x-slot>
         </x-user-stat-card>
-    </div>
-    <div class="user-stat-grid-3">
         <x-user-stat-card
-            label="Completed Activities"
-            value="{{ $stats['completed_activities'] ?? 0 }}"
-            icon="fa-circle-check"
-            trend="LMS activity"
-            footer="{{ $stats['total_grades'] ?? 0 }} grades released"
-        />
+            label="Pending Tasks"
+            value="{{ $upcomingTasksCount }}"
+            icon="fa-clock"
+            trend="{{ $overdueCount > 0 ? 'Action needed' : 'On track' }}"
+        >
+            <x-slot name="footer"><span id="stat-tasks-value">{{ $upcomingTasksCount }}</span> upcoming · <span id="stat-overdue-value" style="{{ $overdueCount > 0 ? 'color:var(--dash-status-danger);font-weight:700;' : '' }}">{{ $overdueCount }}</span> overdue</x-slot>
+        </x-user-stat-card>
         <x-user-stat-card
-            label="Average Grade"
+            label="LMS Average"
             value="{{ number_format($stats['average_grade'] ?? 0, 1) }}%"
             icon="fa-star"
-            trend="{{ ($stats['average_grade_is_final'] ?? false) ? 'GPA '.number_format($stats['gpa'] ?? 0, 2) : 'LMS score' }}"
+            trend="{{ ($stats['average_grade_is_final'] ?? false) ? 'GPA '.number_format($stats['gpa'] ?? 0, 2) : 'Activity score' }}"
             footer="{{ ($stats['highest_grade'] ?? 0) > 0
                 ? 'Best '.number_format($stats['highest_grade'], 1).'%'
-                : (($stats['average_grade'] ?? 0) > 0 ? 'LMS average — official grade from AA' : 'No grades yet') }}"
+                : 'Official final grade held by AA' }}"
         />
-        <x-user-stat-card
-            label="Upcoming Tasks"
-            value="{{ $upcomingTasksCount }}"
-            icon="fa-bell"
-            trend="{{ $overdueCount > 0 ? 'Due soon' : 'On track' }}"
-        >
-            <x-slot name="footer"><i class="fa-solid fa-triangle-exclamation" style="color:var(--dash-status-danger)"></i> <span id="stat-overdue-value">{{ $overdueCount }}</span> overdue</x-slot>
-        </x-user-stat-card>
     </div>
 
     {{-- ═══ MAIN + SIDE LAYOUT ═══ --}}

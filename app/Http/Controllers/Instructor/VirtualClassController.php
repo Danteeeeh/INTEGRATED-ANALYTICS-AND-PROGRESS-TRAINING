@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Instructor;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceRecord;
 use App\Models\ClassModel;
+use App\Models\VirtualClassAttendee;
 use App\Models\Enrollment;
 use App\Models\Module;
 use App\Models\VirtualClass;
@@ -228,6 +230,11 @@ class VirtualClassController extends Controller
 
         $virtualClass->load(['course', 'class', 'instructor', 'attendees.student', 'reusedFrom']);
 
+        $attendanceRecords = AttendanceRecord::where('class_id', $class->id)
+            ->where('virtual_class_id', $virtualClass->id)
+            ->get()
+            ->keyBy('student_id');
+
         // Auto-close the meeting once its scheduled end time has passed.
         $virtualClass->syncStatus();
 
@@ -265,7 +272,8 @@ class VirtualClassController extends Controller
             'studentJoinUrl',
             'permanentClassLink',
             'relatedSessions',
-            'roomUsageCount'
+            'roomUsageCount',
+            'attendanceRecords'
         ));
     }
 
@@ -519,5 +527,176 @@ class VirtualClassController extends Controller
             'message' => 'Mute-all signal sent.',
             'muted'   => true,
         ]);
+    }
+
+    /**
+     * Soft-delete a virtual class belonging to this instructor's class.
+     * Live sessions must be ended first so active rooms are not orphaned.
+     */
+    public function destroy(ClassModel $class, VirtualClass $virtualClass): RedirectResponse
+    {
+        $this->authorize('delete', $virtualClass);
+
+        abort_if($class->instructor_id !== auth()->id(), 403);
+        abort_if($virtualClass->class_id !== $class->id, 404);
+
+        $virtualClass->syncStatus();
+
+        if ($virtualClass->isLiveNow()) {
+            return redirect()->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
+                ->with('error', 'End the live virtual class before deleting it.');
+        }
+
+        $title = $virtualClass->title;
+        $virtualClass->delete();
+
+        $previous = url()->previous();
+        $redirect = str_contains($previous, '/instructor/virtual-classes')
+            ? redirect()->route('instructor.virtual-classes.index')
+            : redirect()->route('instructor.classes.virtual_classes.index', $class);
+
+        return $redirect->with('success', "Virtual class \"{$title}\" deleted.");
+    }
+
+    /**
+     * Allow the instructor to manually override a student's attendance status
+     * (e.g., for students who leave right after roll call).
+     */
+    public function updateAttendance(Request $request, ClassModel $class, VirtualClass $virtualClass, int $student): RedirectResponse
+    {
+        $this->authorize('update', $virtualClass);
+
+        abort_if($class->instructor_id !== auth()->id(), 403);
+        abort_if($virtualClass->class_id !== $class->id, 404);
+
+        $validated = $request->validate([
+            'attendance_status' => 'required|in:present,late,absent,excused',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        $status = $validated['attendance_status'];
+        $rawNote = trim((string) ($validated['notes'] ?? ''));
+        $note = $rawNote !== '' ? 'Manual: '.$rawNote : 'Manual: Updated by instructor';
+
+        $attendee = VirtualClassAttendee::firstOrNew([
+            'virtual_class_id' => $virtualClass->id,
+            'user_id' => $student,
+        ]);
+        $attendee->attendance_status = $status;
+        $attendee->save();
+
+        $record = AttendanceRecord::updateOrCreate(
+            [
+                'class_id' => $class->id,
+                'virtual_class_id' => $virtualClass->id,
+                'student_id' => $student,
+            ],
+            [
+                'attendance_date' => $virtualClass->meeting_date?->toDateString()
+                    ?? $virtualClass->start_time?->toDateString()
+                    ?? now()->toDateString(),
+                'session_title' => $virtualClass->title,
+                'modality' => 'online',
+                'status' => $status,
+                'joined_at' => $attendee->joined_at,
+                'left_at' => $attendee->left_at,
+                'duration_minutes' => $attendee->duration_minutes ?? 0,
+                'notes' => $note,
+                'recorded_by' => auth()->id(),
+            ]
+        );
+
+        app(\App\Services\AuditService::class)->log(
+            $request->user(),
+            'attendance_manual_updated',
+            'attendance_record',
+            (int) $record->id,
+            null,
+            [
+                'class_id' => $class->id,
+                'virtual_class_id' => $virtualClass->id,
+                'student_id' => $student,
+                'status' => $status,
+                'notes' => $note,
+            ],
+            $request,
+        );
+
+        return redirect()
+            ->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
+            ->with('success', 'Student attendance updated to '.ucfirst($status).'.');
+    }
+
+    /**
+     * One-click bulk attendance action (Mark Unjoined Absent / Mark All Present).
+     */
+    public function bulkUpdateAttendance(Request $request, ClassModel $class, VirtualClass $virtualClass): RedirectResponse
+    {
+        $this->authorize('update', $virtualClass);
+
+        abort_if($class->instructor_id !== auth()->id(), 403);
+        abort_if($virtualClass->class_id !== $class->id, 404);
+
+        $validated = $request->validate([
+            'action' => 'required|in:mark_unjoined_absent,mark_all_present',
+        ]);
+
+        $enrolledIds = $class->enrollments()->where('status', 'active')->pluck('student_id');
+        $joinedIds = $virtualClass->attendees()->whereNotNull('joined_at')->pluck('user_id');
+        $date = $virtualClass->meeting_date?->toDateString()
+            ?? $virtualClass->start_time?->toDateString()
+            ?? now()->toDateString();
+
+        $updated = 0;
+        foreach ($enrolledIds as $studentId) {
+            if ($validated['action'] === 'mark_unjoined_absent' && $joinedIds->contains($studentId)) {
+                continue;
+            }
+
+            $status = $validated['action'] === 'mark_all_present'
+                ? AttendanceRecord::STATUS_PRESENT
+                : AttendanceRecord::STATUS_ABSENT;
+
+            $attendee = VirtualClassAttendee::firstOrNew([
+                'virtual_class_id' => $virtualClass->id,
+                'user_id' => $studentId,
+            ]);
+            $attendee->attendance_status = $status;
+            $attendee->save();
+
+            AttendanceRecord::updateOrCreate(
+                [
+                    'class_id' => $class->id,
+                    'virtual_class_id' => $virtualClass->id,
+                    'student_id' => $studentId,
+                ],
+                [
+                    'attendance_date' => $date,
+                    'session_title' => $virtualClass->title,
+                    'modality' => 'online',
+                    'status' => $status,
+                    'joined_at' => $attendee->joined_at,
+                    'left_at' => $attendee->left_at,
+                    'duration_minutes' => $attendee->duration_minutes ?? 0,
+                    'notes' => 'Manual: Bulk updated by instructor',
+                    'recorded_by' => auth()->id(),
+                ]
+            );
+            $updated++;
+        }
+
+        app(\App\Services\AuditService::class)->log(
+            $request->user(),
+            'attendance_bulk_updated',
+            'virtual_class',
+            (int) $virtualClass->id,
+            null,
+            ['class_id' => $class->id, 'action' => $validated['action'], 'updated_count' => $updated],
+            $request,
+        );
+
+        return redirect()
+            ->route('instructor.classes.virtual_classes.show', [$class, $virtualClass])
+            ->with('success', "Updated attendance for {$updated} student(s).");
     }
 }

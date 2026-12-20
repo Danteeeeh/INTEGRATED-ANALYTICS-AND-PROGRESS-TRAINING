@@ -32,7 +32,8 @@ class ClassController extends Controller
         $enrolledClasses = ClassModel::whereIn('id', $enrolledClassIds)
             ->with('course', 'academicPeriod', 'instructor')
             ->orderBy('code')
-            ->get();
+            ->paginate(9)
+            ->withQueryString();
 
         $virtualClassesByClass = collect();
         if (! empty($enrolledClassIds)) {

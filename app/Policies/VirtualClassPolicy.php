@@ -72,7 +72,23 @@ class VirtualClassPolicy
 
     public function delete(User $user, VirtualClass $vc): bool
     {
-        return $user->hasPermission('virtual_classes.delete') && $user->isAdmin();
+        if (! $user->hasPermission('virtual_classes.delete')) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        if ($user->isInstructor()) {
+            if ($vc->instructor_id === $user->id) {
+                return true;
+            }
+
+            return $vc->class_id && $user->classesInstructing()->where('id', $vc->class_id)->exists();
+        }
+
+        return false;
     }
 
     public function join(User $user, VirtualClass $vc): bool

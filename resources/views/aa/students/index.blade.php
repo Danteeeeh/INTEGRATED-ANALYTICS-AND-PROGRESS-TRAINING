@@ -34,7 +34,7 @@
             <a href="{{ route('aa.students.index') }}" class="btn btn-secondary">Clear</a>
         </form>
 
-        <table class="crud-table">
+        <div class="table-responsive"><table class="crud-table">
             <thead>
                 <tr>
                     <th>Name</th>
@@ -59,7 +59,7 @@
                     <tr><td colspan="6" style="text-align:center;padding:20px;color:#64748b;">Walang student pa.</td></tr>
                 @endforelse
             </tbody>
-        </table>
+        </table></div>
         <div style="padding:14px;">
             {{ $students->links() }}
         </div>

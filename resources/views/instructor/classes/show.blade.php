@@ -21,23 +21,21 @@
             {{ $class->code }} — Class Details
         </h2>
         <div class="page-actions">
-            <a href="{{ route('instructor.classes.gradebook.index', $class) }}" class="btn-add" style="padding: 10px 16px; font-size: .78rem;">
-                <i class="fa-solid fa-graduation-cap"></i>
-                Open Gradebook
+            <a href="{{ route('instructor.classes.gradebook.matrix', $class) }}" class="btn btn-primary">
+                <i class="fa-solid fa-table-cells"></i> Grade Matrix
             </a>
-            <a href="{{ route('instructor.classes.student_module_assignments.index', $class) }}" class="btn-add" style="padding: 10px 16px; font-size: .78rem;">
-                <i class="fa-solid fa-users-gear"></i>
-                Module Assignments
+            <a href="{{ route('instructor.classes.virtual_classes.index', $class) }}" class="btn btn-secondary">
+                <i class="fa-solid fa-video"></i> Virtual Class
             </a>
-            <a href="{{ route('instructor.classes.index') }}" class="btn-modal-cancel" style="padding: 10px 18px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-decoration: none;">
-                <i class="fa-solid fa-arrow-left"></i>
-                Back to Classes
+            <a href="{{ route('instructor.classes.index') }}" class="btn btn-secondary">
+                <i class="fa-solid fa-arrow-left"></i> Back
             </a>
         </div>
     </div>
 @endsection
 
 @section('content')
+    <x-class-command-bar :class="$class" active="overview" />
     <style>
         .cls-hero {
             position: relative; overflow: hidden;

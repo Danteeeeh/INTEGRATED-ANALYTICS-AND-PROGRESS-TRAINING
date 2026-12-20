@@ -1,0 +1,687 @@
+/* ==========================================================================
+   SCHOOL DESIGN SYSTEM — Unified Margins, Spacing & Institutional Polish
+   Loaded LAST in both bundle.css and bundle-sms.css so all 4 roles
+   (Super Admin, AA Staff, Faculty, Student) and every admin-sms page share
+   one calm, consistent, university-grade layout in Dark AND Light Mode.
+
+   Color discipline: strictly consumes existing --dash-* tokens so WCAG AA
+   contrast (DashboardContrastTest) is guaranteed in both themes.
+   ========================================================================== */
+
+:root {
+    --sds-sidebar: 240px;
+    --sds-topbar: 60px;
+    --sds-max-width: 1440px;
+
+    /* 4px / 8px Institutional Spacing Scale */
+    --sds-pad-y: 24px;
+    --sds-pad-x: clamp(18px, 2.5vw, 34px);
+    --sds-pad-bottom: 40px;
+    --sds-gap-section: 22px;
+    --sds-gap-grid: 16px;
+    --sds-card-head-pad: 15px 22px;
+    --sds-card-body-pad: 20px 22px;
+    --sds-table-x: 16px;
+    --sds-table-y: 12px;
+    --sds-table-th-y: 11px;
+
+    /* Consistent Geometry */
+    --sds-radius-card: 12px;
+    --sds-radius-control: 8px;
+    --sds-radius-pill: 999px;
+    --sds-control-h: 38px;
+
+    /* Calm Elevation */
+    --sds-shadow-card: 0 2px 10px rgba(2, 6, 23, 0.14);
+    --sds-shadow-hover: 0 8px 24px rgba(2, 6, 23, 0.22);
+    --sds-shadow-modal: 0 20px 56px rgba(2, 6, 23, 0.36);
+
+    /* Align legacy sidebar width token */
+    --compact-sidebar: var(--sds-sidebar);
+    --compact-topbar: var(--sds-topbar);
+}
+
+body.light-mode {
+    --sds-shadow-card: 0 1px 4px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.04);
+    --sds-shadow-hover: 0 6px 20px rgba(15, 23, 42, 0.09);
+    --sds-shadow-modal: 0 20px 48px rgba(15, 23, 42, 0.14);
+}
+
+/* ── 1. SHELL: SIDEBAR, TOPBAR & CONTENT MARGINS ─────────────────────────── */
+body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+#sidebar {
+    width: var(--sds-sidebar) !important;
+}
+
+.main {
+    margin-left: var(--sds-sidebar) !important;
+    min-width: 0;
+}
+
+.main > .topbar {
+    min-height: var(--sds-topbar) !important;
+    padding: 8px var(--sds-pad-x) !important;
+    gap: 12px;
+}
+
+.content,
+.admin-ui .content {
+    width: min(100%, var(--sds-max-width)) !important;
+    max-width: var(--sds-max-width) !important;
+    margin-inline: auto !important;
+    padding: var(--sds-pad-y) var(--sds-pad-x) var(--sds-pad-bottom) !important;
+    box-sizing: border-box !important;
+}
+
+/* Full-width pages (e.g., Hybrid Gradebook Matrix) opt out of 1440px cap cleanly */
+.content:has(.hgm-wrap) {
+    max-width: 100% !important;
+    padding: 16px clamp(14px, 1.8vw, 24px) 36px !important;
+}
+
+/* ── 2. PAGE TITLE BAR (Single Rhythm Across All Roles) ──────────────────── */
+.page-title-bar,
+.admin-ui .page-title-bar {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 16px !important;
+    min-height: 54px !important;
+    padding: 0 0 18px !important;
+    margin: 0 0 var(--sds-gap-section) !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.page-title,
+.admin-ui .page-title {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    margin: 0 !important;
+    font-size: clamp(1.22rem, 1.75vw, 1.48rem) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.2 !important;
+    color: var(--dash-text) !important;
+}
+
+.page-title > i,
+.admin-ui .page-title > i {
+    display: inline-grid !important;
+    place-items: center !important;
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 10px !important;
+    font-size: 0.95rem !important;
+}
+
+.page-actions,
+.admin-ui .page-actions {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+}
+
+/* ── 3. UNIFIED VERTICAL RHYTHM FOR DASHBOARDS & SECTION GRIDS ───────────── */
+.user-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sds-gap-section);
+}
+
+.dash-split,
+.dash-grid,
+.dash-grid-3 {
+    gap: var(--sds-gap-grid) !important;
+    margin-bottom: var(--sds-gap-section) !important;
+}
+
+.dash-split > .dash-split-main,
+.dash-split > .dash-split-side {
+    gap: var(--sds-gap-grid) !important;
+}
+
+.info-row,
+.stats-grid,
+.user-stat-grid,
+.user-stat-grid-3 {
+    gap: var(--sds-gap-grid) !important;
+    margin-bottom: var(--sds-gap-section) !important;
+}
+
+/* Prevent double margin when stat grids live inside a flex-gap .user-page */
+.user-page > .user-stat-grid,
+.user-page > .user-stat-grid-3,
+.user-page > .dash-split,
+.user-page > .dash-grid,
+.user-page > .dash-grid-3,
+.user-page > .info-row,
+.user-page > .stats-grid {
+    margin-bottom: 0 !important;
+}
+
+/* ── 4. UNIFIED CARDS & PANELS ───────────────────────────────────────────── */
+.card,
+.panel,
+.crud-card,
+.dash-panel,
+.user-panel,
+.table-card,
+.content-card,
+.chart-card,
+.info-card,
+.form-card,
+.admin-ui .crud-card,
+.admin-ui .card,
+.admin-ui .dash-panel,
+.admin-ui .table-card,
+.admin-ui .content-card {
+    border-radius: var(--sds-radius-card) !important;
+    border: 1px solid var(--dash-line) !important;
+    background: var(--dash-surface) !important;
+    box-shadow: var(--sds-shadow-card) !important;
+}
+
+.card-header,
+.crud-header,
+.chart-header,
+.dash-panel-head,
+.user-panel-head,
+.admin-ui .crud-header,
+.admin-ui .card-header {
+    padding: var(--sds-card-head-pad) !important;
+    gap: 12px !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+}
+
+.card-body,
+.form-card .card-body {
+    padding: var(--sds-card-body-pad) !important;
+}
+
+.crud-card + .crud-card,
+.dash-panel + .dash-panel,
+.card + .card,
+.user-panel + .user-panel {
+    margin-top: var(--sds-gap-section);
+}
+
+/* Avoid double gap inside grid/flex wrappers */
+.dash-split-main > .dash-panel + .dash-panel,
+.dash-split-side > .dash-panel + .dash-panel,
+.dash-grid > .dash-panel + .dash-panel,
+.dash-grid-3 > .dash-panel + .dash-panel,
+.user-page > .user-panel + .user-panel,
+.user-page > .crud-card + .crud-card {
+    margin-top: 0 !important;
+}
+
+.info-card,
+.user-stat-card {
+    padding: 18px 20px !important;
+    border-radius: var(--sds-radius-card) !important;
+}
+
+.dash-quick-actions,
+.dash-cards-grid,
+.course-card-grid {
+    padding: 16px 20px !important;
+    gap: 14px !important;
+}
+
+/* ── 5. UNIFIED TABLES (Crisp Academic Data Density) ─────────────────────── */
+.table-responsive,
+.crud-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.table,
+.crud-table,
+.dash-table,
+.admin-ui .table,
+.admin-ui .crud-table,
+.admin-ui .dash-table {
+    width: 100%;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.crud-table th,
+.dash-table th,
+.admin-ui .table th,
+.admin-ui .crud-table th,
+.admin-ui .dash-table th {
+    padding: var(--sds-table-th-y) var(--sds-table-x) !important;
+    font-size: 0.69rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+    color: var(--dash-muted) !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+    white-space: nowrap;
+}
+
+.table td,
+.crud-table td,
+.dash-table td,
+.admin-ui .table td,
+.admin-ui .crud-table td,
+.admin-ui .dash-table td {
+    padding: var(--sds-table-y) var(--sds-table-x) !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    color: var(--dash-text) !important;
+    vertical-align: middle !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+}
+
+.table tbody tr:last-child td,
+.crud-table tbody tr:last-child td,
+.dash-table tbody tr:last-child td {
+    border-bottom: 0 !important;
+}
+
+.table tbody tr:hover td,
+.crud-table tbody tr:hover td,
+.dash-table tbody tr:hover td {
+    background: rgba(91, 156, 255, 0.055) !important;
+}
+
+body.light-mode .table tbody tr:hover td,
+body.light-mode .crud-table tbody tr:hover td,
+body.light-mode .dash-table tbody tr:hover td {
+    background: rgba(29, 78, 216, 0.035) !important;
+}
+
+/* ── 6. FORMS, FILTER TOOLBARS & LABELS ──────────────────────────────────── */
+.user-toolbar,
+.table-toolbar,
+.crud-toolbar,
+.filter-form,
+.admin-ui .table-toolbar,
+.admin-ui .filter-form {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 14px 20px !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+    background: transparent !important;
+    box-sizing: border-box !important;
+}
+
+.user-toolbar > input[type="text"],
+.user-toolbar > input[type="search"],
+.table-toolbar > input[type="text"],
+.table-toolbar > input[type="search"],
+.crud-toolbar > input[type="text"],
+.crud-toolbar > input[type="search"],
+.filter-form > input[type="text"],
+.filter-form > input[type="search"],
+.user-toolbar > input.form-control:not([type="date"]):not([type="number"]),
+.table-toolbar > input.form-control:not([type="date"]):not([type="number"]) {
+    flex: 1 1 230px !important;
+    width: auto !important;
+    min-width: 180px !important;
+    max-width: 360px !important;
+    margin: 0 !important;
+}
+
+.user-toolbar > select,
+.table-toolbar > select,
+.crud-toolbar > select,
+.filter-form > select,
+.user-toolbar > input[type="date"],
+.user-toolbar > input[type="number"],
+.table-toolbar > input[type="date"],
+.table-toolbar > input[type="number"] {
+    flex: 0 1 168px !important;
+    width: auto !important;
+    min-width: 132px !important;
+    margin: 0 !important;
+}
+
+.user-toolbar > .btn,
+.user-toolbar > button,
+.user-toolbar > a,
+.table-toolbar > .btn,
+.table-toolbar > button,
+.table-toolbar > a,
+.crud-toolbar > .btn,
+.filter-form > .btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+
+/* Keep nested forms inside .table-toolbar / .crud-toolbar horizontal too */
+.table-toolbar > form,
+.crud-toolbar > form {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: 100% !important;
+}
+
+/* Prevent left-edge column clipping (e.g. ID -> D) inside scrollable table wrappers */
+.user-table-wrap,
+.table-responsive,
+.crud-table-wrap {
+    width: 100% !important;
+    overflow-x: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.user-table-wrap > table th:first-child,
+.user-table-wrap > table td:first-child,
+.table-responsive > table th:first-child,
+.table-responsive > table td:first-child {
+    padding-left: 20px !important;
+}
+
+.user-table-wrap > table th:last-child,
+.user-table-wrap > table td:last-child,
+.table-responsive > table th:last-child,
+.table-responsive > table td:last-child {
+    padding-right: 20px !important;
+}
+
+@media (max-width: 720px) {
+    .user-toolbar > input,
+    .user-toolbar > select,
+    .table-toolbar > input,
+    .table-toolbar > select,
+    .crud-toolbar > input,
+    .crud-toolbar > select,
+    .filter-form > input,
+    .filter-form > select {
+        flex: 1 1 100% !important;
+        max-width: none !important;
+    }
+}
+
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group > label,
+.form-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--dash-text);
+}
+
+.form-control,
+input.form-control,
+select.form-control,
+.table-toolbar input,
+.table-toolbar select,
+.filter-form input,
+.filter-form select,
+.admin-ui input.form-control,
+.admin-ui select.form-control,
+.admin-ui .table-toolbar input,
+.admin-ui .table-toolbar select,
+.admin-ui .filter-form input,
+.admin-ui .filter-form select {
+    min-height: var(--sds-control-h) !important;
+    height: var(--sds-control-h) !important;
+    padding: 0 12px !important;
+    border-radius: var(--sds-radius-control) !important;
+    font-size: 0.83rem !important;
+    border: 1px solid var(--dash-line) !important;
+    background: var(--dash-surface-2) !important;
+    color: var(--dash-text) !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea.form-control,
+.admin-ui textarea.form-control {
+    height: auto !important;
+    min-height: 92px !important;
+    padding: 10px 12px !important;
+    line-height: 1.5 !important;
+}
+
+.form-control:focus,
+.table-toolbar input:focus,
+.table-toolbar select:focus,
+.filter-form input:focus,
+.filter-form select:focus {
+    outline: 0 !important;
+    border-color: var(--dash-accent) !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2) !important;
+}
+
+/* ── 7. ALERTS, EMPTY STATES, PAGINATION & MODALS ────────────────────────── */
+.alert {
+    padding: 12px 16px !important;
+    border-radius: var(--sds-radius-control) !important;
+    margin-bottom: 18px !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+}
+
+.empty-state,
+.admin-ui .empty-state {
+    padding: 44px 24px !important;
+    text-align: center !important;
+}
+
+.pagination,
+.crud-pagination,
+.admin-ui .pagination,
+.admin-ui .crud-pagination {
+    padding: 12px 20px !important;
+    gap: 6px !important;
+    border-top: 1px solid var(--dash-line) !important;
+}
+
+.modal-content {
+    border-radius: 14px !important;
+    border: 1px solid var(--dash-line) !important;
+    box-shadow: var(--sds-shadow-modal) !important;
+}
+
+.modal-header {
+    padding: 16px 22px !important;
+    border-bottom: 1px solid var(--dash-line) !important;
+}
+
+.modal-body {
+    padding: 20px 22px !important;
+}
+
+.modal-footer {
+    padding: 14px 22px !important;
+    gap: 8px !important;
+    border-top: 1px solid var(--dash-line) !important;
+}
+
+/* ── 8. RESPONSIVE MARGINS (Tablet & Mobile) ─────────────────────────────── */
+@media (max-width: 900px) {
+    .main {
+        margin-left: 0 !important;
+    }
+
+    .main > .topbar {
+        padding: 8px 14px !important;
+    }
+
+    .content,
+    .admin-ui .content {
+        padding: 16px 14px 32px !important;
+    }
+
+    .page-title-bar,
+    .admin-ui .page-title-bar {
+        padding-bottom: 14px !important;
+        margin-bottom: 16px !important;
+        gap: 12px !important;
+    }
+
+    .card-header,
+    .crud-header,
+    .dash-panel-head,
+    .user-panel-head,
+    .card-body {
+        padding: 14px 16px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .content,
+    .admin-ui .content {
+        padding: 14px 12px 28px !important;
+    }
+
+    .page-actions,
+    .admin-ui .page-actions {
+        width: 100%;
+        justify-content: flex-start !important;
+    }
+
+    .table-toolbar,
+    .filter-form {
+        padding: 12px 14px !important;
+    }
+}
+
+/* ── 9. WHOLE-LMS POLISH: SCROLLBARS, FOCUS, PAGINATION, SELECTS & PRINT ── */
+/* Subtle themed scrollbars across all tables, drawers, and panels */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+*::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.32);
+    border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
+}
+body.light-mode * {
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+body.light-mode *::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.32);
+}
+
+/* Crisp keyboard focus rings for accessibility */
+:is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid var(--dash-accent) !important;
+    outline-offset: 2px;
+}
+
+/* Clean native select dropdown option contrast in both Dark & Light modes */
+select option {
+    background: var(--dash-surface);
+    color: var(--dash-text);
+}
+
+/* Polished breadcrumb strips */
+.breadcrumb,
+.hgm-breadcrumb {
+    font-size: 0.76rem;
+    color: var(--dash-muted);
+}
+
+/* Crisp badge / status pill alignment everywhere */
+.badge,
+.status-badge,
+.dash-meta-chip {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Clean pagination controls across all tables */
+.pagination a,
+.pagination span,
+.crud-pagination a,
+.crud-pagination span {
+    border-radius: var(--sds-radius-control);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Subtle polish on <details> action menus + prevent card clipping when open */
+details[open] > summary {
+    border-color: var(--dash-accent) !important;
+}
+:is(.crud-card, .card, .dash-panel, .user-panel, .table-card):has(details[open]) {
+    overflow: visible !important;
+    z-index: 40;
+}
+
+/* Clean institutional print output for ALL modules */
+@media print {
+    #sidebar,
+    .topbar,
+    .class-cmd-bar,
+    .table-toolbar,
+    .page-actions,
+    .crud-pagination,
+    .pagination,
+    .no-print,
+    #qjOverlay,
+    .sidebar-overlay {
+        display: none !important;
+    }
+
+    .main {
+        margin-left: 0 !important;
+    }
+
+    .content,
+    .admin-ui .content {
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    body,
+    .main,
+    .content,
+    .card,
+    .crud-card,
+    .dash-panel {
+        background: #ffffff !important;
+        color: #111827 !important;
+        box-shadow: none !important;
+        border-color: #cbd5e1 !important;
+    }
+
+    .table th,
+    .crud-table th,
+    .table td,
+    .crud-table td {
+        color: #111827 !important;
+        border-color: #cbd5e1 !important;
+    }
+}

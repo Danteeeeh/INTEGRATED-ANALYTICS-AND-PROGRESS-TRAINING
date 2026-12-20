@@ -218,4 +218,65 @@ class VirtualClassReuseTest extends TestCase
             ->get(route('student.classes.virtual_classes.live', $this->class))
             ->assertForbidden();
     }
+
+    public function test_instructor_can_soft_delete_own_non_live_virtual_class(): void
+    {
+        $session = $this->makeSession($this->class, $this->instructor, VirtualClass::STATUS_COMPLETED);
+
+        $this->actingAs($this->instructor)
+            ->get(route('instructor.classes.virtual_classes.index', $this->class))
+            ->assertOk()
+            ->assertSee(route('instructor.classes.virtual_classes.destroy', [$this->class, $session]), false);
+
+        $this->actingAs($this->instructor)
+            ->delete(route('instructor.classes.virtual_classes.destroy', [$this->class, $session]))
+            ->assertRedirect(route('instructor.classes.virtual_classes.index', $this->class));
+
+        $this->assertSoftDeleted('virtual_classes', ['id' => $session->id]);
+    }
+
+    public function test_instructor_cannot_delete_live_virtual_class(): void
+    {
+        $session = $this->makeSession(
+            $this->class,
+            $this->instructor,
+            VirtualClass::STATUS_ONGOING,
+            now()->toDateString()
+        );
+        $session->update([
+            'start_time' => now()->subMinutes(10)->format('H:i:s'),
+            'end_time' => now()->addHour()->format('H:i:s'),
+        ]);
+
+        if (! $session->fresh()->isLiveNow()) {
+            $session->update([
+                'meeting_date' => now()->addDay()->toDateString(),
+                'start_time' => '09:00:00',
+                'end_time' => '10:00:00',
+            ]);
+        }
+
+        $this->actingAs($this->instructor)
+            ->delete(route('instructor.classes.virtual_classes.destroy', [$this->class, $session]))
+            ->assertRedirect(route('instructor.classes.virtual_classes.show', [$this->class, $session]));
+
+        $this->assertDatabaseHas('virtual_classes', [
+            'id' => $session->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_other_instructor_cannot_delete_virtual_class(): void
+    {
+        $session = $this->makeSession($this->class, $this->instructor, VirtualClass::STATUS_COMPLETED);
+
+        $this->actingAs($this->otherInstructor)
+            ->delete(route('instructor.classes.virtual_classes.destroy', [$this->class, $session]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('virtual_classes', [
+            'id' => $session->id,
+            'deleted_at' => null,
+        ]);
+    }
 }

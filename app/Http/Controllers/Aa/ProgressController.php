@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Aa;
 
 use App\Http\Controllers\Controller;
 use App\Models\Course;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -58,6 +59,16 @@ class ProgressController extends Controller
             ->filter(fn ($row) => $row['students'] > 0)
             ->values();
 
-        return view('aa.progress.index', ['progressData' => $progressData]);
+        $perPage = 10;
+        $page = max(1, (int) request()->query('page', 1));
+        $paginated = new LengthAwarePaginator(
+            $progressData->forPage($page, $perPage)->values(),
+            $progressData->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()],
+        );
+
+        return view('aa.progress.index', ['progressData' => $paginated]);
     }
 }
